@@ -59,6 +59,13 @@ export function DashboardPage() {
         >
           Browse documents
         </Link>
+        <Link
+          to="/chat"
+          data-testid="chat-link"
+          className="self-start text-lg font-medium underline"
+        >
+          Ask a question
+        </Link>
       </RequireDepartment>
       {identity.kind === 'admin' && (
         <Link
