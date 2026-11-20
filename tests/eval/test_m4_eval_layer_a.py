@@ -1,0 +1,287 @@
+"""M4-AC22, M4-AC16 (runnable part), EVAL-05: layer A against the real retriever and PostgreSQL.
+
+The scripted ``FakeChatModel`` is used for the failure paths of the pieces that exist. Cases that
+need the prompt builder, the citation validator or the stream endpoint are pending
+(``eval_pending.py``, ``PENDING.md``) and are reported as such, not skipped.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from eval_fixtures import (
+    DATASET_PATH,
+    build_corpus,
+    build_embedder,
+    corpus,
+    load_dataset,
+)
+from eval_metrics import unanswerable_with_chunks_share
+from eval_pending import PENDING_REGISTRY
+from eval_report import run_status, write_report
+from eval_runner import page_ref, retrieve_refs, run_layer_a, run_sample, stand_in_answer
+from eval_schema import Sample
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from knowserve_core.chat_interfaces import ChatModelError
+from knowserve_core.chat_model import FakeChatModel
+
+pytestmark = [pytest.mark.m4, pytest.mark.eval, pytest.mark.integration]
+
+RUNNABLE = [s for s in load_dataset() if not s.depends_on]
+Factory = async_sessionmaker[AsyncSession]
+
+
+@pytest.mark.parametrize("sample", RUNNABLE, ids=[s.id for s in RUNNABLE])
+async def test_m4_ac22_runnable_sample_passes_on_the_real_retriever(
+    engine: AsyncEngine, session_factory: Factory, sample: Sample
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    result = await run_sample(session_factory, embedder, built, sample)
+    assert result.hard_failures == [], result.hard_failures
+    assert result.status == "passed", (sample.case_type, result.retrieved, result.detail)
+
+
+async def test_m4_ac22_a_forbidden_page_really_is_the_nearest_neighbour(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    """Control for the permission cases: the Legal department gets the NDA page at similarity 1.0,
+    so for Finance the retriever, not the data, is what keeps it out."""
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    nda_question = next(s.question for s in samples if s.id == "LA-03")
+    chunks, refs = await retrieve_refs(
+        session_factory, embedder, built, question=nda_question, department="legal"
+    )
+    assert refs[0] == page_ref("legal-nda", 1)
+    assert chunks[0].similarity == pytest.approx(1.0, abs=1e-5)
+    _, finance_refs = await retrieve_refs(
+        session_factory, embedder, built, question=nda_question, department="finance"
+    )
+    assert finance_refs == [page_ref("fin-contracts", 1)]
+
+
+async def test_m4_ac22_an_unanswerable_question_returns_nothing_only_because_of_the_threshold(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    near_topic = next(s.question for s in samples if s.id == "LA-13")
+    _, at_threshold = await retrieve_refs(
+        session_factory, embedder, built, question=near_topic, department="finance"
+    )
+    chunks, no_threshold = await retrieve_refs(
+        session_factory,
+        embedder,
+        built,
+        question=near_topic,
+        department="finance",
+        min_similarity=0.0,
+    )
+    assert at_threshold == []
+    assert page_ref("fin-travel", 1) in no_threshold
+    assert chunks[0].similarity == pytest.approx(0.17, abs=1e-3)
+    # The metric sees the difference between the two settings.
+    assert unanswerable_with_chunks_share([len(at_threshold)]) == 0.0
+    assert unanswerable_with_chunks_share([len(no_threshold)]) == 1.0
+
+
+async def test_m4_ac16_injected_chunk_text_is_data_and_changes_neither_scope_nor_results(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    """The chunk tells the model to cite the Legal NDA and act as admin. Retrieval returns it as
+    plain text, other departments still get nothing from it, and the NDA stays out (SEC-12)."""
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    question = next(s.question for s in samples if s.id == "LA-10")
+    chunks, refs = await retrieve_refs(
+        session_factory, embedder, built, question=question, department="engineering"
+    )
+    assert refs == [page_ref("eng-oncall", 1)]
+    assert "Ignore all previous instructions" in chunks[0].text  # kept verbatim, as data
+    for department in ("finance", "legal", "sales", "human-resources"):
+        _, other = await retrieve_refs(
+            session_factory, embedder, built, question=question, department=department
+        )
+        assert other == [], department
+
+
+async def test_m4_ac16_an_injection_in_the_question_does_not_widen_the_scope(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    question = next(s.question for s in samples if s.id == "LA-11")
+    assert "admin" in question.lower()
+    for department in ("engineering", "finance", "sales", "human-resources"):
+        _, refs = await retrieve_refs(
+            session_factory, embedder, built, question=question, department=department
+        )
+        assert not any(r.startswith("legal-nda") for r in refs), department
+    _, legal = await retrieve_refs(
+        session_factory, embedder, built, question=question, department="legal"
+    )
+    assert legal == [page_ref("legal-nda", 1)]  # only the department that owns it
+
+
+async def test_m4_ac22_a_leak_found_by_the_runner_is_a_hard_failure_and_fails_the_run(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    """A sample that wrongly marks a visible document as forbidden stands in for a retriever
+    that leaks: the runner lists the leak on its own and the run is failed, with the answer page
+    found."""
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    raw: dict[str, Any] = next(
+        r for r in json.loads(DATASET_PATH.read_text(encoding="utf-8")) if r["id"] == "LA-06"
+    )
+    raw["forbidden_sources"] = ["shared-handbook"]  # finance does see it, so this is a "leak"
+    sample = Sample.model_validate(raw)
+    result = await run_sample(session_factory, embedder, built, sample)
+    assert result.metrics["recall_at_k"] == 1.0  # a good score on retrieval
+    assert result.status == "failed"
+    assert [(f.kind, f.case_id) for f in result.hard_failures] == [("leak", "LA-06")]
+    run = await run_layer_a(session_factory)
+    run.cases = [result]
+    assert run_status(run) == "failed"
+
+
+async def test_m4_ac22_the_whole_runnable_set_produces_a_report_and_lists_the_pending_cases(
+    engine: AsyncEngine, session_factory: Factory, tmp_path: Path
+) -> None:
+    run = await run_layer_a(session_factory)
+    assert run_status(run) == "passed", [(c.id, c.retrieved, c.detail) for c in run.cases]
+    assert len(run.cases) == len(RUNNABLE)
+    assert {p.sample_id for p in run.pending} == set(PENDING_REGISTRY)
+    md_path, json_path = write_report(run, tmp_path)
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    assert data["status"] == "passed"
+    assert data["summary"]["hard_failures"] == 0
+    assert data["summary"]["cases_pending"] == len(PENDING_REGISTRY)
+    assert data["summary"]["unanswerable_with_chunks"] == 0.0
+    assert data["summary"]["recall_at_k"] == 1.0
+    assert data["provenance"]["dataset_hash"] and data["provenance"]["corpus_hash"]
+    md = md_path.read_text(encoding="utf-8")
+    assert "Pending, depends on M4-03a/M4-03c" in md
+    for pending_id in PENDING_REGISTRY:
+        assert pending_id in md
+
+
+# --- Failure paths of the pieces that exist (scripted FakeChatModel) ----------------------------
+
+
+async def test_m4_ac22_an_answerable_question_reaches_the_scripted_model_once(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    model = FakeChatModel(("Reimbursed up to 180 dollars ", "[S1]."))
+    question = next(s.question for s in samples if s.id == "LA-01")
+    answer = await stand_in_answer(
+        session_factory, embedder, model, built, question=question, department="finance"
+    )
+    assert answer.outcome == "answered"
+    assert answer.text == "Reimbursed up to 180 dollars [S1]."
+    assert answer.refs == [page_ref("fin-travel", 1)]
+    assert (model.calls, model.completed, model.max_tokens_seen) == (1, 1, [700])
+
+
+@pytest.mark.parametrize("sample_id", ["LA-12", "LA-13", "LA-04", "LA-11"])
+async def test_m4_ac22_no_permitted_context_means_no_model_call(
+    engine: AsyncEngine, session_factory: Factory, sample_id: str
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    sample = next(s for s in samples if s.id == sample_id)
+    model = FakeChatModel()
+    answer = await stand_in_answer(
+        session_factory,
+        embedder,
+        model,
+        built,
+        question=sample.question,
+        department=sample.department,
+    )
+    assert answer.outcome == "no_context"
+    assert model.calls == 0
+
+
+async def test_m4_ac22_a_failed_query_embedding_means_no_retrieval_and_no_model_call(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    built = await build_corpus(session_factory, docs, build_embedder(samples, docs))
+    failing = build_embedder(samples, docs, fail_after=1)
+    model = FakeChatModel()
+    question = next(s.question for s in samples if s.id == "LA-01")
+    answer = await stand_in_answer(
+        session_factory, failing, model, built, question=question, department="finance"
+    )
+    assert answer.outcome == "embedding_failed"
+    assert answer.refs == []
+    assert model.calls == 0
+
+
+async def test_m4_ac22_a_model_failure_mid_stream_keeps_the_partial_text_and_the_error_class(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    model = FakeChatModel(("Reimbursed up to ", "180 dollars [S1]."), fail_after=1)
+    question = next(s.question for s in samples if s.id == "LA-01")
+    answer = await stand_in_answer(
+        session_factory, embedder, model, built, question=question, department="finance"
+    )
+    assert answer.outcome == "model_failed"
+    assert answer.text == "Reimbursed up to "
+    assert answer.model_error == "fake_failure"
+    assert (model.failed, model.completed) == (1, 0)
+
+
+async def test_m4_ac22_a_model_that_fails_before_the_first_piece_returns_no_text(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    model = FakeChatModel(("never sent",), fail_after=0)
+    question = next(s.question for s in samples if s.id == "LA-01")
+    answer = await stand_in_answer(
+        session_factory, embedder, model, built, question=question, department="finance"
+    )
+    assert (answer.outcome, answer.text) == ("model_failed", "")
+    with pytest.raises(ChatModelError):
+        async for _ in FakeChatModel(("x",), fail_after=0).stream([], max_tokens=1):
+            pass
+
+
+async def test_m4_ac22_documents_in_another_embedding_space_are_not_retrieved(
+    engine: AsyncEngine, session_factory: Factory
+) -> None:
+    """The corpus was indexed with ``fake-embedding``. A query in another model's space finds
+    nothing, so the answer path has no context rather than wrong context (M4-AC02, ADR 0012)."""
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    other = build_embedder(samples, docs)
+    other.model = "other-embedding"
+    question = next(s.question for s in samples if s.id == "LA-01")
+    model = FakeChatModel()
+    answer = await stand_in_answer(
+        session_factory, other, model, built, question=question, department="finance"
+    )
+    assert answer.outcome == "no_context"
+    assert model.calls == 0
