@@ -1,0 +1,663 @@
+"""M4-03c tests: the chat stream route (CHAT-01 to CHAT-12, CHAT-19, M4-AC01, AC02, AC06, AC08,
+AC13, AC28, AC36; plan 7.1).
+
+Real ``create_app``, PostgreSQL and the real retriever. The chat model is the scripted
+``FakeChatModel`` and the query embedder returns a controlled vector, so a forbidden chunk can be
+the nearest neighbour of every query. No provider call is made.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import uuid
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+import httpx
+import pytest
+import pytest_asyncio
+from fastapi import FastAPI
+from sqlalchemy import select, text, update
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from knowserve_api.app import create_app
+from knowserve_api.chat.embedder import QueryEmbedder
+from knowserve_api.chat.store import PostgresChatStore
+from knowserve_api.chat.stream import ChatRuntime, admit, run_stream
+from knowserve_core.ai_settings import write_ai_chat_state
+from knowserve_core.chat_interfaces import ChatUsage
+from knowserve_core.chat_model import FakeChatModel
+from knowserve_core.clock import FakeClock
+from knowserve_core.embeddings import EmbeddingError
+from knowserve_core.ingestion_contract import EMBEDDING_DIMENSIONS, build_index_identity
+from knowserve_core.models import (
+    AiUsageDaily,
+    AiUsageEvent,
+    ChatCitation,
+    ChatMessage,
+    ChatStreamLease,
+    Document,
+    DocumentChunk,
+    DocumentRevision,
+    UsageCounter,
+    User,
+)
+from knowserve_core.settings import Settings
+from knowserve_core.testing import DEPARTMENT_IDS, make_document
+
+pytestmark = [pytest.mark.m4, pytest.mark.chat, pytest.mark.api, pytest.mark.integration]
+
+FIN = uuid.UUID(DEPARTMENT_IDS["finance"])
+MODEL = "text-embedding-3-small"
+QUERY = [1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 1)
+Factory = async_sessionmaker[AsyncSession]
+MakeUser = Callable[..., Awaitable[User]]
+
+
+def vector(similarity: float) -> list[float]:
+    rest = math.sqrt(max(0.0, 1.0 - similarity * similarity))
+    return [similarity, rest] + [0.0] * (EMBEDDING_DIMENSIONS - 2)
+
+
+class ControlledProvider:
+    model = MODEL
+    dimensions = EMBEDDING_DIMENSIONS
+
+    def __init__(self, *, delay: float = 0.0, fail: bool = False) -> None:
+        self.delay = delay
+        self.fail = fail
+        self.calls = 0
+
+    async def embed(self, texts: Any) -> list[list[float]]:
+        self.calls += 1
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        if self.fail:
+            raise EmbeddingError("controlled failure")
+        return [QUERY for _ in texts]
+
+
+def _settings(**overrides: Any) -> Settings:
+    return Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        database_url="postgresql+asyncpg://u:p@localhost/db",
+        api_allowed_origins=["http://localhost:5173"],
+        llm_provider="fake",
+        embedding_provider="fake",
+        **overrides,
+    )
+
+
+async def _state(factory: Factory, state: str) -> None:
+    async with factory() as session, session.begin():
+        await write_ai_chat_state(session, state, updated_by=None)  # type: ignore[arg-type]
+
+
+async def _indexed(
+    factory: Factory,
+    *,
+    title: str,
+    owner: str = "finance",
+    allowed: tuple[str, ...] = ("finance",),
+    similarity: float = 0.9,
+    page: int = 1,
+    chunk_text: str | None = None,
+) -> Document:
+    async with factory() as session:
+        doc = await make_document(
+            session, owner=owner, allowed=allowed, status="ready", title=title
+        )
+        await session.refresh(doc)
+        session.add(
+            DocumentChunk(
+                id=uuid.uuid4(),
+                document_id=doc.id,
+                revision_id=doc.current_revision_id,
+                page=page,
+                ordinal=0,
+                text=chunk_text or f"{title} body text",
+                token_count=10,
+                embedding=vector(similarity),
+            )
+        )
+        await session.execute(
+            update(DocumentRevision)
+            .where(DocumentRevision.id == doc.current_revision_id)
+            .values(
+                embedding_model=MODEL,
+                index_identity=build_index_identity(MODEL, EMBEDDING_DIMENSIONS, 512, 64),
+            )
+        )
+        await session.commit()
+        return doc
+
+
+def _events(body: str) -> list[tuple[str, dict[str, Any]]]:
+    out: list[tuple[str, dict[str, Any]]] = []
+    for block in body.split("\n\n"):
+        lines = [ln for ln in block.split("\n") if ln and not ln.startswith(":")]
+        if not lines:
+            continue
+        name = next(ln[7:] for ln in lines if ln.startswith("event: "))
+        data = next(ln[6:] for ln in lines if ln.startswith("data: "))
+        out.append((name, json.loads(data)))
+    return out
+
+
+def _names(body: str) -> list[str]:
+    return [name for name, _ in _events(body)]
+
+
+class Rig:
+    def __init__(self, app: FastAPI, client: httpx.AsyncClient, model: FakeChatModel) -> None:
+        self.app, self.client, self.model = app, client, model
+
+    async def ask(self, session: Any, message: str = "What is the policy?", **extra: Any):  # type: ignore[no-untyped-def]
+        return await self.client.post(
+            "/v1/chat/stream",
+            json={"message": message, **extra},
+            cookies=session.cookies,
+            headers={"X-CSRF-Token": session.csrf_token, "Origin": "http://localhost:5173"},
+        )
+
+
+@pytest_asyncio.fixture
+async def make_rig(engine: AsyncEngine, clock: FakeClock, session_factory: Factory):  # type: ignore[no-untyped-def]
+    opened: list[httpx.AsyncClient] = []
+
+    async def _make(
+        *,
+        model: FakeChatModel | None = None,
+        provider: ControlledProvider | None = None,
+        state: str = "enabled",
+        **settings: Any,
+    ) -> Rig:
+        cfg = _settings(**settings)
+        app = create_app(cfg, engine=engine, clock=clock)
+        chosen = model or FakeChatModel()
+        app.state.chat_runtime = ChatRuntime(
+            model=chosen,
+            embedder=QueryEmbedder(provider or ControlledProvider(), 30.0),  # type: ignore[arg-type]
+        )
+        await _state(session_factory, state)
+        client = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://api.test"
+        )
+        opened.append(client)
+        return Rig(app, client, chosen)
+
+    yield _make
+    for client in opened:
+        await client.aclose()
+
+
+async def _count(engine: AsyncEngine, table: Any) -> int:
+    async with engine.connect() as conn:
+        return len((await conn.execute(select(table))).all())
+
+
+async def _daily(engine: AsyncEngine) -> tuple[int, int]:
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(select(AiUsageDaily.used, AiUsageDaily.cost_micro_usd))
+        ).one_or_none()
+    return (row[0], row[1]) if row else (0, 0)
+
+
+async def test_m4_ac06_a_cited_answer_streams_in_order_and_is_stored(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    doc = await _indexed(session_factory, title="Expense policy")
+    rig = await make_rig(model=FakeChatModel(["Claims are paid ", "monthly [S1]."]))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    response = await rig.ask(session)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = _events(response.text)
+    names = [n for n, _ in events]
+    assert names[0] == "searching" and names[1] == "generating" and names[-1] == "done"
+    assert names.count("done") == 1 and "error" not in names
+    done = events[-1][1]
+    assert done["text"] == "Claims are paid monthly [S1]."
+    assert [(c["label"], c["document_id"], c["page"]) for c in done["citations"]] == [
+        ("S1", str(doc.id), 1)
+    ]
+    assert done["usage_available"] is True
+    async with engine.connect() as conn:
+        message = (
+            await conn.execute(
+                select(ChatMessage.status, ChatMessage.content).where(
+                    ChatMessage.id == uuid.UUID(done["message_id"])
+                )
+            )
+        ).one()
+        assert (message.status, message.content) == ("done", "Claims are paid monthly [S1].")
+        assert len((await conn.execute(select(ChatCitation))).all()) == 1
+    assert await _count(engine, ChatStreamLease) == 0  # the lease is released
+    used, cost = await _daily(engine)
+    assert used == 1 and 0 < cost < 800  # reserved worst case swapped for the actual cost
+    async with engine.connect() as conn:
+        event = (await conn.execute(select(AiUsageEvent.outcome, AiUsageEvent.tokens_in))).one()
+    assert (event.outcome, event.tokens_in) == ("done", 100)
+
+
+async def test_m4_ac01_a_forbidden_nearest_neighbour_is_never_in_the_prompt_or_citations(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(
+        session_factory,
+        title="Legal secret",
+        owner="legal",
+        allowed=("legal",),
+        similarity=1.0,
+        chunk_text="TOPSECRET-LEGAL",
+    )
+    ok = await _indexed(session_factory, title="Finance guide", similarity=0.8)
+    model = FakeChatModel(["See [S1]."])
+    rig = await make_rig(model=model)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await rig.ask(session)).text)
+    assert events[-1][0] == "done"
+    assert [c["document_id"] for c in events[-1][1]["citations"]] == [str(ok.id)]
+    assert "TOPSECRET-LEGAL" not in json.dumps([m.content for m in model.prompts[0]])
+
+
+async def test_m4_ac08_invented_labels_are_removed_from_text_and_citations(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(model=FakeChatModel(["It is true [S1] and also [S9] and [S01]."]))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session)).text)[-1][1]
+    assert done["text"] == "It is true [S1] and also and."
+    assert [c["label"] for c in done["citations"]] == ["S1"]
+
+
+async def test_m4_chat08_nothing_above_the_threshold_gives_the_fixed_text_and_no_model_call(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    engine: AsyncEngine,
+    session_factory: Factory,
+) -> None:
+    await _indexed(session_factory, title="Weak", similarity=0.1)
+    model = FakeChatModel()
+    rig = await make_rig(model=model)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await rig.ask(session)).text)
+    assert [n for n, _ in events] == ["searching", "done"]
+    assert events[-1][1]["citations"] == [] and model.calls == 0
+    assert (await _daily(engine))[1] == 0  # the reservation was released
+    async with engine.connect() as conn:
+        assert (await conn.execute(select(AiUsageEvent.outcome))).scalar_one() == "not_found"
+
+
+async def test_m4_ac26_a_disabled_state_refuses_before_any_work(
+    make_rig: Any, make_user: MakeUser, make_session: Any, engine: AsyncEngine
+) -> None:
+    provider = ControlledProvider()
+    rig = await make_rig(state="disabled", provider=provider)
+    session = await make_session(await make_user("admin"), department_id=FIN)
+    response = await rig.ask(session)
+    assert (response.status_code, response.json()["error"]["code"]) == (503, "AI_UNAVAILABLE")
+    assert provider.calls == 0 and rig.model.calls == 0
+    assert await _daily(engine) == (0, 0)  # no quota used (a gate refusal never reads it)
+    assert await _count(engine, ChatStreamLease) == 0
+
+
+async def test_m4_ac26_admin_only_lets_the_admin_through_and_not_a_registered_user(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(state="admin_only")
+    admin = await make_session(await make_user("admin"), department_id=FIN)
+    other = await make_session(await make_user("registered"), department_id=FIN)
+    assert _names((await rig.ask(admin)).text)[-1] == "done"
+    assert (await rig.ask(other)).status_code == 503
+
+
+async def test_m4_ac36_a_second_stream_for_the_same_user_is_chat_busy(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(model=FakeChatModel(["a ", "b ", "c [S1]"], delay_seconds=0.3))
+    user = await make_user("registered")
+    session = await make_session(user, department_id=FIN)
+    first = asyncio.ensure_future(rig.ask(session))
+    await asyncio.sleep(0.15)
+    second = await rig.ask(session)
+    assert (second.status_code, second.json()["error"]["code"]) == (429, "CHAT_BUSY")
+    assert _names((await first).text)[-1] == "done"
+    assert await _count(engine, ChatStreamLease) == 0
+    assert (await _daily(engine))[0] == 1  # the refused request used no question
+
+
+async def test_m4_ac13_an_exhausted_user_quota_refuses_with_429_and_frees_the_lease(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(quota_registered_daily=1)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    assert _names((await rig.ask(session)).text)[-1] == "done"
+    refused = await rig.ask(session)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "QUOTA_EXCEEDED")
+    assert await _count(engine, ChatStreamLease) == 0
+
+
+async def test_m4_ac13_a_budget_refusal_gives_the_question_back(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(ai_daily_budget_usd=0.0001)  # below one worst-case call
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    response = await rig.ask(session)
+    assert (response.status_code, response.json()["error"]["code"]) == (503, "AI_UNAVAILABLE")
+    assert await _daily(engine) == (0, 0)
+    async with engine.connect() as conn:
+        assert (await conn.execute(select(UsageCounter.count))).scalar_one() == 0
+    assert await _count(engine, ChatStreamLease) == 0
+
+
+async def test_m4_chat07_an_embedding_failure_ends_with_retrieval_failed_and_a_refund(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(provider=ControlledProvider(fail=True))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await rig.ask(session)).text)
+    assert [n for n, _ in events] == ["searching", "error"]
+    assert events[-1][1]["code"] == "RETRIEVAL_FAILED"
+    assert rig.model.calls == 0
+    assert await _daily(engine) == (0, 0)
+    async with engine.connect() as conn:
+        assert (
+            await conn.execute(select(ChatMessage.status).where(ChatMessage.role == "assistant"))
+        ).scalar_one() == "failed"
+
+
+async def test_m4_chat12_a_model_failure_before_the_first_token_is_refunded(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(model=FakeChatModel(["x"], fail_after=0))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await rig.ask(session)).text)
+    assert events[-1][0] == "error" and events[-1][1]["code"] == "GENERATION_FAILED"
+    assert await _daily(engine) == (0, 0)
+
+
+async def test_m4_chat12_a_failure_after_the_first_token_keeps_the_partial_and_counts_the_question(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(model=FakeChatModel(["Partial ", "answer"], fail_after=1, usage=None))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await rig.ask(session)).text)
+    assert events[-1][0] == "error"
+    assert "".join(d["text"] for n, d in events if n == "delta") == "Partial "
+    assert (await _daily(engine))[0] == 1
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                select(ChatMessage.status, ChatMessage.content).where(
+                    ChatMessage.role == "assistant"
+                )
+            )
+        ).one()
+    assert (row.status, row.content) == ("failed", "Partial ")
+
+
+async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_out(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    """The 90 s total counts from the moment ``acquire`` returned (ADR 0015). Here the embedding
+    alone takes longer than the cap, so the answer ends with ANSWER_TIMEOUT and still releases the
+    lease, which proves the lease outlives the deadline until the cleanup has run."""
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(
+        provider=ControlledProvider(delay=4.0),
+        chat_max_stream_seconds=2,
+        chat_first_token_timeout_seconds=1,
+        chat_keepalive_seconds=1,
+        chat_revalidate_seconds=1,
+        chat_lease_grace_seconds=30,
+    )
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    started = asyncio.get_running_loop().time()
+    events = _events((await rig.ask(session)).text)
+    assert asyncio.get_running_loop().time() - started < 3.5
+    assert events[-1][1]["code"] == "ANSWER_TIMEOUT"
+    assert await _count(engine, ChatStreamLease) == 0
+    assert await _daily(engine) == (0, 0)  # nothing was spent, so it is refunded
+
+
+async def test_m4_chat12_no_first_token_in_time_ends_with_answer_timeout_and_a_refund(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["late"], hang_after=0)
+    rig = await make_rig(
+        model=model,
+        chat_max_stream_seconds=5,
+        chat_first_token_timeout_seconds=1,
+        chat_keepalive_seconds=1,
+        chat_revalidate_seconds=1,
+    )
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await rig.ask(session)).text)
+    assert events[-1][1]["code"] == "ANSWER_TIMEOUT"
+    assert model.cancelled == 1  # the provider call was closed
+    assert await _daily(engine) == (0, 0)
+
+
+async def test_m4_ac28_revoking_the_state_stops_a_running_stream_within_the_revalidate_period(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["w "] * 20, delay_seconds=0.3)
+    rig = await make_rig(
+        model=model,
+        chat_revalidate_seconds=1,
+        chat_max_stream_seconds=30,
+        chat_first_token_timeout_seconds=5,
+        chat_keepalive_seconds=5,
+    )
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    task = asyncio.ensure_future(rig.ask(session))
+    await asyncio.sleep(0.5)
+    await _state(session_factory, "disabled")
+    events = _events((await asyncio.wait_for(task, 10)).text)
+    assert events[-1][0] == "error" and events[-1][1]["code"] == "AI_UNAVAILABLE"
+    assert model.cancelled == 1
+
+
+async def test_m4_ac02_losing_access_mid_stream_ends_with_source_access_changed(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    doc = await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["w "] * 20, delay_seconds=0.3)
+    rig = await make_rig(
+        model=model,
+        chat_revalidate_seconds=1,
+        chat_max_stream_seconds=30,
+        chat_first_token_timeout_seconds=5,
+        chat_keepalive_seconds=5,
+    )
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    task = asyncio.ensure_future(rig.ask(session))
+    await asyncio.sleep(0.5)
+    async with session_factory() as s:
+        await s.execute(
+            text("DELETE FROM document_department_access WHERE document_id = :d"), {"d": doc.id}
+        )
+        await s.commit()
+    events = _events((await asyncio.wait_for(task, 10)).text)
+    assert events[-1][1]["code"] == "SOURCE_ACCESS_CHANGED"
+    assert model.cancelled == 1
+
+
+async def test_m4_chat12_a_closed_client_saves_the_partial_as_aborted_and_frees_the_lease(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+    clock: FakeClock,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["one ", "two ", "three "], delay_seconds=0.3)
+    cfg = _settings()
+    user = await make_user("registered")
+    identity_session = await make_session(user, department_id=FIN)
+    rig = await make_rig(model=model)
+    store = PostgresChatStore.from_settings(cfg, clock, session_factory)
+    from datetime import timedelta
+
+    from knowserve_api.auth.deps import get_identity  # noqa: F401  (identity built below)
+    from knowserve_core.identity import Identity
+
+    identity = Identity(
+        kind="registered",
+        user_id=user.id,
+        firebase_uid="x",
+        session_id=uuid.uuid4(),
+        sign_in_provider="password",
+        email=None,
+        display_name=None,
+        active_department_id=FIN,
+        expires_at=clock.now() + timedelta(hours=1),
+        csrf_token=identity_session.csrf_token,
+    )
+    async with session_factory() as db:
+        admitted = await admit(
+            session=db,
+            settings=cfg,
+            clock=clock,
+            store=store,
+            identity=identity,
+            question="Q?",
+            conversation_id=None,
+        )
+    stream = run_stream(
+        admitted,
+        settings=cfg,
+        clock=clock,
+        factory=session_factory,
+        store=store,
+        runtime=rig.app.state.chat_runtime,
+    )
+    seen = [await anext(stream), await anext(stream)]  # searching, generating
+    assert len(seen) == 2
+    seen.append(await anext(stream))  # the first delta
+    task = asyncio.ensure_future(anext(stream))
+    await asyncio.sleep(0.1)
+    task.cancel()  # the client went away while a delta was pending
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await stream.aclose()
+    await store.wait_idle()
+    async with engine.connect() as conn:
+        status = (
+            await conn.execute(select(ChatMessage.status).where(ChatMessage.role == "assistant"))
+        ).scalar_one()
+        assert status == "aborted"
+        assert (await conn.execute(select(AiUsageEvent.outcome))).scalar_one() == "aborted"
+    assert await _count(engine, ChatStreamLease) == 0
+    assert model.cancelled == 1
+
+
+async def test_m4_ac04_a_conversation_of_another_user_is_the_uniform_404_before_the_gate(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig()
+    first = await make_session(await make_user("registered"), department_id=FIN)
+    other = await make_session(await make_user("registered"), department_id=FIN)
+    started = _events((await rig.ask(first)).text)
+    conversation_id = started[0][1]["conversation_id"]
+    refused = await rig.ask(other, conversation_id=conversation_id)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (404, "CONVERSATION_NOT_FOUND")
+
+
+async def test_m4_chat02_a_follow_up_keeps_the_conversation_and_sends_history(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["First answer [S1]."])
+    rig = await make_rig(model=model)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    first = _events((await rig.ask(session, "First question?")).text)
+    cid = first[0][1]["conversation_id"]
+    second = _events((await rig.ask(session, "Second question?", conversation_id=cid)).text)
+    assert second[0][1]["conversation_id"] == cid and second[-1][0] == "done"
+    contents = [m.content for m in model.prompts[1]]
+    assert any("First question?" in c for c in contents)
+    assert any("First answer" in c and "not evidence" in c for c in contents)
+
+
+async def test_m4_chat18_the_usage_report_can_be_missing_and_the_worst_case_stays_reserved(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig(model=FakeChatModel(["Answer [S1]."], usage=None))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session)).text)[-1][1]
+    assert done["usage_available"] is False
+    assert (await _daily(engine))[1] == 800
+
+
+async def test_m4_chat18_provider_reported_cost_is_what_is_recorded(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    usage = ChatUsage(prompt_tokens=2000, completion_tokens=100, cost_micro_usd=321)
+    rig = await make_rig(model=FakeChatModel(["Answer [S1]."], usage=usage))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    await rig.ask(session)
+    assert (await _daily(engine))[1] == 321

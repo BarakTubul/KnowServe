@@ -1,8 +1,8 @@
 """Chat and conversation routes: the M4-01 contract stubs (docs/contracts/chat-api.md).
 
 Every route already has its authorization in place, so the security tests can run before the slices
-land (M4-AC23). The conversation routes are implemented (M4-04a). The stream route is still a stub:
-after the checks below it answers 501 ``NOT_IMPLEMENTED`` and M4-03c replaces that line.
+land (M4-AC23). The conversation routes (M4-04a) and the stream (M4-03c, ``stream.py``) are
+implemented.
 
 Checks run in this order, and the first failure wins:
 
@@ -20,11 +20,15 @@ The Admin setting routes are in ``admin/ai_chat.py``.
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from knowserve_core.chat_contract import ai_unavailable
+from knowserve_core.chat_model import build_chat_model
 from knowserve_core.clock import Clock
 from knowserve_core.identity import Identity
 from knowserve_core.settings import Settings
@@ -37,8 +41,9 @@ from ..auth.deps import (
     require_active_department,
     require_csrf,
 )
-from ..schemas import error_responses, not_implemented
+from ..schemas import error_responses
 from .deps import ConversationId
+from .embedder import build_query_embedder
 from .schemas import (
     ChatStatusResponse,
     ChatStreamRequest,
@@ -49,7 +54,9 @@ from .schemas import (
 )
 from .status import compute_chat_status
 from .store import PostgresChatStore
+from .stream import ChatRuntime, admit, run_stream
 
+logger = logging.getLogger("knowserve.chat")
 router = APIRouter(tags=["chat"])
 
 
@@ -90,13 +97,58 @@ async def _department_checked_csrf(
     return await require_active_department(identity)
 
 
+def get_chat_runtime(request: Request, settings: Settings) -> ChatRuntime:
+    """The chat model and the query embedder of this process, built on first use (tests set
+    ``app.state.chat_runtime`` first). A missing key or a bad setting is a plain 503, logged by
+    class only."""
+    runtime: ChatRuntime | None = getattr(request.app.state, "chat_runtime", None)
+    if runtime is None:
+        try:
+            runtime = ChatRuntime(
+                model=build_chat_model(settings), embedder=build_query_embedder(settings)
+            )
+        except Exception as exc:
+            logger.error("chat runtime unavailable", extra={"error_class": type(exc).__name__})
+            raise ai_unavailable() from None
+        request.app.state.chat_runtime = runtime
+    return runtime
+
+
 @router.post("/v1/chat/stream", responses=_STREAM_RESPONSE)
 async def chat_stream(
-    body: ChatStreamRequest, identity: Annotated[Identity, Depends(require_csrf)]
-) -> None:
+    request: Request,
+    body: ChatStreamRequest,
+    identity: Annotated[Identity, Depends(require_csrf)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    store: ChatStoreDep,
+) -> StreamingResponse:
     """Ask a question in the active department and stream the cited answer (CHAT-01 to CHAT-12)."""
     await require_active_department(identity)
-    raise not_implemented()
+    runtime = get_chat_runtime(request, settings)
+    admitted = await admit(
+        session=db,
+        settings=settings,
+        clock=clock,
+        store=store,
+        identity=identity,
+        question=body.message,
+        conversation_id=body.conversation_id,
+    )
+    events = run_stream(
+        admitted,
+        settings=settings,
+        clock=clock,
+        factory=request.app.state.session_factory,
+        store=store,
+        runtime=runtime,
+    )
+    return StreamingResponse(
+        events,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get(

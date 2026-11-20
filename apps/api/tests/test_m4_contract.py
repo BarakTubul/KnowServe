@@ -193,7 +193,7 @@ async def test_m4_chat05_routes_need_an_active_department(
 
 
 @pytest.mark.parametrize(("method", "path", "writes", "needs_dept", "admin_only"), ROUTES)
-async def test_m4_authorized_callers_reach_the_501_stream_stub(
+async def test_m4_authorized_callers_reach_the_ai_gate_on_the_stream_route(
     client: httpx.AsyncClient,
     make_user: Any,
     make_session: Any,
@@ -203,16 +203,16 @@ async def test_m4_authorized_callers_reach_the_501_stream_stub(
     needs_dept: bool,
     admin_only: bool,
 ) -> None:
-    """Authorization passes and nothing else is implemented yet. A slice that implements a route
-    changes this expectation in the same change."""
+    """Authorization passes and the default state (``disabled``) refuses with a plain 503. The
+    full stream behavior is in ``test_m4_stream.py``."""
     if admin_only or path != "/v1/chat/stream":
         return  # implemented in M4-04a to c: behavior in their own test files
     kinds = ("demo", "registered", "admin")
     for kind in kinds:
         session = await make_session(await make_user(kind), department_id=FIN)
         response = await _call(client, method, path, session=session)
-        assert response.status_code == 501, f"{method} {path} as {kind}"
-        assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
+        assert response.status_code == 503, f"{method} {path} as {kind}"
+        assert response.json()["error"]["code"] == "AI_UNAVAILABLE"
 
 
 async def test_m4_sec17_the_admin_setting_routes_need_no_active_department(
@@ -254,7 +254,6 @@ async def test_m4_ac05_the_stream_request_rejects_bad_bodies_with_422(
     [
         {"message": "x"},
         {"message": "x" * 2000},
-        {"message": "hi", "conversation_id": CONVERSATION},
         {"message": "  padded question  "},
     ],
 )
@@ -263,7 +262,7 @@ async def test_m4_ac05_the_stream_request_accepts_valid_bodies(
 ) -> None:
     session = await make_session(await make_user("registered"), department_id=FIN)
     response = await _call(client, "POST", "/v1/chat/stream", session=session, body={"json": body})
-    assert response.status_code == 501  # passed validation, reached the stub
+    assert response.status_code == 503  # passed validation, reached the AI gate
 
 
 async def test_m4_ac05_no_department_is_409_before_any_other_work(
