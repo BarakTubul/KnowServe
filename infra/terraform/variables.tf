@@ -319,6 +319,53 @@ variable "worker_request_timeout_seconds" {
   }
 }
 
+############ M4 chat and retrieval (M4-09) ############
+
+variable "chat_secrets_bound" {
+  type        = bool
+  description = "Stage 2 of M4-09. When true, the API revision gets KS_OPENROUTER_API_KEY and KS_OPENAI_API_KEY as secret references (version latest) and the non-secret chat settings. Default false: no change to the API revision. Set it to true only after the secret openrouter-api-key has an ENABLED version (and openai-api-key still has one), because a Cloud Run revision that references a secret without an enabled version fails to start. Stage 1 (the container and the API's read access) needs no flag."
+  default     = false
+}
+
+variable "api_m4_settings" {
+  type        = map(string)
+  description = "Optional overrides of the non-secret M4 chat settings for the API, as KEY = \"value\". Used only when chat_secrets_bound is true. Defaults are in gcp_cloud_run.tf (api_m4_defaults) and equal docs/contracts/config-and-deploy.md. Allow-listed. The providers cannot be set here, and a changed model, price, budget or threshold needs the Owner's approval (ADR 0013, ADR 0014, ADR 0015)."
+  default     = {}
+
+  validation {
+    condition = alltrue([for k in keys(var.api_m4_settings) : contains([
+      "KS_CHAT_MODEL", "KS_CHAT_REASONING_EFFORT", "KS_CHAT_MAX_OUTPUT_TOKENS",
+      "KS_CHAT_MAX_QUESTION_CHARS", "KS_CHAT_HISTORY_MESSAGES", "KS_CHAT_MAX_STREAM_SECONDS",
+      "KS_CHAT_FIRST_TOKEN_TIMEOUT_SECONDS", "KS_CHAT_KEEPALIVE_SECONDS", "KS_CHAT_REVALIDATE_SECONDS",
+      "KS_CHAT_MAX_IN_FLIGHT_GLOBAL", "KS_CHAT_LEASE_GRACE_SECONDS", "KS_RETRIEVAL_TOP_K",
+      "KS_RETRIEVAL_MIN_SIMILARITY", "KS_AI_DAILY_BUDGET_USD", "KS_CHAT_PRICE_INPUT_USD_PER_MTOK",
+      "KS_CHAT_PRICE_OUTPUT_USD_PER_MTOK", "KS_EMBEDDING_MODEL", "KS_EMBEDDING_DIMENSIONS",
+      "KS_EMBEDDING_TIMEOUT_SECONDS",
+    ], k)])
+    error_message = "api_m4_settings accepts only the documented non-secret M4 chat keys (see variables.tf); providers and secrets cannot be set here."
+  }
+
+  validation {
+    condition     = try(tonumber(lookup(var.api_m4_settings, "KS_EMBEDDING_DIMENSIONS", "1536")) == 1536, false)
+    error_message = "KS_EMBEDDING_DIMENSIONS must be 1536, the width of document_chunks.embedding."
+  }
+
+  # Mirrors the application guard: the three timing values must each be below the stream cap.
+  validation {
+    condition = (
+      try(tonumber(lookup(var.api_m4_settings, "KS_CHAT_FIRST_TOKEN_TIMEOUT_SECONDS", "20")) < tonumber(lookup(var.api_m4_settings, "KS_CHAT_MAX_STREAM_SECONDS", "90")), false) &&
+      try(tonumber(lookup(var.api_m4_settings, "KS_CHAT_KEEPALIVE_SECONDS", "15")) < tonumber(lookup(var.api_m4_settings, "KS_CHAT_MAX_STREAM_SECONDS", "90")), false) &&
+      try(tonumber(lookup(var.api_m4_settings, "KS_CHAT_REVALIDATE_SECONDS", "3")) < tonumber(lookup(var.api_m4_settings, "KS_CHAT_MAX_STREAM_SECONDS", "90")), false)
+    )
+    error_message = "KS_CHAT_FIRST_TOKEN_TIMEOUT_SECONDS (default 20), KS_CHAT_KEEPALIVE_SECONDS (15) and KS_CHAT_REVALIDATE_SECONDS (3) must each be below KS_CHAT_MAX_STREAM_SECONDS (default 90)."
+  }
+
+  validation {
+    condition     = try(tonumber(lookup(var.api_m4_settings, "KS_CHAT_MAX_STREAM_SECONDS", "90")) < 300, false)
+    error_message = "KS_CHAT_MAX_STREAM_SECONDS must stay under the Cloud Run request timeout (300 s default) and the proxy limit."
+  }
+}
+
 # Monitoring (MON-06, M3-AC24). Off by default: no new always-on resource.
 
 variable "enable_m3_alerts" {
