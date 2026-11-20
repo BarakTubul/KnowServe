@@ -205,8 +205,8 @@ async def test_m4_authorized_callers_reach_the_501_stub(
 ) -> None:
     """Authorization passes and nothing else is implemented yet. A slice that implements a route
     changes this expectation in the same change."""
-    if admin_only:
-        return  # implemented in M4-04c: behavior in test_m4_ai_chat_setting.py
+    if admin_only or path == "/v1/chat/status":
+        return  # implemented in M4-04b and M4-04c: behavior in their own test files
     kinds = ("demo", "registered", "admin")
     for kind in kinds:
         session = await make_session(await make_user(kind), department_id=FIN)

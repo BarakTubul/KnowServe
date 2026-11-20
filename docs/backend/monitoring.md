@@ -23,7 +23,7 @@ Structured logs, correlation ids, audit events, basic metrics and AI usage recor
 | Req | Level | Scenario | Expected |
 |---|---|---|---|
 | MON-02 | integration | A completed, an aborted and a failed chat | three usage rows with the correct outcome and token counts |
-| MON-02 | integration | A "not found" answer with no model call; an expired Demo with usage rows | an event with outcome `not_found` and no tokens; the user link is null, the numbers stay (pending M4-04b; the column behavior is tested in M4-01) |
+| MON-02 | integration | A "not found" answer with no model call; an expired Demo with usage rows | an event with outcome `not_found` and no tokens; the user link is null, the numbers stay (the column behavior is tested in M4-01 and the usage writer in M4-04b; the `not_found` event is written by M4-03c) |
 | MON-03 | integration | API request that enqueues a job processed by the Worker | the same correlation id appears in the API and Worker logs; lines parse as JSON |
 | MON-04 | integration | Failed login; admin access change | audit entries exist |
 | MON-05 | unit | Logging filter with a password, Firebase ID token, cookie, CSRF or session token in the context | redacted |

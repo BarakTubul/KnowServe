@@ -7,7 +7,7 @@ land (M4-AC23). The behavior is not implemented: after the checks below, each ha
 Checks run in this order, and the first failure wins:
 
 - POST /v1/chat/stream (M4-03c): session 401, Origin and CSRF 403, body 422, department 409
-- GET /v1/chat/status (M4-04b): session 401
+- GET /v1/chat/status (M4-04b, implemented): session 401
 - GET /v1/conversations (M4-04a): session 401, department 409
 - GET /v1/conversations/{id} (M4-04a): session 401, department 409, uniform 404
 - PATCH /v1/conversations/{id} (M4-04a): session 401, Origin and CSRF 403, department 409,
@@ -23,10 +23,20 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from knowserve_core.clock import Clock
 from knowserve_core.identity import Identity
+from knowserve_core.settings import Settings
 
-from ..auth.deps import get_identity, require_active_department, require_csrf
+from ..auth.deps import (
+    get_clock,
+    get_db,
+    get_identity,
+    get_settings_dep,
+    require_active_department,
+    require_csrf,
+)
 from ..schemas import error_responses, not_implemented
 from .deps import ConversationId
 from .schemas import (
@@ -37,6 +47,7 @@ from .schemas import (
     ConversationOut,
     ConversationRenameRequest,
 )
+from .status import compute_chat_status
 
 router = APIRouter(tags=["chat"])
 
@@ -79,9 +90,14 @@ async def chat_stream(
 @router.get(
     "/v1/chat/status", response_model=ChatStatusResponse, responses=error_responses(401, 503)
 )
-async def chat_status(_: Annotated[Identity, Depends(get_identity)]) -> ChatStatusResponse:
+async def chat_status(
+    identity: Annotated[Identity, Depends(get_identity)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> ChatStatusResponse:
     """Whether the caller may ask now, and why not. Reads only, consumes nothing (CHAT-17)."""
-    raise not_implemented()
+    return await compute_chat_status(db, settings, clock, identity)
 
 
 @router.get(
