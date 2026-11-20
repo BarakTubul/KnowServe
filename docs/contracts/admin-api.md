@@ -25,6 +25,15 @@ Upload and replace answer 202 because processing continues in the Worker (the sp
 
 `allowed_department_ids` is optional in the OpenAPI schema on purpose: the route answers with `ALLOWED_DEPARTMENTS_MISSING` or `ALLOWED_DEPARTMENTS_EMPTY` instead of a generic validation error (ADM-05). `PATCH .../access` takes an empty list for the same reason.
 
+### AI Chat setting routes (M4, ADM-19)
+
+| Method and path | Request | Success | Errors |
+|---|---|---|---|
+| `GET /ai-chat` | | 200 `AiChatSettingResponse` (`state`, `emergency_override_active`, `updated_at`) | 401, 403 |
+| `PUT /ai-chat` | JSON `{state}` with `disabled`, `admin_only` or `enabled` | 200 `AiChatSettingResponse` | 401, 403, 422 |
+
+Both need the Admin (`require_admin`), and `PUT` also needs CSRF and Origin. `PUT` is idempotent and writes the audit event `admin.ai_chat.set` with the Admin id, the old and the new state, the result and the request id, and no other data. The routes are stubs in M4-01 (501 after the checks) and are filled in by M4-04c. The gate rule and the emergency override are in `chat-api.md`.
+
 ### Upload-producing routes and the stop switch
 
 `POST /documents`, `POST /documents/{id}/replace`, `POST /imports/preview` and `POST /imports/confirm` depend on `require_uploads_enabled`. With `KS_UPLOADS_ENABLED=false` they answer 503 `UPLOADS_DISABLED` after the auth checks. Reads, access changes, delete and retry do not depend on it, and running jobs are never cancelled (OPEN-31 D14).

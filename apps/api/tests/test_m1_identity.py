@@ -567,7 +567,9 @@ async def test_auth_04_no_http_route_creates_or_elevates_an_admin(
     admin_paths = {p: sorted(m) for p, m in paths.items() if p.startswith("/v1/admin")}
     assert admin_paths["/v1/admin/ping"] == ["get"]
     assert not [p for p in admin_paths if "user" in p or "admin-" in p or "grant" in p]
+    # M4 adds the AI Chat setting (ADM-19): one state value, no user or role management.
     assert set(admin_paths) <= {
+        "/v1/admin/ai-chat",
         "/v1/admin/ping",
         "/v1/admin/documents",
         "/v1/admin/documents/{document_id}",

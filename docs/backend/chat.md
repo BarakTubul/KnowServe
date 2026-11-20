@@ -21,10 +21,11 @@ Answer questions grounded only in documents the caller's active department may r
 | CHAT-13 | If access to a retrieved document is revoked during a stream, the backend revalidates (at least before final citations), stops sending further content derived from that document, and omits its citations (SEC-09, OPEN-11). | M4/M5 |
 | CHAT-14 | Conversations and messages are stored per identity **and** department. Users can list, search by title, rename and delete conversations. | M4 |
 | CHAT-15 | Displaying conversation history re-checks each citation's current access. Saved answer text stays visible (approved OPEN-11 tradeoff, see SEC-09). Citations to revoked or deleted documents are returned without a link, page target or quoted/source content, marked unavailable. | M4/M5 |
-| CHAT-16 | LlamaIndex is used as library components. Authorization, lifecycle, orchestration and citations stay in application code. The chat LLM goes through **OpenRouter** (initially an OpenAI-family model; the exact model is OPEN-02). There is no user model selection, automatic fallback or multi-cloud failover. | M4 |
+| CHAT-16 | LlamaIndex is used as library components. Authorization, lifecycle, orchestration and citations stay in application code. The chat LLM goes through **OpenRouter** (`openai/gpt-6-luna` with reasoning effort `none` and a 700-token output cap, ADR 0013; the broader comparison is M6, OPEN-02). There is no user model selection, automatic fallback or multi-cloud failover. | M4 |
 | CHAT-17 | When the budget is exhausted, the kill switch is on (COST-04/05) or the LLM is down, no live generation happens and a clear message is shown. Documents and history stay available, and optional labeled pre-verified samples respect the active department's permissions. | M4 |
 | CHAT-18 | Try Demo visitor conversations are isolated per visitor and department and are purged with the visitor (AUTH-16). | M4 |
 | CHAT-19 | Every LLM call goes through quota checks and budget reservation first (COST-02, COST-03). | M4 |
+| CHAT-20 | **Operational AI Chat state.** Whether chat may run is decided by a three-state setting stored in PostgreSQL (`operational_settings`, key `ai_chat_state`) and an independent emergency override, `KS_AI_KILL_SWITCH`. The states are `disabled` (nobody, the Admin included), `admin_only` (an authenticated Admin only, with the normal active-department and document rules and no bypass, SEC-17) and `enabled` (every eligible identity, still subject to authentication, quotas and budget). Production starts `disabled`. The override outranks all three states. A missing, unreadable or unknown value counts as `disabled` (SEC-13). The state is read on every request and revalidated every `KS_CHAT_REVALIDATE_SECONDS` (3) while streaming, so a more restrictive state cancels the provider call of every stream it no longer permits, ends it with the `error` event `AI_UNAVAILABLE`, saves the partial text as `failed` and releases the slot. A refusal causes no embedding, retrieval, quota use or model call and answers 503 `AI_UNAVAILABLE`. Changing the state needs no deploy. The Admin routes are ADM-19. | M4 |
 
 ### Retired IDs (do not reuse)
 | ID | Was | Reason |
@@ -53,6 +54,10 @@ Answer questions grounded only in documents the caller's active department may r
 | CHAT-18 | integration | Two visitors | no cross-visitor conversations |
 | CHAT-18 | e2e (emulator) | Demo with conversations in two departments converts to a Registered account (M1 AUTH-34 proves identity continuity on fixture records) | same conversations and departments, no merge into an existing account, none deleted by the Demo cleanup |
 | CHAT-19 | integration | Over quota / budget exhausted | refused before any LLM call |
+| CHAT-20 | unit | Gate table: three states, override on and off, Admin, Registered, Demo | runs only with the override off and `enabled`, or `admin_only` with an Admin; the override outranks every state; unknown values count as `disabled` (M4-AC29; gate rule implemented and tested in M4-01) |
+| CHAT-20 | integration | Each state with each identity; fakes' call counts | refused requests give 503 `AI_UNAVAILABLE` with zero embedding, retrieval, quota and model calls; the Admin under `admin_only` still gets no document outside the active department (M4-AC26, pending M4-04c) |
+| CHAT-20 | integration | Streams running, then the state moves to a more restrictive one | within 3 s each stream the new state no longer permits is cancelled, ends with `error` `AI_UNAVAILABLE`, saved `failed`, usage recorded, slot released; the Admin's own stream under `admin_only` continues (M4-AC28, pending M4-03c) |
+| CHAT-19 | integration | Simultaneous admissions at the stream limit (real PostgreSQL) | exactly the free slots are admitted, a second stream of one user is refused, a released or expired lease frees its slot (M4-AC36; implemented and tested in M4-01) |
 
 ## Current implementation (LEGACY, not migrated)
 - `routers/chat.py` exposes `POST /chat/stream`. The client sends the whole recent history (`pydantic_schemas/chat_schema.py`).
@@ -63,7 +68,7 @@ Answer questions grounded only in documents the caller's active department may r
 - There is no citation validation, stop/abort handling, quotas or kill switch.
 
 ## Known gaps
-Every CHAT requirement is unimplemented on the target. The legacy code contradicts CHAT-11 (no validation), CHAT-16 (direct OpenAI, agent tools) and the per-user isolation in CHAT-14 (shared agent memory).
+Every CHAT requirement is unimplemented on the target except the M4-01 contract layer: the three-state gate rule (`decide_gate`, CHAT-20), the atomic stream admission (`PostgresStreamAdmission`, CHAT-19 and COST-02), migration `0005`, the route stubs, the SSE event schemas and the model and store interfaces. They are specified in `../contracts/chat-api.md` and tested in `packages/backend_core/tests/test_m4_*.py` and `apps/api/tests/test_m4_contract.py`. The routes answer 501 until M4-03c and M4-04a to c. The legacy code contradicts CHAT-11 (no validation), CHAT-16 (direct OpenAI, agent tools) and the per-user isolation in CHAT-14 (shared agent memory).
 
 ## Related docs
 `documents.md`, `ingestion.md`, `../cross-cutting/security-and-permissions.md`, `../cross-cutting/evaluation.md`, `../architecture/infrastructure.md`, `../frontend/chat.md`

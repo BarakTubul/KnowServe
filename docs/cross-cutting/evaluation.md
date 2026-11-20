@@ -19,6 +19,11 @@ Measure retrieval and answer quality, and catch security regressions, reproducib
 | EVAL-09 | Only suspicious or borderline cases are re-run. Reports distinguish judge stochasticity from model variability. | M6 |
 | EVAL-10 | Each run outputs `evaluation_report.md` and `evaluation_results.json`, with per-case details, evidence, deltas, failures, coverage/gaps and provenance. | M4/M6 |
 
+### Layers and the regression policy (added by the M4 plan, OPEN-32)
+| ID | Requirement | Milestone |
+|---|---|---|
+| EVAL-11 | Evaluation has two layers. Layer A is deterministic: small controlled fixtures, fake embeddings and a scripted fake LLM, covering permissions, department isolation, citation validation, revocation, prompt-injection containment and failure paths, run on every PR. Layer B is a representative benchmark: realistic fictional organizational documents with substantive content, verified question-to-source and page ground truth (about 8 to 10 documents and 60 to 80 questions for the M4 baseline), answerable and unanswerable questions, real embeddings, with retrieval measured independently of chat generation. For the M4 baseline, Claude Code checks every question against a quoted evidence span in the source, an independent reviewer checks difficult and ambiguous cases where practical, and the Owner reviews a representative sample (conflicting, unanswerable, cross-document, ambiguous or multi-page). A material error in the sample expands verification before the baseline is accepted. This differs from EVAL-01's rule that every sample is human-verified, applies to the M4 baseline only, and M6 restores full human verification or asks the Owner to approve the same process. The placeholder seed documents are not used to tune retrieval. A versioned baseline (dataset hash, corpus hash, embedding model, chunk settings, `top_k`, threshold, results) is stored, and a comparison tool reports deltas against it. A material change that may affect RAG quality is compared with the baseline before approval (`../workflow/testing.md`, TEST-19). The limits of the set are written in each report. DEF-01's wider corpus design stays deferred. | M4 (first baseline) / M6 |
+
 ## Required tests
 | Req | Level | Scenario | Expected |
 |---|---|---|---|

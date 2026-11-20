@@ -15,12 +15,12 @@ from knowserve_core.identity import Identity
 
 from ..auth.deps import require_admin
 from ..schemas import AdminPingResponse, error_responses
-from . import events, imports, manage, upload
+from . import ai_chat, events, imports, manage, upload
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 # M3: each slice owns its module (docs/milestones/M3/plan.md section 9). All of them share the
 # `/v1/admin` prefix and sit behind `require_admin` or `require_admin_csrf`.
-for _slice in (manage, upload, imports, events):
+for _slice in (manage, upload, imports, events, ai_chat):
     router.include_router(_slice.router)
 
 

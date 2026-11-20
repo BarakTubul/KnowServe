@@ -18,6 +18,7 @@
 | FE-ADM-11 | **ZIP import**: upload a ZIP to get a read-only **preview** with per-file validation. **Confirm** is an explicit action (double-click safe). Per-file results follow. There is no retry button: after a partial result the Admin imports a new ZIP with only the rejected files, because re-sending the same ZIP would create the created entries again (ADM-11 to ADM-14). The preview shows each entry's explicit `allowed_departments`. Entries with a missing, empty or unknown `allowed_departments` are shown as invalid with the server's actionable message and are excluded from confirmation; there is **no owner-department default for ZIP** (unlike single upload, FE-ADM-03; ADM-05, ADM-11, ADM-12). Confirm imports only the valid entries. | M3 |
 | FE-ADM-12 | **Replace version of a ready document**: upload a new PDF for an existing ready document. The UI shows that the current version stays live until the new one is ready, and the outcome on failure (ADM-15). Not offered before M5. | M5 |
 | FE-ADM-13 | **Replace file of a failed document** (M3 recovery, ADM-18): shown only for documents in `failed` state with no current revision. The Admin picks a PDF; the dialog states that the document ID, owner and permissions are kept and that the document stays unavailable to users until processing succeeds. The action is disabled while the request is in flight; a 409 or 422 shows the server message and the row keeps its `failed` state. On success the row shows `queued` and follows the SSE status (FE-ADM-05/06). | M3 |
+| FE-ADM-14 | **AI Chat state control** on the existing Admin screen (ADM-19, CHAT-20). It shows the current state (`disabled`, `admin_only` or `enabled`), whether the emergency override is active, and one control for each of the three states. Moving to a less restrictive state (`disabled` to `admin_only` or `enabled`, or `admin_only` to `enabled`) asks for a confirmation that names the new state. Moving to a more restrictive state needs no confirmation and says that running answers will stop within a few seconds. When the override is active the screen says it outranks the state. A failed change shows the server's message and keeps the old state on screen. The control exists only in the Admin area, and a non-Admin never sees it (the API still answers 403). All text is in the English and Hebrew catalogs. | M4 |
 
 ## Required tests
 | Req | Level | Scenario | Expected |
@@ -37,6 +38,8 @@
 | FE-ADM-11 | component | Preview with an entry lacking `allowed_departments` and one with `[]` | both marked invalid with the server message and excluded from confirm; no owner default shown |
 | FE-ADM-12 | component | Replace upload | "current version stays live" notice; result shown |
 | FE-ADM-13 | component | Rows in `failed`, `ready` and `processing`; replace a failed one; server 409 / 422 | action only on the failed row; dialog notice shown; success → `queued`; error message shown and row stays `failed` |
+| FE-ADM-14 | component | Each state shown; override active; change to a less restrictive state; to a more restrictive one; server 403 and 422; a non-Admin render | confirmation only for less restrictive moves; override notice shown; the old state stays after an error; no control for a non-Admin (pending M4-05c) |
+| FE-ADM-14 | e2e (mocked API) | Admin opens the screen, sets `admin_only`, then `disabled` | the state shown follows the server answers (pending M4-05c) |
 
 ### Retired IDs (do not reuse)
 None. FE-ADM-01..10 are kept with updated meaning.
@@ -59,6 +62,7 @@ None. FE-ADM-01..10 are kept with updated meaning.
 ## Known gaps
 - **No ZIP retry (decision, final review of M3):** the first version had a button that re-sent the ZIP with a new Idempotency-Key. The backend scopes idempotency per key, so that would create the already created entries again, and reusing the key would only replay the stored result. The button is removed. After a partial result the panel lists each entry and says to fix the problems and import a new ZIP that contains only the files that were not imported. A per-file retry would need a server-side rule first.
 - FE-ADM-12 (replace a ready document) is M5 and not built.
+- FE-ADM-14 (AI Chat state control) is defined in M4-01 and built in M4-05c. Nothing in the frontend exists yet.
 - The access editor and delete dialog are mocked-API tested only; the stream's reconnect/polling fallback is unit-tested, not exercised in a browser.
 - The SSE `DocumentProcessingStatus` payload is typed locally because the OpenAPI schema does not expose it as a component.
 - jsdom drops the multipart file name when undici re-reads it, so the file name is asserted only in the Playwright run.

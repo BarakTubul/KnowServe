@@ -34,6 +34,7 @@ from knowserve_core.web import AppError, ErrorEnvelope, install_web
 from .admin.router import router as admin_router
 from .auth.router import router as auth_router
 from .body_limit import AdminBodyLimit
+from .chat.router import router as chat_router
 from .demo.router import router as demo_router
 from .departments.router import router as departments_router
 from .documents.router import router as documents_router
@@ -249,6 +250,7 @@ def create_app(
         departments_router,
         admin_router,
         documents_router,
+        chat_router,
     ):
         app.include_router(slice_router)
     if settings.enable_spike_job_ops:

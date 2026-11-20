@@ -8,7 +8,7 @@ Structured logs, correlation ids, audit events, basic metrics and AI usage recor
 ## Target requirements
 | ID | Requirement | Milestone |
 |---|---|---|
-| MON-02 | AI usage is recorded per request: identity type, identity, department, model, tokens in/out, estimated cost, outcome (done/aborted/error) and latency. These records feed the quotas and the budget (COST-02, COST-03). | M4 |
+| MON-02 | AI usage is recorded per request: identity type, identity, department, model, tokens in/out, estimated cost, outcome (`done`, `aborted`, `failed` or `not_found`), latency and time to first token. Reasoning tokens are counted separately. The record holds no question, answer, prompt or chunk text. The table is `ai_usage_events` (migration `0005`). The user link is set to null when the user is deleted, so the cost record outlives an expired Demo (ADR 0011). These records feed the quotas and the budget (COST-02, COST-03). | M4 |
 | MON-03 | Both services log structured JSON to stdout/stderr, which goes to Google Cloud Logging. Every log line carries a request/correlation id, which is propagated from the API through the outbox and the job to the Worker phases. | M0 |
 | MON-04 | Audit events are recorded for auth, admin and security actions: signup, verification, login success/failure (by method), Demo start and conversion outcome, quota refusals, Demo cleanup runs, logout, admin document actions, permission changes, and rejected Worker signatures. Audit events carry no client IP (SEC-18); they keep actor id, event type, timestamp, result and request id. | M1/M3 |
 | MON-05 | Logs never contain passwords, Firebase ID tokens, CSRF or session tokens, cookies, API keys, full document or chat content, client IP addresses or the forwarded client-IP header (SEC-18). | M0 |
@@ -23,6 +23,7 @@ Structured logs, correlation ids, audit events, basic metrics and AI usage recor
 | Req | Level | Scenario | Expected |
 |---|---|---|---|
 | MON-02 | integration | A completed, an aborted and a failed chat | three usage rows with the correct outcome and token counts |
+| MON-02 | integration | A "not found" answer with no model call; an expired Demo with usage rows | an event with outcome `not_found` and no tokens; the user link is null, the numbers stay (pending M4-04b; the column behavior is tested in M4-01) |
 | MON-03 | integration | API request that enqueues a job processed by the Worker | the same correlation id appears in the API and Worker logs; lines parse as JSON |
 | MON-04 | integration | Failed login; admin access change | audit entries exist |
 | MON-05 | unit | Logging filter with a password, Firebase ID token, cookie, CSRF or session token in the context | redacted |

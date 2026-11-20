@@ -48,6 +48,11 @@ This section is the policy. It sits on top of TEST-01..09 and does not replace t
 |---|---|
 | TEST-13 | Keep a small, stable Playwright smoke suite and grow it by risk and by what is implemented. Target core flows: authentication, document authorization, the document library and RAG chat. A flow joins the smoke suite in the milestone that implements it. RAG answer quality is not an E2E concern: it is validated through the evaluation strategy (`../cross-cutting/evaluation.md`). A full E2E run is not required for a minor change. |
 
+### RAG quality changes
+| ID | Requirement |
+|---|---|
+| TEST-19 | Material changes that may affect RAG quality need a targeted regression comparison against an established benchmark baseline before approval. Examples: an embedding model change, a chunk size or overlap change, a retrieval threshold or ranking change, a chat model change, a prompt change that materially affects answers. (1) The baseline is versioned and built from representative, verified evaluation data (`../cross-cutting/evaluation.md`, EVAL-11). (2) The proposed change runs under equivalent conditions: same dataset and corpus versions, only the changed component differs. (3) The metrics relevant to the changed component are measured. (4) The report states regressions, improvements, cost and latency trade-offs. (5) The Owner approves any accepted material quality regression and any change to the established architecture. Unrelated benchmarks are not rerun for every small change. M4 creates the first baseline (`../milestones/M4/plan.md` section 10.1). M6 owns the comprehensive evaluation and final optimization. Real-provider runs stay out of PR gating (TEST-09, TEST-12). |
+
 ### Deployment
 | ID | Requirement |
 |---|---|
