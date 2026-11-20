@@ -205,7 +205,9 @@ async def test_m4_authorized_callers_reach_the_501_stub(
 ) -> None:
     """Authorization passes and nothing else is implemented yet. A slice that implements a route
     changes this expectation in the same change."""
-    kinds = ("admin",) if admin_only else ("demo", "registered", "admin")
+    if admin_only:
+        return  # implemented in M4-04c: behavior in test_m4_ai_chat_setting.py
+    kinds = ("demo", "registered", "admin")
     for kind in kinds:
         session = await make_session(await make_user(kind), department_id=FIN)
         response = await _call(client, method, path, session=session)
@@ -218,7 +220,7 @@ async def test_m4_sec17_the_admin_setting_routes_need_no_active_department(
 ) -> None:
     admin = await make_session(await make_user("admin"), department_id=None)
     response = await _call(client, "GET", "/v1/admin/ai-chat", session=admin)
-    assert response.status_code == 501  # not 409
+    assert response.status_code == 200  # not 409
 
 
 # --- Request validation (M4-AC05) ---------------------------------------------------------------
@@ -292,7 +294,7 @@ async def test_m4_adm19_the_setting_request_accepts_each_state(
     response = await _call(
         client, "PUT", "/v1/admin/ai-chat", session=admin, body={"json": {"state": state}}
     )
-    assert response.status_code == 501
+    assert response.status_code == 200
 
 
 @pytest.mark.parametrize("title", ["", "   ", "x" * 121])

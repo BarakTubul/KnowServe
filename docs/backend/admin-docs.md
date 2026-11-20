@@ -64,8 +64,8 @@ Admin-only APIs: list all documents, upload a single PDF, import a ZIP with a ma
 | ADM-16 | integration | Exhausted job, then manual retry; publish-failure retry; `done`/active-lease job; concurrent retries | re-queued and eventually ready; republished exactly once; 409 for `done`/active lease; one concurrent retry wins, the other 409 |
 | ADM-17 | integration | Each admin action | audit entry with the admin id and target, without file content |
 | ADM-19 | integration | `GET` and `PUT` without a session; as Registered and as Demo; `PUT` without CSRF or Origin | 401; 403; 403 (authorization checked in M4-01 on the stubs, `test_m4_contract.py` and `test_m3_admin_contract.py`) |
-| ADM-19 | integration | `PUT` with each state, an unknown state, an extra field, a repeat of the same state | the state changes and the next chat request sees it; 422 for the bad bodies; the repeat changes nothing and is audited with old equal to new (pending M4-04c) |
-| ADM-19 | integration | Audit row after a change | admin id, old state, new state, result and request id; no other data (pending M4-04c) |
+| ADM-19 | integration | `PUT` with each state, an unknown state, an extra field, a repeat of the same state | the state changes and the next chat request sees it; 422 for the bad bodies; the repeat changes nothing and is audited with old equal to new (M4-04c, tested) |
+| ADM-19 | integration | Audit row after a change | admin id, old state, new state, result and request id; no other data (M4-04c, tested) |
 
 ## Current implementation (LEGACY, not migrated)
 - `routers/admin/docs.py` exposes `GET /admin/docs/`, `POST /` (JSON `{title, source_url, allowed_department_ids}`), `PATCH /{id}/access` and `DELETE /{id}`. The controller is `controllers/admin_docs_controller.py` and the logic is in `services/docs_service.py`.
@@ -86,7 +86,7 @@ Implemented and tested in `apps/api/src/knowserve_api/admin/` (`manage.py`, `eve
 - Audit events: `admin.document.replaced`, `admin.document.access_changed`, `admin.document.deleted`, `admin.document.retried`, with the admin id, document id and counts or ids only. Upload, import and replace write `admin.document.created`, `admin.import.confirmed` and `admin.document.replaced` rows with ids and counts only.
 
 ## Known gaps
-ADM-15 (ready-document replace) is M5. ADM-19 is a contract stub in M4-01 (routes, models, guards, tests of authorization); the behavior is M4-04c. ADM-03 and ADM-10 to ADM-14 are implemented in M3-03 and M3-04 (see `../contracts/admin-api.md`, 'Implemented behaviour'). Known behaviour: a limit refusal in the middle of a ZIP confirmation is recorded as that entry's final outcome; a ZIP with more than 10 valid entries meets the default in-flight cap of 10. ADM-04 (reject unknown departments) is partially present in the legacy code and is enforced for access updates on the target.
+ADM-15 (ready-document replace) is M5. ADM-19 is implemented in M4-04c (`admin/ai_chat.py`, `knowserve_core/ai_settings.py`; tests `apps/api/tests/test_m4_ai_chat_setting.py`, `packages/backend_core/tests/test_m4_ai_gate.py`). The stream behavior that stops running answers when the state tightens (CHAT-20, M4-AC28) comes with M4-03c. ADM-03 and ADM-10 to ADM-14 are implemented in M3-03 and M3-04 (see `../contracts/admin-api.md`, 'Implemented behaviour'). Known behaviour: a limit refusal in the middle of a ZIP confirmation is recorded as that entry's final outcome; a ZIP with more than 10 valid entries meets the default in-flight cap of 10. ADM-04 (reject unknown departments) is partially present in the legacy code and is enforced for access updates on the target.
 
 ## Related docs
 `ingestion.md`, `documents.md`, `../cross-cutting/document-lifecycle.md`, `../cross-cutting/security-and-permissions.md`, `../frontend/admin-upload.md`

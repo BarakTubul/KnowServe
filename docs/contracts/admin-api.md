@@ -32,7 +32,7 @@ Upload and replace answer 202 because processing continues in the Worker (the sp
 | `GET /ai-chat` | | 200 `AiChatSettingResponse` (`state`, `emergency_override_active`, `updated_at`) | 401, 403 |
 | `PUT /ai-chat` | JSON `{state}` with `disabled`, `admin_only` or `enabled` | 200 `AiChatSettingResponse` | 401, 403, 422 |
 
-Both need the Admin (`require_admin`), and `PUT` also needs CSRF and Origin. `PUT` is idempotent and writes the audit event `admin.ai_chat.set` with the Admin id, the old and the new state, the result and the request id, and no other data. The routes are stubs in M4-01 (501 after the checks) and are filled in by M4-04c. The gate rule and the emergency override are in `chat-api.md`.
+Both need the Admin (`require_admin`), and `PUT` also needs CSRF and Origin. `PUT` is idempotent and writes the audit event `admin.ai_chat.set` with the Admin id, the old and the new state, the result and the request id, and no other data. The routes are implemented in M4-04c. `PUT` locks the setting row, so two concurrent changes serialize and each audit row records the true old state. A repeated `PUT` of the current state changes nothing, keeps `updated_at` and is audited with result `unchanged`. The gate rule and the emergency override are in `chat-api.md`.
 
 ### Upload-producing routes and the stop switch
 
