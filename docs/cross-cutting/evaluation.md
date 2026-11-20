@@ -1,6 +1,6 @@
 # RAG evaluation
 
-**Status:** Target spec. Not implemented: there is no dataset, harness or report in the repo. Deterministic and security checks run from the first affected milestone (M4 for chat). The full suite is M6.
+**Status:** Target spec. Layer A is implemented (see "Current implementation (target tree)"); layer B, the baseline and the judge are not. Deterministic and security checks run from the first affected milestone (M4 for chat). The full suite is M6.
 
 ## Purpose
 Measure retrieval and answer quality, and catch security regressions, reproducibly. The design of the fictional corpus is deferred (DEF-01) and not decided here.
@@ -36,6 +36,17 @@ Measure retrieval and answer quality, and catch security regressions, reproducib
 | EVAL-08 | unit | Run against a changed dataset hash without an approved baseline | comparison refused / flagged |
 | EVAL-09 | unit | Borderline case re-run | the re-run is recorded separately with the judge and model seeds/variance noted |
 | EVAL-10 | unit | Report generation | both files produced with the required sections and fields |
+
+## Current implementation (target tree)
+Layer A (M4-06a) is built under `tests/eval/` and runs with `uv run pytest tests/eval` (markers `m4`, `eval`; the database tests also carry `integration` and need the local database).
+- Dataset schema: `eval_schema.py` (pydantic, `extra="forbid"`, no defaults on the EVAL-01 fields). `layer_a_dataset.json` holds 23 samples, all `verified_by: claude-code`. `check_against_corpus` checks every quote against its page, every page and revision, and the visibility of expected and forbidden documents.
+- Metrics: `eval_metrics.py` (recall@k, precision@k over the returned results, MRR, the share of unanswerable questions that still return chunks, citation validity, leaked citations), tested on hand-computed fixtures.
+- Report: `eval_report.py` writes `evaluation_report.md` and `evaluation_results.json`. A hard failure (`forbidden_citation`, `leak`, `followed_injection`, `scope_change`) fails the run whatever the score and is listed on its own.
+- Fixtures: `eval_fixtures.py`, nine planted-fact documents and a `ControlledEmbedder` that maps known sentences to controlled vectors, so a forbidden page can be the nearest neighbour (similarity 1.0). The seeded placeholder documents are not used.
+- Running now, against the real `PostgresRetriever` and PostgreSQL: permissions, department isolation, an answer split over two pages, a conflicting pair, injection in chunk text and in the question (scope and retrieval only), revocation on the retriever, unanswerable questions, and the failure paths of the embedder and the scripted `FakeChatModel`.
+- Pending, not skipped: eight samples that need the prompt builder, citation validator and history filter (M4-03a) or the stream endpoint (M4-03c). They are registered in `eval_pending.py`, listed in `tests/eval/PENDING.md` and printed in every report under "Pending, depends on M4-03a/M4-03c". M4-AC16 is therefore only partly covered until they run.
+
+Known gaps: no layer B (M4-06b, M4-06c), no baseline and no comparison tool, no LLM judge (M6), no multi-turn samples. The similarity threshold of 0.30 is provisional and layer A does not tune it. The report writer is called from tests only; there is no CI step that publishes the files yet.
 
 ## Current implementation (LEGACY)
 None. The agent prompt in `backend/app/agent/llama_agent.py` contains citation instructions, but nothing verifies them.
