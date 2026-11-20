@@ -1,4 +1,4 @@
-"""The scripted fake chat model and the builder (M4-01). The OpenRouter client is M4-03b.
+"""The scripted fake chat model and the builder (M4-01). The OpenRouter client is `chat_openrouter`.
 
 The fake is for tests and local work only. It records what it was asked (prompts, token cap, calls),
 can fail mid-stream, can hang, and records whether a stream was cancelled, so the slices can test
@@ -98,6 +98,13 @@ def build_chat_model(settings: Settings) -> ChatModel:
         if settings.env == "production":
             raise RuntimeError("KS_LLM_PROVIDER=fake is not allowed when KS_ENV=production")
         return FakeChatModel()
-    raise NotImplementedError(
-        "The OpenRouter chat client is built in M4-03b (docs/milestones/M4/plan.md section 9)"
+    from .chat_openrouter import OpenRouterChatModel
+
+    if settings.openrouter_api_key is None or not settings.openrouter_api_key.get_secret_value():
+        raise RuntimeError("KS_OPENROUTER_API_KEY is required when KS_LLM_PROVIDER=openrouter")
+    return OpenRouterChatModel(
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        model=settings.chat_model,
+        base_url=settings.openrouter_base_url,
+        reasoning_effort=settings.chat_reasoning_effort,
     )

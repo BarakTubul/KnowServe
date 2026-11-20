@@ -261,8 +261,8 @@ def test_m4_ac25_the_fake_llm_is_refused_in_production_and_allowed_locally() -> 
     assert isinstance(build_chat_model(_settings(llm_provider="fake")), FakeChatModel)
 
 
-def test_m4_openrouter_client_is_built_in_m4_03b() -> None:
-    with pytest.raises(NotImplementedError, match="M4-03b"):
+def test_m4_ac25_openrouter_without_a_key_is_refused() -> None:
+    with pytest.raises(RuntimeError, match="KS_OPENROUTER_API_KEY"):
         build_chat_model(_settings(llm_provider="openrouter"))
 
 
