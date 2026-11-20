@@ -8,6 +8,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useLanguage } from '@/lib/i18n/language-context';
 import { AccessEditor } from './access-editor';
 import { listAdminDocuments, type AdminDocument, type DocumentStatus } from './admin-api';
+import { AiChatControl } from './ai-chat/ai-chat-control';
 import { adminDocumentsKey } from './admin-cache';
 import { describeAdminError } from './admin-error-messages';
 import { STATUS_LABEL, adminText } from './admin-text';
@@ -61,6 +62,8 @@ export function AdminDocumentsPage() {
           {adminText.backToDashboard}
         </Link>
       </header>
+
+      <AiChatControl />
 
       <div className="flex flex-wrap gap-2">
         <Button

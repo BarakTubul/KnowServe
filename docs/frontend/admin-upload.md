@@ -38,8 +38,8 @@
 | FE-ADM-11 | component | Preview with an entry lacking `allowed_departments` and one with `[]` | both marked invalid with the server message and excluded from confirm; no owner default shown |
 | FE-ADM-12 | component | Replace upload | "current version stays live" notice; result shown |
 | FE-ADM-13 | component | Rows in `failed`, `ready` and `processing`; replace a failed one; server 409 / 422 | action only on the failed row; dialog notice shown; success → `queued`; error message shown and row stays `failed` |
-| FE-ADM-14 | component | Each state shown; override active; change to a less restrictive state; to a more restrictive one; server 403 and 422; a non-Admin render | confirmation only for less restrictive moves; override notice shown; the old state stays after an error; no control for a non-Admin (pending M4-05c) |
-| FE-ADM-14 | e2e (mocked API) | Admin opens the screen, sets `admin_only`, then `disabled` | the state shown follows the server answers (pending M4-05c) |
+| FE-ADM-14 | component | Each state shown; override active; change to a less restrictive state; to a more restrictive one; server 403 and 422; a non-Admin render | confirmation only for less restrictive moves; override notice shown; the old state stays after an error; no control for a non-Admin (`ai-chat/ai-chat-control.test.tsx`) |
+| FE-ADM-14 | e2e (mocked API) | Admin opens the screen, sets `admin_only`, then `disabled` | the state shown follows the server answers (`tests/e2e/chat.mocked.spec.ts`, `pnpm e2e:chat`) |
 
 ### Retired IDs (do not reuse)
 None. FE-ADM-01..10 are kept with updated meaning.
@@ -59,10 +59,13 @@ None. FE-ADM-01..10 are kept with updated meaning.
 - **Errors:** `admin-error-messages.ts` (English and Hebrew, typed on the generated codes) via `describeAdminError`; client-side validation uses the same catalog. Screens are English only (D8).
 - **Tests:** Vitest in `features/admin/*.test.ts(x)` and `upload/forms.test.tsx`; Playwright `tests/e2e/admin.mocked.spec.ts` (`pnpm e2e:admin`) against `tests/e2e/support/admin-fake-api.ts`. Not yet run against the real API (lead's trial at CP6).
 
+## Current implementation (M4-05c, FE-ADM-14)
+- `features/admin/ai-chat/ai-chat-control.tsx`, mounted by one line in `admin-documents-page.tsx`. It reads `GET /v1/admin/ai-chat` and shows the current state, the emergency override (with a notice that it outranks the state) and one button per state (`disabled`, `admin_only`, `enabled`; the current one is pressed and disabled). A move to a less restrictive state opens a confirmation that names the old and the new state. A move to a more restrictive one is sent at once, and the success message says that running answers stop within a few seconds. Errors go through `describeAdminError` (code to catalog text, never the server's words) and the old state stays on screen. The component renders nothing unless the identity is an Admin, and the page is behind `RequireAdmin`, so a non-Admin sends no request. Texts are in `ai-chat-messages.ts` (English and Hebrew). The tests cover 403 and 503 on save; the 422 case uses the shared `VALIDATION_ERROR` catalog entry and has no test of its own.
+
 ## Known gaps
 - **No ZIP retry (decision, final review of M3):** the first version had a button that re-sent the ZIP with a new Idempotency-Key. The backend scopes idempotency per key, so that would create the already created entries again, and reusing the key would only replay the stored result. The button is removed. After a partial result the panel lists each entry and says to fix the problems and import a new ZIP that contains only the files that were not imported. A per-file retry would need a server-side rule first.
 - FE-ADM-12 (replace a ready document) is M5 and not built.
-- FE-ADM-14 (AI Chat state control) is defined in M4-01 and built in M4-05c. Nothing in the frontend exists yet.
+- FE-ADM-14 (AI Chat state control) is built (M4-05c, `features/admin/ai-chat/`) and tested against the mocked API only; the real routes were stubs when it was built. Its texts are in English and Hebrew; the other Admin screens stay English only.
 - The access editor and delete dialog are mocked-API tested only; the stream's reconnect/polling fallback is unit-tested, not exercised in a browser.
 - The SSE `DocumentProcessingStatus` payload is typed locally because the OpenAPI schema does not expose it as a component.
 - jsdom drops the multipart file name when undici re-reads it, so the file name is asserted only in the Playwright run.
