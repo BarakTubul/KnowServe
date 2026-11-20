@@ -1,8 +1,8 @@
 """Chat and conversation routes: the M4-01 contract stubs (docs/contracts/chat-api.md).
 
 Every route already has its authorization in place, so the security tests can run before the slices
-land (M4-AC23). The behavior is not implemented: after the checks below, each handler answers 501
-``NOT_IMPLEMENTED`` and the owning slice replaces that line.
+land (M4-AC23). The conversation routes are implemented (M4-04a). The stream route is still a stub:
+after the checks below it answers 501 ``NOT_IMPLEMENTED`` and M4-03c replaces that line.
 
 Checks run in this order, and the first failure wins:
 
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowserve_core.clock import Clock
@@ -48,8 +48,20 @@ from .schemas import (
     ConversationRenameRequest,
 )
 from .status import compute_chat_status
+from .store import PostgresChatStore
 
 router = APIRouter(tags=["chat"])
+
+
+def get_chat_store(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> PostgresChatStore:
+    return PostgresChatStore.from_settings(settings, clock, request.app.state.session_factory)
+
+
+ChatStoreDep = Annotated[PostgresChatStore, Depends(get_chat_store)]
 
 _STREAM_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
@@ -106,13 +118,23 @@ async def chat_status(
     responses=error_responses(401, 409, 422),
 )
 async def list_conversations(
-    _: Annotated[Identity, Depends(_department_checked)],
+    identity: Annotated[Identity, Depends(_department_checked)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    store: ChatStoreDep,
     q: Annotated[str | None, Query(max_length=200, description="Title search")] = None,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> ConversationListResponse:
     """The caller's conversations in the active department, newest first (CHAT-14)."""
-    raise not_implemented()
+    assert identity.active_department_id is not None
+    return await store.list_conversations(
+        db,
+        user_id=identity.user_id,
+        department_id=identity.active_department_id,
+        q=q,
+        cursor=cursor,
+        limit=limit,
+    )
 
 
 @router.get(
@@ -121,10 +143,19 @@ async def list_conversations(
     responses=error_responses(401, 404, 409),
 )
 async def get_conversation(
-    _: Annotated[Identity, Depends(_department_checked)], conversation_id: ConversationId
+    identity: Annotated[Identity, Depends(_department_checked)],
+    conversation_id: ConversationId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    store: ChatStoreDep,
 ) -> ConversationDetail:
     """Messages with citations re-checked against current access (CHAT-13, M4-AC15)."""
-    raise not_implemented()
+    assert identity.active_department_id is not None
+    return await store.get_conversation(
+        db,
+        conversation_id=conversation_id,
+        user_id=identity.user_id,
+        department_id=identity.active_department_id,
+    )
 
 
 @router.patch(
@@ -133,11 +164,20 @@ async def get_conversation(
     responses=error_responses(401, 403, 404, 409, 422),
 )
 async def rename_conversation(
-    _: Annotated[Identity, Depends(_department_checked_csrf)],
+    identity: Annotated[Identity, Depends(_department_checked_csrf)],
     conversation_id: ConversationId,
     body: ConversationRenameRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    store: ChatStoreDep,
 ) -> ConversationOut:
-    raise not_implemented()
+    assert identity.active_department_id is not None
+    return await store.rename(
+        db,
+        conversation_id=conversation_id,
+        user_id=identity.user_id,
+        department_id=identity.active_department_id,
+        title=body.title,
+    )
 
 
 @router.delete(
@@ -146,7 +186,16 @@ async def rename_conversation(
     responses=error_responses(401, 403, 404, 409),
 )
 async def delete_conversation(
-    _: Annotated[Identity, Depends(_department_checked_csrf)], conversation_id: ConversationId
+    identity: Annotated[Identity, Depends(_department_checked_csrf)],
+    conversation_id: ConversationId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    store: ChatStoreDep,
 ) -> None:
     """Deletes the conversation, its messages and its citations (CHAT-14)."""
-    raise not_implemented()
+    assert identity.active_department_id is not None
+    await store.delete(
+        db,
+        conversation_id=conversation_id,
+        user_id=identity.user_id,
+        department_id=identity.active_department_id,
+    )
