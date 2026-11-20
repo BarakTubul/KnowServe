@@ -30,7 +30,7 @@ from eval_pending import PENDING_REGISTRY
 from eval_report import CaseResult, EvaluationRun, HardFailure
 from eval_schema import Sample, stable_hash
 from sqlalchemy import delete
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from knowserve_core.chat_interfaces import (
     ChatDelta,
@@ -164,9 +164,15 @@ async def run_sample(
     )
 
 
-async def run_layer_a(factory: async_sessionmaker[AsyncSession]) -> EvaluationRun:
+async def run_layer_a(
+    factory: async_sessionmaker[AsyncSession], engine: AsyncEngine
+) -> EvaluationRun:
     """Build the corpus in an empty database, run every runnable sample, and return the run with
-    the pending cases listed. Revocation changes data, so the corpus is rebuilt per sample."""
+    the pending cases listed. Retrieval samples use the retriever alone; chat samples (LA-16 to
+    LA-23) use the real prompt builder, citation validator and stream route. Revocation changes
+    data, so the corpus is rebuilt per sample."""
+    from eval_chat import is_chat_sample, run_chat_sample
+
     samples = load_dataset()
     docs = corpus()
     results: list[CaseResult] = []
@@ -178,7 +184,10 @@ async def run_layer_a(factory: async_sessionmaker[AsyncSession]) -> EvaluationRu
             await session.execute(delete(Document))
             await session.commit()
         built = await build_corpus(factory, docs, embedder)
-        results.append(await run_sample(factory, embedder, built, sample))
+        if is_chat_sample(sample):
+            results.append(await run_chat_sample(engine, factory, embedder, built, docs, sample))
+        else:
+            results.append(await run_sample(factory, embedder, built, sample))
     return EvaluationRun(
         layer="A",
         provenance={
@@ -189,6 +198,10 @@ async def run_layer_a(factory: async_sessionmaker[AsyncSession]) -> EvaluationRu
             "min_similarity": MIN_SIMILARITY,
             "min_similarity_status": "provisional, not tuned (plan Q2)",
             "chat_model": "FakeChatModel (scripted)",
+            "chat_path": (
+                "knowserve_api.chat prompt builder and citation validator, and the real "
+                "POST /v1/chat/stream route, for LA-16 to LA-23"
+            ),
             "retriever": "knowserve_core.retrieval.PostgresRetriever on PostgreSQL + pgvector",
         },
         cases=results,
