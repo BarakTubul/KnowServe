@@ -210,3 +210,11 @@ The exact plan command, the expected diff and the Owner-only apply order are in 
 - **UNVERIFIED:** whether the provider reports the platform defaults of `timeout`, `max_instance_request_concurrency` and `resources` as drift when the variables are null (expected not, because they are optional and computed); how Cloudflare R2 permission levels map to delete; Cloud Logging and Monitoring prices for the optional alerts.
 - **Rollback warning (M3-09):** do not `git revert` the M3-09 commit once the new secrets hold versions. It removes the ids from `secret_ids`, and the plan would destroy those containers and all their versions. Remove only the service references and keep `secret_ids` and `secret_readers`. Details in `docs/milestones/M3/infra-apply-runbook.md`.
 - Terraform `>= 1.9.0` is required (cross-variable validations).
+
+## M4 additions (task M4-09; authored and validated locally only: `terraform fmt -check`, `init -backend=false`, `validate` and `check_no_secrets.py`; nothing planned or applied)
+The exact commands, expected diffs and the Owner-only order are in `docs/milestones/M4/infra-apply-runbook.md`.
+
+- **Stage 1 (no flag):** the secret container `openrouter-api-key` (API only) and `secretAccessor` for `ks-api-runtime` on it and on the existing `openai-api-key` (now API and Worker, Q6). No environment binding, so the API revision does not change.
+- **Stage 2 (`chat_secrets_bound`, default false):** adds `KS_OPENROUTER_API_KEY` and `KS_OPENAI_API_KEY` secret references and the non-secret chat settings to the API (defaults in `api_m4_defaults`, overrides through the allow-listed `api_m4_settings`). `KS_LLM_PROVIDER=openrouter` and `KS_EMBEDDING_PROVIDER=openai` are fixed. Set it only after `openrouter-api-key` has an ENABLED version.
+- **Alert:** no chat-specific alert was added. The existing `enable_m3_alerts` policy already covers ERROR logs of `knowserve-api`, which includes chat. A narrower chat alert needs a log event name from the chat code.
+- **Rollback warning:** as in M3, never remove `openrouter-api-key` from `secret_ids` once it holds a version. Roll back by setting `chat_secrets_bound = false` (and, if wanted, removing the reader entries).
