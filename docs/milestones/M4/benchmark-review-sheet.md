@@ -2,6 +2,8 @@
 
 Status: step 3 of the verification in `plan.md` section 7.7 is pending. Claude Code has checked every question against a quoted span in its document (step 1). The independent reviewer (step 2) has not run. The baseline is not accepted until your sample passes (M4-EX7).
 
+This sheet checks the ground truth of the retrieval benchmark only. It does not check model answers: those come from the separate human-reviewed sample (`real-model-sample-proposal.md`), and unreviewed answers are not verified. Questions whose labels may be ambiguous are listed in `layer-b-label-flags.md` and are worth a look while you review. Accepting this sheet is one of the preconditions for the threshold in ADR 0014, not a threshold decision.
+
 This sheet proposes 16 of 68 questions, weighted toward the hard cases: conflicting, unanswerable, cross-document, multi-page, permission and injection. The documents are in `tests/eval/layer_b/corpus/` as PDFs. The full dataset is `tests/eval/layer_b/layer_b_dataset.json`.
 
 For each row, open the cited page and check three things: the expected span is on that page, it answers the question, and the answerability label is right (an unanswerable question must have no answer anywhere in the set). Write Accept or Reject, with a note for a reject. A material error (wrong source, wrong page or wrong label) in a category means every question of that category is re-verified before the baseline is accepted.
