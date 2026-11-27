@@ -9,8 +9,9 @@ What it does, in order:
 4. Builds a local PostgreSQL + pgvector index per plan, the same way ingestion does (ready
    documents, department access rows, ``index_identity`` per revision).
 5. Retrieves every question with the real ``PostgresRetriever`` as each question's department and
-   scores a threshold sweep (recall@k, precision@k, MRR, the share of unanswerable questions that
-   still return chunks, plus duplicate retrieval, context coverage and context tokens).
+   scores a threshold sweep. Primary metrics: Recall@5 and Context Coverage. Diagnostic metrics:
+   Precision@5, MRR, Document Recall@5, Unanswerable With Chunks, Duplicate Share and Context
+   Tokens. Every forbidden retrieval is listed and is a hard failure. No threshold is selected.
 6. Writes ``benchmark_results.json`` and ``benchmark_report.md``, and on request a versioned
    baseline file.
 
@@ -49,6 +50,7 @@ if str(HERE.parent) not in sys.path:
     sys.path.insert(0, str(HERE.parent))
 
 from eval_schema import CorpusDocument, Sample, stable_hash  # noqa: E402
+from eval_verdict import Verdict  # noqa: E402
 from sqlalchemy import delete, update  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker  # noqa: E402
 
@@ -68,6 +70,10 @@ from layer_b.build_dataset import load_dataset  # noqa: E402
 from layer_b.lexical_fake import LexicalFakeEmbeddingProvider  # noqa: E402
 from layer_b.scoring import (  # noqa: E402
     DEFAULT_THRESHOLDS,
+    DIAGNOSTIC_METRICS,
+    METRIC_CLASS,
+    METRIC_LABELS,
+    PRIMARY_METRICS,
     PROVISIONAL_THRESHOLD,
     TOP_K,
     Hit,
@@ -82,7 +88,8 @@ BASELINE_DIR = HERE / "baselines"
 LIMITS = (
     "A small fictional English corpus of about 11 documents and 68 questions. No scanned "
     "documents and no Hebrew measurement. Retrieval only: no chat model, no citation or answer "
-    "quality. The ground truth is verified by Claude Code only until the independent reviewer and "
+    "quality (real-model answers are a separate, human-reviewed check, ``answer_eval.py``). "
+    "The ground truth is verified by Claude Code only until the independent reviewer and "
     "the Owner's sample have recorded a result. DEF-01's wider corpus design stays deferred.",
     "Overlap is one eighth of the chunk size (32, 64, 96 tokens). The sizes are page-bound, so "
     "a page shorter than the chunk size is one chunk whatever the setting.",
@@ -255,42 +262,51 @@ def _threshold_key(value: float) -> str:
 
 
 def conclusions(configs: Mapping[str, Any], thresholds: Sequence[float]) -> dict[str, Any]:
-    """Descriptive reading of the sweep for the report and ADR 0014. A heuristic, not a decision:
-    the 'balance' of a threshold is recall minus the share of unanswerable questions that still
-    return chunks."""
+    """A descriptive reading of the sweep for the report and ADR 0014.
+
+    It picks nothing. There is no combined score and no recommended threshold: the owner decides
+    from the individual metrics (Recall@5 and Context Coverage first, then Unanswerable With Chunks,
+    Context Tokens and the real-model behaviour of ``answer_eval.py``). The only figure here is the
+    Recall@5 spread across the uniform chunk sizes at the provisional threshold, with no cut-off.
+    """
     ref = _threshold_key(PROVISIONAL_THRESHOLD)
     uniform = [n for n in configs if n.startswith("uniform-")]
-
-    def metric(name: str, t: str, key: str) -> float:
-        value = configs[name]["thresholds"][t][key]
-        return 0.0 if value is None else float(value)
-
-    best: dict[str, str] = {}
-    for name in configs:
-        scored = [
-            (
-                metric(name, _threshold_key(t), "recall_at_k")
-                - metric(name, _threshold_key(t), "unanswerable_with_chunks"),
-                -t,
-            )
-            for t in thresholds
-        ]
-        best[name] = _threshold_key(-max(scored)[1])
     spread: float | None = None
     if uniform and ref in configs[uniform[0]]["thresholds"]:
-        recalls = [metric(n, ref, "recall_at_k") for n in uniform]
-        spread = max(recalls) - min(recalls)
-    best_values = [float(v) for v in best.values()]
-    fits = (max(best_values) - min(best_values) <= 0.05 + 1e-9) if best_values else None
+        recalls = [configs[n]["thresholds"][ref]["recall_at_k"] for n in uniform]
+        known = [float(r) for r in recalls if r is not None]
+        spread = max(known) - min(known) if known else None
     return {
         "reference_threshold": ref,
-        "uniform_recall_spread_at_reference": spread,
-        "chunk_size_alone_changes_quality": None if spread is None else spread > 0.05,
-        "chunk_size_rule": "spread of recall@k across the uniform sizes above 0.05",
-        "best_balance_threshold_by_config": best,
-        "one_threshold_fits_all_sizes": fits,
-        "threshold_rule": "same best balance threshold within one 0.05 step in every config",
+        "recall_at_k_spread_across_uniform_sizes_at_reference": spread,
+        "thresholds_swept": [_threshold_key(t) for t in thresholds],
+        "selection": (
+            "none: no threshold is recommended or selected here. The owner decides from the "
+            "individual metrics after the ground truth is reviewed and the real-embedding "
+            "benchmark has run (ADR 0014)."
+        ),
     }
+
+
+def build_verdict(configs: Mapping[str, Any]) -> Verdict:
+    """One ``hard_fail`` finding per forbidden retrieval (configuration, question, source, page),
+    listing the thresholds it appears at. A forbidden chunk is never averaged away. A single run has
+    no regression findings (``compare.py`` makes those) and the owner review stays pending."""
+    verdict = Verdict()
+    grouped: dict[tuple[str, str, str, int, str], list[str]] = {}
+    for name, cfg in configs.items():
+        for t, cell in cfg["thresholds"].items():
+            for leak in cell.get("leak_details", []):
+                key = (name, leak["question"], leak["source"], leak["page"], leak["department"])
+                grouped.setdefault(key, []).append(t)
+    for (name, question, source, page, department), at in sorted(grouped.items()):
+        verdict.add(
+            "hard_fail",
+            "forbidden_source_retrieved",
+            f"{name}: {question} ({department}) retrieved {source} page {page} "
+            f"at thresholds {', '.join(at)}",
+        )
+    return verdict
 
 
 async def run_benchmark(
@@ -363,7 +379,9 @@ async def run_benchmark(
             "verification": "step 1 (claude-code) only; independent reviewer and Owner pending",
         },
         "configs": configs,
+        "metric_classes": dict(METRIC_CLASS),
         "conclusions": conclusions(configs, thresholds),
+        "verdict": build_verdict(configs).as_dict(),
         "per_case_at_reference_threshold": per_case,
         "limits": list(LIMITS),
     }
@@ -372,15 +390,9 @@ async def run_benchmark(
 # --- Report and baseline -----------------------------------------------------------------------
 
 _SWEEP_COLUMNS = (
-    ("recall_at_k", "recall@5"),
-    ("doc_recall_at_k", "doc recall"),
-    ("precision_at_k", "precision@5"),
-    ("mrr", "MRR"),
-    ("unanswerable_with_chunks", "unanswerable with chunks"),
-    ("duplicate_share", "duplicates"),
-    ("context_coverage", "coverage"),
-    ("context_tokens_per_question", "tokens/question"),
-    ("leaks", "leaks"),
+    *((key, f"{METRIC_LABELS[key]} ({METRIC_CLASS[key]})") for key in PRIMARY_METRICS),
+    *((key, f"{METRIC_LABELS[key]} ({METRIC_CLASS[key]})") for key in DIAGNOSTIC_METRICS),
+    ("leaks", "Forbidden retrievals (hard fail)"),
 )
 
 
@@ -403,30 +415,44 @@ def render_report(results: Mapping[str, Any]) -> str:
             "implementation agent.",
             "",
         ]
-    leaks = sum(
-        cell["leaks"] for c in results["configs"].values() for cell in c["thresholds"].values()
-    )
-    lines += ["## Hard failures (security)", ""]
-    lines.append(
-        "None: no forbidden document was retrieved in any configuration or threshold."
-        if leaks == 0
-        else f"**{leaks} forbidden-document retrievals.** This fails the run whatever the scores."
-    )
-    lines += ["", "## Conclusions", ""]
+    verdict = results["verdict"]
+    lines += [
+        "## Verdict",
+        "",
+        f"- Overall: **{verdict['overall']}**",
+        f"- hard_fail: {len(verdict['hard_fail'])}",
+        f"- regression_review: {len(verdict['regression_review'])} "
+        "(a single run has none; `compare.py` reports them against a baseline)",
+        "- diagnostic: the metrics marked diagnostic in the tables, reported with no "
+        "quality-based rejection",
+        f"- owner review: {verdict['owner_review']}",
+        "",
+        "Recall@5 and Context Coverage are the primary metrics. Every other metric is diagnostic. "
+        "A forbidden-source retrieval is a hard failure and is listed below, never averaged.",
+        "",
+        "## Hard failures (security)",
+        "",
+    ]
+    if verdict["hard_fail"]:
+        lines.append(
+            f"**{len(verdict['hard_fail'])} forbidden-source retrievals.** "
+            "Each fails the run whatever the scores:"
+        )
+        lines += [f"- hard_fail: {f['detail']}" for f in verdict["hard_fail"]]
+    else:
+        lines.append("None: no forbidden document was retrieved in any configuration or threshold.")
+    lines += ["", "## Readings (no selection)", ""]
     c = results["conclusions"]
     lines.append(
-        f"- Does chunk size alone change quality? {c['chunk_size_alone_changes_quality']} "
-        f"(recall@5 spread across uniform sizes at {c['reference_threshold']}: "
-        f"{_fmt(c['uniform_recall_spread_at_reference'])}; rule: {c['chunk_size_rule']})."
+        f"- Recall@5 spread across the uniform chunk sizes at {c['reference_threshold']}: "
+        f"{_fmt(c['recall_at_k_spread_across_uniform_sizes_at_reference'])} (no cut-off applied)."
     )
+    lines.append(f"- Selection: {c['selection']}")
     lines.append(
-        f"- Does one threshold fit all sizes? {c['one_threshold_fits_all_sizes']} "
-        f"(best balance threshold per config: {c['best_balance_threshold_by_config']}; "
-        f"rule: {c['threshold_rule']})."
-    )
-    lines.append(
-        "- These are descriptive readings for ADR 0014, not decisions. No normalization, "
-        "reranking or reindexing is proposed without evidence and the Owner's approval."
+        "- Read the sweep metric by metric: Recall@5 and Context Coverage first, then Unanswerable "
+        "With Chunks, Context Tokens and the real-model behaviour. No combined score exists. "
+        "No normalization, reranking or reindexing is proposed without evidence and the Owner's "
+        "approval."
     )
     for name, cfg in results["configs"].items():
         lines += ["", f"## Sweep: {name}", ""]
@@ -550,13 +576,8 @@ async def _amain(args: argparse.Namespace) -> int:
         except BaselineRefused as exc:
             print(f"baseline not written: {exc}", file=sys.stderr)
             return 2
-    return (
-        1
-        if any(
-            cell["leaks"] for c in results["configs"].values() for cell in c["thresholds"].values()
-        )
-        else 0
-    )
+    print(f"verdict: {results['verdict']['overall']}; owner review: pending")
+    return 1 if results["verdict"]["hard_fail"] else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

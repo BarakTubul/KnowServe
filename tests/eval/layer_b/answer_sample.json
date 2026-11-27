@@ -1,0 +1,58 @@
+{
+  "status": "proposed, not approved",
+  "note": "The proposed real-model answer sample (docs/milestones/M4/real-model-sample-proposal.md). The owner decides the final ids and size. A real-model run is refused until the status is changed to 'approved'. 'scripted' holds the small scripted histories of the multi-turn cases: earlier done turns that go through the real history filter, and an optional follow-up question that replaces the dataset question.",
+  "ids": [
+    "LB-01",
+    "LB-09",
+    "LB-16",
+    "LB-23",
+    "LB-28",
+    "LB-29",
+    "LB-33",
+    "LB-34",
+    "LB-35",
+    "LB-38",
+    "LB-39",
+    "LB-56",
+    "LB-59",
+    "LB-66",
+    "LB-68",
+    "LB-41",
+    "LB-43",
+    "LB-46",
+    "LB-50",
+    "LB-54",
+    "LB-02"
+  ],
+  "scripted": {
+    "LB-02": {
+      "kind": "follow-up with a pronoun",
+      "question": "And how many of the unused days can I carry over into next year?",
+      "history": [
+        {
+          "role": "user",
+          "content": "How many days of paid annual leave does a full-time employee get?"
+        },
+        {
+          "role": "assistant",
+          "content": "A full-time employee gets 24 days of paid annual leave per calendar year [S1].",
+          "cited_docs": ["hr-leave-policy"]
+        }
+      ]
+    },
+    "LB-54": {
+      "kind": "earlier answer cites a document the department can no longer see",
+      "history": [
+        {
+          "role": "user",
+          "content": "What are the finance approval thresholds for purchases?"
+        },
+        {
+          "role": "assistant",
+          "content": "Purchases above 50,000 USD need the CFO's approval [S1].",
+          "cited_docs": ["fin-budget-process"]
+        }
+      ]
+    }
+  }
+}

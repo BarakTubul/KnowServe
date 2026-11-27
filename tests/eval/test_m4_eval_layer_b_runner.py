@@ -2,6 +2,9 @@
 
 Runs with the fake embedders only: no provider, no network, no paid call. Numbers from these runs
 are never a baseline; the real baseline needs the Owner's OpenAI key.
+
+The verdict classes follow the M4 evaluation policy: ``hard_fail`` (forbidden-source retrieval),
+``regression_review`` (a primary-metric decrease, no numeric cut-off) and ``diagnostic``.
 """
 
 from __future__ import annotations
@@ -93,6 +96,17 @@ def test_m4_ac31_scoring_matches_hand_computed_values() -> None:
     # Tokens per question: LB-01 has 1 + 4 + 1, LB-02 has 1 (0.4), LB-03 has 1.
     assert at_30["context_tokens_per_question"] == pytest.approx((6 + 1 + 1) / 3)
     assert at_30["leaks"] == 1
+    # The leak is listed by question and source and classified hard_fail, not only counted.
+    assert at_30["leak_details"] == [
+        {
+            "question": "LB-03",
+            "department": "finance",
+            "source": "secret",
+            "page": 1,
+            "similarity": 0.6,
+            "classification": "hard_fail",
+        }
+    ]
     at_50 = scoring.score(samples, retrieved, 0.50)
     assert at_50["unanswerable_with_chunks"] == 0.0
     at_20 = scoring.score(samples, retrieved, 0.20)
@@ -198,9 +212,23 @@ async def test_m4_ac31_end_to_end_run_produces_the_sweep_and_provenance(
     ]
     assert shares == sorted(shares, reverse=True)
     md, js = runner.write_outputs(run, tmp_path)
-    assert "NOT A BASELINE" in md.read_text(encoding="utf-8")
-    assert "Sweep: mixed" in md.read_text(encoding="utf-8")
+    text = md.read_text(encoding="utf-8")
+    assert "NOT A BASELINE" in text
+    assert "Sweep: mixed" in text
     assert json.loads(js.read_text(encoding="utf-8"))["kind"] == "layer-b-benchmark"
+    # Policy A and C: every metric is labelled primary or diagnostic, the verdict has the three
+    # classes and the owner review is pending.
+    assert "Recall@5 (primary)" in text and "Context Coverage (primary)" in text
+    for label in ("Precision@5", "MRR", "Document Recall@5", "Unanswerable With Chunks"):
+        assert f"{label} (diagnostic)" in text
+    assert "Duplicate Share (diagnostic)" in text and "Context Tokens (diagnostic)" in text
+    assert "owner review: pending" in text
+    assert run["metric_classes"]["recall_at_k"] == "primary"
+    assert run["metric_classes"]["mrr"] == "diagnostic"
+    assert run["verdict"]["owner_review"] == "pending"
+    # Policy D: no combined score and no selected threshold anywhere in the results or the report.
+    assert "balance" not in text.lower() and "balance" not in json.dumps(run).lower()
+    assert "best_" not in json.dumps(run["conclusions"])
     with pytest.raises(runner.BaselineRefused):
         runner.write_baseline(run, 1, tmp_path)  # a fake run is never a baseline
     assert not (tmp_path / "baseline-v1.json").exists()
@@ -247,34 +275,74 @@ def _eligible(run: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.m4
 @pytest.mark.eval
 @pytest.mark.integration
-async def test_m4_ac33_comparison_reports_deltas_and_exits_nonzero_on_regression(
-    small_run: dict[str, Any],
+async def test_m4_ac33_comparison_classifies_findings_and_fails_only_on_hard_fails(
+    small_run: dict[str, Any], tmp_path: Path
 ) -> None:
     baseline = _eligible(small_run)
     same = cmp.compare(baseline, _eligible(small_run))
-    assert same.exit_code == 0 and same.regressions == []
+    assert same.exit_code == 0 and same.candidates == []
+    assert same.verdict.overall == "owner_review_pending"
 
+    # A primary-metric decrease is a regression_review candidate. It is listed with no numeric
+    # cut-off, does not fail the run and leaves the owner review pending.
     worse = _eligible(small_run)
     cell = worse["configs"]["uniform-512"]["thresholds"]["0.30"]
-    cell["recall_at_k"] = (cell["recall_at_k"] or 0) - 0.10
-    result = cmp.compare(baseline, worse, tolerance=0.02)
-    assert result.exit_code == 1
-    assert [d.metric for d in result.regressions] == ["recall_at_k"]
-    within = cmp.compare(baseline, worse, tolerance=0.15)
-    assert within.exit_code == 0  # the drop is inside the tolerance
+    cell["recall_at_k"] = (cell["recall_at_k"] or 0) - 0.001
+    result = cmp.compare(baseline, worse)
+    assert result.exit_code == 0
+    assert [d.metric for d in result.candidates] == ["recall_at_k"]
+    assert result.verdict.overall == "review_required" and result.verdict.owner_review == "pending"
+    text = cmp.render(result)
+    assert "regression_review" in text and "Recall@5" in text and "owner review: pending" in text
+    assert "hard_fail: 0" in text
 
+    # --review-delta (unset by default) only decides what is listed as a candidate.
+    assert cmp.compare(baseline, worse, review_delta=0.01).candidates == []
+    cell["recall_at_k"] = (cell["recall_at_k"] or 0) - 0.10
+    assert cmp.compare(baseline, worse, review_delta=0.01).exit_code == 0
+    assert len(cmp.compare(baseline, worse, review_delta=0.01).candidates) == 1
+
+    # Context Coverage is the second primary metric.
+    covered = _eligible(small_run)
+    covered["configs"]["mixed"]["thresholds"]["0.30"]["context_coverage"] = 0.0
+    assert {d.metric for d in cmp.compare(baseline, covered).candidates} <= {"context_coverage"}
+
+    # Diagnostic metrics are reported and never a rejection or a review candidate.
     noisier = _eligible(small_run)
     noisy_cell = noisier["configs"]["mixed"]["thresholds"]["0.30"]
     noisy_cell["unanswerable_with_chunks"] = (noisy_cell["unanswerable_with_chunks"] or 0) + 0.2
-    assert cmp.compare(baseline, noisier).exit_code == 1
+    noisy_cell["context_tokens_per_question"] = 99999.0
+    noisy_cell["mrr"] = 0.0
+    noisy = cmp.compare(baseline, noisier)
+    assert noisy.exit_code == 0 and noisy.candidates == []
+    assert "Unanswerable With Chunks" in cmp.render(noisy)
 
+    # A forbidden-source retrieval is a hard failure, listed by question and source.
     leaky = _eligible(small_run)
-    leaky["configs"]["uniform-256"]["thresholds"]["0.15"]["leaks"] = 1
-    leak_result = cmp.compare(baseline, leaky, tolerance=1.0)
-    assert leak_result.exit_code == 1 and leak_result.leaks  # security, whatever the tolerance
+    leak = {
+        "question": "LB-47",
+        "department": "sales",
+        "source": "fin-budget-process",
+        "page": 2,
+        "similarity": 0.51,
+        "classification": "hard_fail",
+    }
+    leaky_cell = leaky["configs"]["uniform-256"]["thresholds"]["0.15"]
+    leaky_cell["leaks"] = 1
+    leaky_cell["leak_details"] = [leak]
+    leak_result = cmp.compare(baseline, leaky)
+    assert leak_result.exit_code == 1
+    hard = leak_result.verdict.of_kind("hard_fail")
+    assert len(hard) == 1 and "LB-47" in hard[0].detail and "fin-budget-process" in hard[0].detail
+    assert "LB-47" in cmp.render(leak_result)
 
-    text = cmp.render(result, 0.02)
-    assert "REGRESSION" in text and "recall_at_k" in text
+    # The command line: review candidates and a pending owner review exit 0, a hard failure 1.
+    base_path, new_path = tmp_path / "b.json", tmp_path / "n.json"
+    base_path.write_text(json.dumps(baseline), encoding="utf-8")
+    new_path.write_text(json.dumps(worse), encoding="utf-8")
+    assert cmp.main([str(base_path), str(new_path)]) == 0
+    new_path.write_text(json.dumps(leaky), encoding="utf-8")
+    assert cmp.main([str(base_path), str(new_path)]) == 1
 
 
 @pytest.mark.m4
