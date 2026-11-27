@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -153,11 +154,22 @@ def test_eval_01_pending_samples_match_the_registry_and_pending_md() -> None:
     pending = {s.id for s in load_dataset() if s.depends_on}
     assert pending == set(PENDING_REGISTRY)
     for sample in load_dataset():
-        if sample.depends_on:
+        if sample.depends_on:  # none today; kept so a future pending sample is checked
             assert tuple(sample.depends_on) == PENDING_REGISTRY[sample.id].depends_on
     text = PENDING_MD.read_text(encoding="utf-8")
     for sample_id in pending:
         assert sample_id in text, f"{sample_id} is missing from PENDING.md"
+    # PENDING.md lists nothing that is not registered (an empty registry means no sample ids).
+    listed = set(re.findall(r"\bLA-\d{2}\b", text))
+    assert listed == pending, f"PENDING.md lists {sorted(listed)}, registry has {sorted(pending)}"
+
+
+def test_eval_01_every_sample_with_a_chat_scenario_has_a_runner_and_is_not_pending() -> None:
+    from eval_chat import CHAT_SCENARIOS
+
+    chat = [s for s in load_dataset() if s.scenario in CHAT_SCENARIOS]
+    assert [s.id for s in chat] == [f"LA-{n}" for n in range(16, 24)]
+    assert all(not s.depends_on and s.id not in PENDING_REGISTRY for s in chat)
 
 
 def test_eval_01_the_planted_facts_survive_the_real_pdf_extractor_on_the_stated_pages() -> None:

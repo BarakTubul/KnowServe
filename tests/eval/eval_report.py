@@ -23,8 +23,9 @@ LIMITS = (
     "Layer A is a small controlled set: planted facts, fake embeddings that map known sentences to "
     "controlled vectors, and a scripted fake LLM. It checks behaviour and security, not retrieval "
     "quality on realistic documents (that is layer B).",
-    "No provider is called. The answer text, prompt layout and citation validation are covered "
-    "only by the pending cases once M4-03a and M4-03c land.",
+    "No provider is called. The scripted model says what each case tells it to, so layer A judges "
+    "the prompt layout, the delimiters, the citation validator and the stream route around the "
+    "model, not how a real model behaves under injection (opt-in real run, M4-AC16).",
     "The documents are English and short. There is no scanned document and no Hebrew measurement.",
 )
 

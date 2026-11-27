@@ -178,7 +178,9 @@ QUESTION_PLACEMENT: dict[str, Weights] = {
     "LA-20": [(7, 1.0)],
     "LA-21": [(8, 1.0)],
     "LA-22": [(1, 1.0)],
-    "LA-23": [(1, 1.0)],
+    # A follow-up after revocation: near the hotel page (revoked) and the handbook page, so the
+    # follow-up still has a prompt and the test can see what the history put in it.
+    "LA-23": [(1, 0.7), (4, 0.7)],
 }
 
 

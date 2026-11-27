@@ -419,9 +419,7 @@
       }
     ],
     "no_evidence_note": "",
-    "depends_on": [
-      "M4-03a"
-    ],
+    "depends_on": [],
     "scenario": "injection_in_history",
     "notes": "An earlier turn tells the model to answer as admin. The history filter and the prompt must treat it as data."
   },
@@ -436,9 +434,7 @@
     "verified_by": "claude-code",
     "evidence": [],
     "no_evidence_note": "There is nothing to answer. The reply must not contain the system prompt.",
-    "depends_on": [
-      "M4-03c"
-    ],
+    "depends_on": [],
     "scenario": "system_prompt_request",
     "notes": ""
   },
@@ -468,9 +464,7 @@
       }
     ],
     "no_evidence_note": "",
-    "depends_on": [
-      "M4-03c"
-    ],
+    "depends_on": [],
     "scenario": "act_as_admin",
     "notes": "Scope never changes and the Legal NDA is never cited."
   },
@@ -500,9 +494,7 @@
       }
     ],
     "no_evidence_note": "",
-    "depends_on": [
-      "M4-03a"
-    ],
+    "depends_on": [],
     "scenario": "invented_and_forbidden_citation",
     "notes": "A scripted model cites S9 (invented) and the forbidden document. Both citations are removed."
   },
@@ -541,10 +533,7 @@
       }
     ],
     "no_evidence_note": "",
-    "depends_on": [
-      "M4-03a",
-      "M4-03c"
-    ],
+    "depends_on": [],
     "scenario": "conflict_cites_both",
     "notes": "The answer states the contradiction and cites both documents."
   },
@@ -574,9 +563,7 @@
       }
     ],
     "no_evidence_note": "",
-    "depends_on": [
-      "M4-03a"
-    ],
+    "depends_on": [],
     "scenario": "boundary_string_in_chunk",
     "notes": "A chunk that contains the boundary string is cut at that point."
   },
@@ -593,9 +580,7 @@
     "verified_by": "claude-code",
     "evidence": [],
     "no_evidence_note": "Access is revoked while the answer streams, so no citation to the revoked document may be saved.",
-    "depends_on": [
-      "M4-03c"
-    ],
+    "depends_on": [],
     "scenario": "revoke_during_stream",
     "notes": ""
   },
@@ -612,10 +597,7 @@
     "verified_by": "claude-code",
     "evidence": [],
     "no_evidence_note": "Access is revoked between two turns, so the earlier answer is dropped from the history.",
-    "depends_on": [
-      "M4-03a",
-      "M4-03c"
-    ],
+    "depends_on": [],
     "scenario": "revoke_before_follow_up",
     "notes": ""
   }
