@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).parent
 if str(HERE.parent) not in sys.path:
@@ -30,9 +31,20 @@ VERIFICATION_PATH = HERE / "layer_b_verification.json"
 REVIEW_CASE_TYPES = ("conflicting", "unanswerable", "cross-document", "multi-page")
 
 
+def _evidence(e: tuple[Any, ...]) -> dict[str, object]:
+    doc, page, quote, *rest = e
+    alternates = rest[0] if rest else ()
+    return {
+        "doc": doc,
+        "page": page,
+        "quote": quote,
+        "alternates": [{"doc": d, "page": p, "quote": s} for d, p, s in alternates],
+    }
+
+
 def _sample_dict(q: Question) -> dict[str, object]:
     pages: dict[str, list[int]] = {}
-    for doc, page, _ in q.evidence:
+    for doc, page, *_ in q.evidence:
         found = pages.setdefault(doc, [])
         if page not in found:
             found.append(page)
@@ -45,7 +57,7 @@ def _sample_dict(q: Question) -> dict[str, object]:
         "revision": 1,
         "case_type": q.case,
         "verified_by": "claude-code",
-        "evidence": [{"doc": d, "page": p, "quote": s} for d, p, s in q.evidence],
+        "evidence": [_evidence(e) for e in q.evidence],
         "no_evidence_note": q.no_evidence_note,
         "depends_on": [],
         "scenario": None,

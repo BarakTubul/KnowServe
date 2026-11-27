@@ -382,3 +382,38 @@ async def test_m4_ac31_a_baseline_version_is_immutable(
     with pytest.raises(runner.BaselineRefused):
         runner.write_baseline(real, 1, tmp_path)
     runner.write_baseline(real, 2, tmp_path)
+
+
+def _label(label_id: str) -> Sample:
+    return next(s for s in load_dataset() if s.id == label_id)
+
+
+@pytest.mark.m4
+@pytest.mark.eval
+def test_m4_ac31_an_alternate_source_earns_full_recall_and_coverage() -> None:
+    """LB-15: the budget calendar on page 3 states the same date as page 1 (corrected label)."""
+    sample = _label("LB-15")
+    alt = scoring.Hit(
+        "fin-budget-process", 3, 0.9, "Draft submissions |15 October| Consolidation", 6
+    )
+    result = scoring.score([sample], {sample.id: [alt]}, 0.0)
+    assert result["recall_at_k"] == 1.0
+    assert result["context_coverage"] == 1.0
+    assert result["mrr"] == 1.0
+    miss = scoring.Hit("fin-budget-process", 2, 0.9, "Purchases above 10,000 USD", 4)
+    none = scoring.score([sample], {sample.id: [miss]}, 0.0)
+    assert none["recall_at_k"] == 0.0
+    assert none["context_coverage"] == 0.0
+
+
+@pytest.mark.m4
+@pytest.mark.eval
+def test_m4_ac31_an_alternate_never_hides_a_missing_fact() -> None:
+    """LB-43: the handbook covers the tools half only. The access half stays required."""
+    sample = _label("LB-43")
+    handbook = scoring.Hit(
+        "hr-handbook", 11, 0.9, "Software may only be installed from the company catalogue.", 9
+    )
+    result = scoring.score([sample], {sample.id: [handbook]}, 0.0)
+    assert result["recall_at_k"] == 0.0  # onboarding p.2 still carries the access fact
+    assert result["context_coverage"] == 0.5  # one of the two spans is covered

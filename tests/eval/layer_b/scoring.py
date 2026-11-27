@@ -80,6 +80,27 @@ def _expected_refs(s: Sample) -> list[str]:
     return [f"{src.doc}#{p}" for src in s.expected_sources for p in src.pages]
 
 
+def _alternate_refs(s: Sample) -> set[str]:
+    """Every page that is a valid alternative source for some fact of the question."""
+    return {f"{a.doc}#{a.page}" for e in s.evidence for a in e.alternates}
+
+
+def satisfied_refs(s: Sample, retrieved: Sequence[str]) -> set[str]:
+    """The expected pages the result covers. A page is covered when it was retrieved, or when every
+    fact the page is needed for has a valid alternative source in the result. A page that carries
+    a fact with no alternative stays required (so an alternative never hides a missing fact)."""
+    got = set(retrieved)
+    covered: set[str] = set()
+    for ref in _expected_refs(s):
+        if ref in got:
+            covered.add(ref)
+            continue
+        facts = [e for e in s.evidence if f"{e.doc}#{e.page}" == ref]
+        if facts and all(any(f"{a.doc}#{a.page}" in got for a in e.alternates) for e in facts):
+            covered.add(ref)
+    return covered
+
+
 def leaked(
     samples: Sequence[Sample], retrieved: Mapping[str, Sequence[Hit]], threshold: float
 ) -> list[dict[str, Any]]:
@@ -125,15 +146,21 @@ def score(
         expected = _expected_refs(s)
         if not expected:
             continue
-        recalls.append(recall_at_k(expected, refs, TOP_K))
+        covered = satisfied_refs(s, refs[:TOP_K])
+        recalls.append(len(covered) / len(expected))
+        relevant = set(expected) | _alternate_refs(s)
         doc_recalls.append(
             recall_at_k({src.doc for src in s.expected_sources}, [h.doc for h in hits], TOP_K)
         )
-        precisions.append(precision_at_k(expected, refs, TOP_K))
-        mrrs.append(reciprocal_rank(expected, refs))
+        precisions.append(precision_at_k(relevant, refs, TOP_K))
+        mrrs.append(reciprocal_rank(relevant, refs))
         duplicates.append(1.0 if len(set(refs)) < len(refs) else 0.0)
         context = normalize(" ".join(h.text for h in hits))
-        spans = [normalize(e.quote) in context for e in s.evidence]
+        spans = [
+            normalize(e.quote) in context
+            or any(normalize(a.quote) in context for a in e.alternates)
+            for e in s.evidence
+        ]
         coverage.append(sum(spans) / len(spans))
     return {
         "samples_with_expected": len(recalls),

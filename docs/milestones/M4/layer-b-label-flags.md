@@ -1,6 +1,6 @@
 # Layer B dataset: questionable labels
 
-Status: flags for the Owner and the independent reviewer. **No label was changed.** The dataset (`tests/eval/layer_b/layer_b_dataset.json`) is untouched, and `layer_b_verification.json` still records the independent reviewer and the Owner as pending. This list is a by-product of reading the 68 questions against the corpus (`corpus_source.py`) while building the answer evaluation. It is not a verification step and does not replace the review sheet.
+Status: flags for the Owner and the independent reviewer. **The flags below were resolved by the Owner-approved corrections on 2026-11-27 (see `layer-b-ground-truth-validation.md`, section 8). The table is kept as the record of what was flagged.** `layer_b_verification.json` still records the independent reviewer and the Owner as pending. This list is a by-product of reading the 68 questions against the corpus (`corpus_source.py`) while building the answer evaluation. It is not a verification step and does not replace the review sheet.
 
 Each row says what looks questionable, where the evidence is, and what to do. "Suggested action" is for the reviewer to accept or reject.
 

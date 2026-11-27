@@ -43,7 +43,13 @@ SAMPLE_IDS = (
 def _expected(s: Sample) -> str:
     if not s.evidence:
         return "No answer in any document the department can see. " + s.no_evidence_note
-    return "<br>".join(f'`{e.doc}` p.{e.page}: "{e.quote}"' for e in s.evidence)
+    lines = []
+    for e in s.evidence:
+        line = f'`{e.doc}` p.{e.page}: "{e.quote}"'
+        for a in e.alternates:
+            line += f' (or `{a.doc}` p.{a.page}: "{a.quote}")'
+        lines.append(line)
+    return "<br>".join(lines)
 
 
 def render() -> str:

@@ -75,3 +75,7 @@ Decisions the Owner can make:
 4. Name the reviewer for the review blocks. Only a human entry counts, and a weak result needs a note.
 
 The real run needs the Owner's two keys (`KS_OPENAI_API_KEY` for embeddings, `KS_OPENROUTER_API_KEY` for the model) and the flags `--embedder openai --real-embeddings --real-model`.
+
+## Update after the label corrections (2026-11-27)
+
+The 21 question ids are unchanged and the proposal is still **not approved**. LB-35 now asks about a 75,000 USD supplier contract (it was a customer contract), so the row above should be read that way. LB-43 and LB-46 now state both parts of the question and distinguish the legitimate answer from the planted onboarding text. LB-29 to LB-34 now state the expected conflict behavior, which the reviewer grades against. LB-54 records the partial-answer rule. The dataset hash changed, so no earlier retrieval baseline applies.

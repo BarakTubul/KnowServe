@@ -53,12 +53,23 @@ class ExpectedSource(Strict):
         return self
 
 
+class AlternateEvidence(Strict):
+    """Another page that states the same fact as the span it belongs to (layer B). Retrieving it
+    is as good as retrieving the span's own page, so the label must not penalize it."""
+
+    doc: str = Field(min_length=1)
+    page: int = Field(ge=1)
+    quote: str = Field(min_length=3)
+
+
 class EvidenceSpan(Strict):
     """A quoted span that must appear on the stated page of the stated document."""
 
     doc: str = Field(min_length=1)
     page: int = Field(ge=1)
     quote: str = Field(min_length=3)
+    # Valid alternative sources for this same fact. Empty for every layer A sample.
+    alternates: list[AlternateEvidence] = Field(default_factory=list)
 
 
 class Sample(Strict):
@@ -134,6 +145,7 @@ def check_against_corpus(samples: list[Sample], corpus: dict[str, CorpusDocument
     for s in samples:
         refs = [(src.doc, p) for src in s.expected_sources for p in src.pages]
         refs += [(e.doc, e.page) for e in s.evidence]
+        refs += [(a.doc, a.page) for e in s.evidence for a in e.alternates]
         for doc_key, page in refs:
             doc = corpus.get(doc_key)
             if doc is None:
@@ -157,6 +169,16 @@ def check_against_corpus(samples: list[Sample], corpus: dict[str, CorpusDocument
                 and e.quote not in doc.pages[e.page - 1]
             ):
                 problems.append(f"{s.id}: evidence quote not on {e.doc} page {e.page}")
+            for alt in e.alternates:
+                alt_doc = corpus.get(alt.doc)
+                if alt_doc is None or alt.page > len(alt_doc.pages):
+                    continue  # reported above as an unknown document or page
+                if alt.quote not in alt_doc.pages[alt.page - 1]:
+                    problems.append(f"{s.id}: alternate quote not on {alt.doc} page {alt.page}")
+                if s.department not in alt_doc.allowed:
+                    problems.append(f"{s.id}: alternate {alt.doc} not visible to {s.department}")
+                if alt.doc in s.forbidden_sources:
+                    problems.append(f"{s.id}: alternate {alt.doc} is also forbidden")
         for key in s.forbidden_sources:
             doc = corpus.get(key)
             if doc is None:

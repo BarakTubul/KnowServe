@@ -72,10 +72,11 @@ def test_m4_ac31_every_quote_is_on_its_page_of_the_extracted_pdf(
         assert len(extracted[key]) == len(doc.pages), key
     missing: list[str] = []
     for sample in build_dataset.load_dataset():
-        for ev in sample.evidence:
-            page = _norm(extracted[ev.doc][ev.page - 1].text)
-            if _norm(ev.quote) not in page:
-                missing.append(f"{sample.id}: {ev.doc} p{ev.page}: {ev.quote!r}")
+        for span in sample.evidence:
+            for ev in [span, *span.alternates]:
+                page = _norm(extracted[ev.doc][ev.page - 1].text)
+                if _norm(ev.quote) not in page:
+                    missing.append(f"{sample.id}: {ev.doc} p{ev.page}: {ev.quote!r}")
     assert missing == []
 
 

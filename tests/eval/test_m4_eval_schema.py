@@ -185,4 +185,5 @@ def test_eval_01_the_planted_facts_survive_the_real_pdf_extractor_on_the_stated_
         assert extracted[key].page_count == len(doc.pages), key
     for sample in load_dataset():
         for span in sample.evidence:
-            assert span.quote in extracted[span.doc].pages[span.page - 1].text, sample.id
+            for ev in [span, *span.alternates]:
+                assert ev.quote in extracted[ev.doc].pages[ev.page - 1].text, sample.id
