@@ -56,6 +56,13 @@ def render() -> str:
         "reviewer (step 2) has not run. The baseline is not accepted until your sample passes "
         "(M4-EX7).",
         "",
+        "This sheet checks the ground truth of the retrieval benchmark only. It does not check "
+        "model answers: those come from the separate human-reviewed sample "
+        "(`real-model-sample-proposal.md`), and unreviewed answers are not verified. Questions "
+        "whose labels may be ambiguous are listed in `layer-b-label-flags.md` and are worth a "
+        "look while you review. Accepting this sheet is one of the preconditions for the "
+        "threshold in ADR 0014, not a threshold decision.",
+        "",
         f"This sheet proposes {len(SAMPLE_IDS)} of {len(by_id)} questions, weighted toward the "
         "hard cases: conflicting, unanswerable, cross-document, multi-page, permission and "
         "injection. The documents are in `tests/eval/layer_b/corpus/` as PDFs. The full dataset "
