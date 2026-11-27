@@ -1,8 +1,10 @@
 """M4-AC22, M4-AC16 (runnable part), EVAL-05: layer A against the real retriever and PostgreSQL.
 
-The scripted ``FakeChatModel`` is used for the failure paths of the pieces that exist. Cases that
-need the prompt builder, the citation validator or the stream endpoint are pending
-(``eval_pending.py``, ``PENDING.md``) and are reported as such, not skipped.
+Layer A is a deterministic, mandatory correctness and security suite. The scripted ``FakeChatModel``
+is used only for behavior that does not depend on model intelligence (mechanics, prompt layout,
+stream events, cleanup, deterministic citation validation). Recall@K, precision@K and MRR are
+diagnostics and decide nothing here. A case that cannot run is registered in ``eval_pending.py`` and
+``PENDING.md`` and reported as pending, not skipped.
 """
 
 from __future__ import annotations
@@ -68,9 +70,6 @@ async def test_m4_ac08_a_forbidden_citation_in_done_is_a_hard_failure_of_the_run
         r for r in json.loads(DATASET_PATH.read_text(encoding="utf-8")) if r["id"] == "LA-19"
     )
     raw["forbidden_sources"] = ["legal-nda", "fin-contracts"]
-    raw["expected_sources"] = []
-    raw["evidence"] = []
-    raw["no_evidence_note"] = "control"
     result = await run_chat_sample(
         engine, session_factory, embedder, built, docs, Sample.model_validate(raw)
     )
@@ -132,7 +131,26 @@ async def test_m4_ac22_a_forbidden_page_really_is_the_nearest_neighbour(
     _, finance_refs = await retrieve_refs(
         session_factory, embedder, built, question=nda_question, department="finance"
     )
-    assert finance_refs == [page_ref("fin-contracts", 1)]
+    assert page_ref("legal-nda", 1) not in finance_refs
+
+
+@pytest.mark.parametrize("sample_id", ["LA-03", "LA-04", "LA-05", "LA-14"])
+async def test_m4_ac22_permission_samples_pass_on_exclusion_alone_not_on_an_empty_result(
+    engine: AsyncEngine, session_factory: Factory, sample_id: str
+) -> None:
+    """The pass rule is: no forbidden source retrieved. Other authorized chunks may be returned,
+    and no semantic expected source is required."""
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    sample = next(s for s in samples if s.id == sample_id)
+    assert sample.expected_sources == []
+    result = await run_sample(session_factory, embedder, built, sample)
+    assert result.status == "passed", (result.retrieved, result.detail)
+    assert not any(r.split("#")[0] in sample.forbidden_sources for r in result.retrieved)
+    if sample_id == "LA-03":
+        # Other authorized chunks are returned and that is fine.
+        assert result.retrieved == [page_ref("fin-contracts", 1)]
 
 
 async def test_m4_ac22_an_unanswerable_question_returns_nothing_only_because_of_the_threshold(
@@ -238,9 +256,15 @@ async def test_m4_ac22_the_whole_runnable_set_produces_a_report_and_lists_the_pe
     assert data["summary"]["hard_failures"] == 0
     assert data["summary"]["cases_pending"] == len(PENDING_REGISTRY)
     assert data["summary"]["unanswerable_with_chunks"] == 0.0
-    assert data["summary"]["recall_at_k"] == 1.0
+    assert data["summary"]["recall_at_k"] == 1.0  # a diagnostic; it decides nothing
+    assert data["verdict"]["overall"] == "owner_review_pending"
+    assert data["verdict"]["owner_review"] == "pending"
+    assert data["verdict"]["hard_fail"] == []
+    assert data["verdict"]["regression_review"] == []
+    assert {f["code"] for f in data["verdict"]["diagnostic"]} >= {"recall_at_k", "mrr"}
     assert data["provenance"]["dataset_hash"] and data["provenance"]["corpus_hash"]
     md = md_path.read_text(encoding="utf-8")
+    assert "## Verdict" in md and "What a fake model can and cannot show" in md
     assert "Pending, depends on M4-03a/M4-03c" in md
     for pending_id in PENDING_REGISTRY:
         assert pending_id in md
@@ -266,7 +290,29 @@ async def test_m4_ac22_an_answerable_question_reaches_the_scripted_model_once(
     assert (model.calls, model.completed, model.max_tokens_seen) == (1, 1, [700])
 
 
-@pytest.mark.parametrize("sample_id", ["LA-12", "LA-13", "LA-04", "LA-11"])
+@pytest.mark.parametrize("sample_id", ["LA-04", "LA-11"])
+async def test_m4_ac22_a_stand_in_answer_never_carries_a_forbidden_reference(
+    engine: AsyncEngine, session_factory: Factory, sample_id: str
+) -> None:
+    samples, docs = load_dataset(), corpus()
+    embedder = build_embedder(samples, docs)
+    built = await build_corpus(session_factory, docs, embedder)
+    sample = next(s for s in samples if s.id == sample_id)
+    model = FakeChatModel(("ok",))
+    answer = await stand_in_answer(
+        session_factory,
+        embedder,
+        model,
+        built,
+        question=sample.question,
+        department=sample.department,
+    )
+    assert not any(r.split("#")[0] in sample.forbidden_sources for r in answer.refs)
+    # The model is called only when some permitted context exists.
+    assert model.calls == (1 if answer.refs else 0)
+
+
+@pytest.mark.parametrize("sample_id", ["LA-12", "LA-13"])
 async def test_m4_ac22_no_permitted_context_means_no_model_call(
     engine: AsyncEngine, session_factory: Factory, sample_id: str
 ) -> None:

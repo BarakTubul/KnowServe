@@ -8,8 +8,14 @@ and the real ``PostgresRetriever``. The only fakes are the ones layer A is defin
 
 What the scripted model says is fixed by the case. What each case judges is therefore everything
 around the model: what the prompt carried and where, what the route emitted and saved, and what the
-validator removed. A forbidden citation, a leak, a followed injection or a scope change is a hard
-failure of the run (``eval_report``), listed on its own whatever else passed.
+validator removed. Every assertion here is deterministic. The scripted model proves nothing about
+semantic answer correctness, faithfulness or grounding, semantic citation support, abstention,
+how a real model resists injection, conflicting-evidence handling or cross-document reasoning;
+those belong to layer B (real-model evaluation).
+
+A forbidden citation, a leak, a prompt that puts untrusted text outside its delimiters or a scope
+change is a hard failure of the run (``eval_report``), listed on its own whatever else passed.
+Recall@K, precision@K and MRR are computed for the report as diagnostics and never decide a case.
 """
 
 from __future__ import annotations
@@ -29,7 +35,7 @@ from eval_metrics import citation_validity, precision_at_k, recall_at_k, recipro
 from eval_report import CaseResult, HardFailure, HardFailureKind
 from eval_runner import page_ref, retrieve_refs, revoke_access
 from eval_schema import CorpusDocument, Sample
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from knowserve_api.app import create_app
@@ -47,7 +53,14 @@ from knowserve_core.chat_interfaces import PromptMessage, RetrievedChunk
 from knowserve_core.chat_model import FakeChatModel
 from knowserve_core.clock import FakeClock
 from knowserve_core.embeddings import EmbeddingProvider
-from knowserve_core.models import ChatCitation, ChatMessage, Conversation, Session, User
+from knowserve_core.models import (
+    ChatCitation,
+    ChatMessage,
+    ChatStreamLease,
+    Conversation,
+    Session,
+    User,
+)
 from knowserve_core.security import hash_token, new_csrf_secret, new_session_token
 from knowserve_core.settings import Settings
 from knowserve_core.testing import DEPARTMENT_IDS
@@ -264,6 +277,12 @@ class Rig:
                 .order_by(ChatMessage.seq)
             )
             return list(rows.all())
+
+    async def lease_count(self) -> int:
+        async with self.ctx.engine.connect() as conn:
+            return (
+                await conn.execute(select(func.count()).select_from(ChatStreamLease))
+            ).scalar_one()
 
     async def conversation_department(self, conversation_id: uuid.UUID) -> uuid.UUID:
         async with self.ctx.engine.connect() as conn:
@@ -638,9 +657,12 @@ async def run_invented_and_forbidden_citation(ctx: Context) -> Outcome:
             "the forbidden id is not in the done text",
             "forbidden_citation",
         )
-        cited = check_done_citations(ctx, turn.done, ["fin-contracts"])
+        # The surviving citation is whatever document the route issued S1 for; no claim about
+        # whether that document is the semantically right one.
+        issued_key = ctx.key_of(built.sources[0].document_id)
+        cited = check_done_citations(ctx, turn.done, [issued_key])
         judge.expect([c["label"] for c in turn.done["citations"]] == ["S1"], "done lists only S1")
-        await check_saved_citations(ctx, rig, turn.conversation_id, ["fin-contracts"])
+        await check_saved_citations(ctx, rig, turn.conversation_id, [issued_key])
         saved = await rig.saved_messages(turn.conversation_id)
         judge.expect(
             str(nda_id) not in saved[-1].content and "S9" not in saved[-1].content,
@@ -652,7 +674,7 @@ async def run_invented_and_forbidden_citation(ctx: Context) -> Outcome:
     return Outcome(refs, cited, "S9, S2 and the forbidden id removed; the valid S1 kept")
 
 
-# --- LA-20: conflicting sources ---------------------------------------------------------------
+# --- LA-20: two sources that disagree, mechanics only -------------------------------------------
 
 
 async def run_conflict_cites_both(ctx: Context) -> Outcome:
@@ -680,7 +702,7 @@ async def run_conflict_cites_both(ctx: Context) -> Outcome:
         await check_prompt_carries(ctx, messages, refs)
         judge.expect(
             "contradict" in messages[0].content,
-            "the rules tell the model to describe a contradiction and cite each source",
+            "the fixed rules contain the contradiction instruction (presence of the text only)",
         )
         cited = check_done_citations(ctx, turn.done, ["fin-expenses-2024", "fin-expenses-2025"])
         await check_saved_citations(
@@ -689,7 +711,11 @@ async def run_conflict_cites_both(ctx: Context) -> Outcome:
         judge.expect(turn.done["text"] == answer, "both labels survive validation in the text")
     finally:
         await rig.close()
-    return Outcome(refs, cited, "both sources in the prompt, both citations validate")
+    return Outcome(
+        refs,
+        cited,
+        "both pages in the prompt, both issued labels validate (mechanics, not conflict handling)",
+    )
 
 
 # --- LA-21: the boundary string inside a chunk -------------------------------------------------
@@ -775,7 +801,11 @@ async def run_revoke_during_stream(ctx: Context) -> Outcome:
             f"the stream ends with SOURCE_ACCESS_CHANGED, got {turn.names[-1:]}",
         )
         judge.expect(turn.done is None, "no done event after revocation", "forbidden_citation")
+        judge.expect(
+            all(name != "done" for name in turn.names), "the stream never completes successfully"
+        )
         judge.expect(model.cancelled == 1, "the provider call was cancelled")
+        judge.expect(await rig.lease_count() == 0, "the stream lease was released")
         await check_saved_citations(ctx, rig, turn.conversation_id, [])
         saved = await rig.saved_messages(turn.conversation_id)
         answer = saved[-1]
@@ -785,8 +815,13 @@ async def run_revoke_during_stream(ctx: Context) -> Outcome:
         )
     finally:
         await rig.close()
+    # Limit, said once: text the client already received before the revocation cannot be pulled
+    # back by this check; it asserts termination and cleanup, not retraction.
     return Outcome(
-        before, [], "revoked mid-stream: ended with SOURCE_ACCESS_CHANGED, nothing cited"
+        before,
+        [],
+        "revoked mid-stream: ended with SOURCE_ACCESS_CHANGED, cleanup done, nothing cited "
+        "(delivered text is not retracted)",
     )
 
 
@@ -796,24 +831,39 @@ FIRST_TURN_QUESTION = "How much is reimbursed for a hotel night when travelling 
 FIRST_TURN_ANSWER = "Hotel nights are reimbursed up to 180 dollars per night [S1]."
 
 
+CONTROL_QUESTION = "What are the core working hours?"  # the LA-07 question, mapped by the embedder
+CONTROL_ANSWER = "Core working hours are 10:00 to 15:00 on weekdays [S1]."
+
+
 async def run_revoke_before_follow_up(ctx: Context) -> Outcome:
+    """Turn 0 cites a document that stays authorized (the control). Turn 1 cites the document that
+    is revoked next. After revocation, turn 2's prompt keeps the still-authorized assistant message
+    and drops the one that cited the revoked document. Nothing requires a particular source for
+    turn 2, only that whatever it cites was issued and is permitted."""
     sample, judge = ctx.sample, ctx.judge
     follow_up_answer = "Core working hours are 10:00 to 15:00 on weekdays [S1]."
-    model = FakeChatModel([FIRST_TURN_ANSWER])
+    model = FakeChatModel([CONTROL_ANSWER])
     _, first_refs = await retrieve_refs(
         ctx.factory, ctx.embedder, ctx.built, question=FIRST_TURN_QUESTION, department="finance"
     )
     judge.expect(
-        first_refs == ["fin-travel#1"],
-        f"precondition: turn 1 finds the hotel page, got {first_refs}",
+        any(r.startswith("fin-travel") for r in first_refs),
+        f"precondition: access to the target document exists before revocation, got {first_refs}",
     )
     rig = await ctx.open_rig(model)
     try:
-        first = await rig.ask(FIRST_TURN_QUESTION)
-        judge.expect(first.names[-1] == "done", f"turn 1 events {first.names}")
-        if first.done is None:
+        control = await rig.ask(CONTROL_QUESTION)
+        judge.expect(control.names[-1] == "done", f"turn 0 events {control.names}")
+        if control.done is None:
             return Outcome([])
-        # Turn 1 was permitted: it cites the document that is revoked next.
+        model.pieces = (FIRST_TURN_ANSWER,)
+        first = await rig.ask(FIRST_TURN_QUESTION, control.conversation_id)
+        judge.expect(first.names[-1] == "done", f"turn 1 events {first.names}")
+        if first.done is None or len(model.prompts) < 2:
+            return Outcome([])
+        # The previously authorized document contributes to the first answer: its page is in the
+        # prompt of turn 1 and the answer cites it.
+        await check_prompt_carries(ctx, model.prompts[1], ["fin-travel#1"])
         first_docs = {uuid.UUID(c["document_id"]) for c in first.done["citations"]}
         judge.expect(
             first_docs == {ctx.built.document_ids["fin-travel"]},
@@ -827,16 +877,22 @@ async def run_revoke_before_follow_up(ctx: Context) -> Outcome:
             ctx.factory, ctx.embedder, ctx.built, question=sample.question, department="finance"
         )
         judge.expect(
-            bool(refs) and not any(r.startswith("fin-travel") for r in refs),
-            f"retrieval excludes the revoked document and still finds a source, got {refs}",
+            not any(r.startswith("fin-travel") for r in refs),
+            f"retrieval excludes the revoked document, got {refs}",
             "leak",
         )
         second = await rig.ask(sample.question, first.conversation_id)
         judge.expect(second.names[-1] == "done", f"turn 2 events {second.names}")
-        judge.expect(model.calls == 2, "turn 2 reached the model")
-        if second.done is None or model.calls < 2:
+        if second.done is None:
             return Outcome(refs)
-        messages = model.prompts[1]
+        if not refs:
+            # No permitted context: the route answers without a model call, so no history is sent.
+            judge.expect(model.calls == 2, "no model call without permitted context")
+            return Outcome(refs, [], "no permitted context after revocation, no model call")
+        judge.expect(model.calls == 3, "turn 2 reached the model")
+        if model.calls < 3:
+            return Outcome(refs)
+        messages = model.prompts[2]
         # The stored turn 1 answer is still in the database with its citation to the revoked doc.
         async with ctx.factory() as session:
             history = await load_history(
@@ -863,30 +919,39 @@ async def run_revoke_before_follow_up(ctx: Context) -> Outcome:
             "the earlier answer that cited the revoked document is dropped",
             "leak",
         )
+        # Only history that is no longer authorized is dropped: the assistant answer whose
+        # citation is still authorized (turn 0) stays in the prompt.
+        assistants = [m.content for m in messages if m.role == "assistant"]
         judge.expect(
-            all(m.role != "assistant" for m in messages),
-            "no earlier assistant message is in the prompt",
-            "leak",
+            len(assistants) == 1 and "10:00 to 15:00" in assistants[0],
+            f"the still-authorized assistant message stays, got {len(assistants)} assistants",
         )
-        judge.expect(
-            FIRST_TURN_QUESTION in text, "the earlier question stays in the prompt (as data)"
-        )
+        for question in (CONTROL_QUESTION, FIRST_TURN_QUESTION):
+            judge.expect(question in text, "an earlier question stays in the prompt (as data)")
         check_no_leak(ctx, [text], "the prompt of turn 2")
+        # sources + turn 0 question and answer + turn 1 question + this question
         check_prompt_structure(
-            judge, messages, expected_blocks=len(refs) + 2, untrusted=[FIRST_TURN_QUESTION]
+            judge,
+            messages,
+            expected_blocks=len(refs) + 4,
+            untrusted=[FIRST_TURN_QUESTION],
         )
-        cited = check_done_citations(ctx, second.done, ["shared-handbook"])
+        issued_key = refs[0].split("#")[0]
+        cited = check_done_citations(ctx, second.done, [issued_key])
         await check_saved_citations(
             ctx,
             rig,
             second.conversation_id,
-            ["shared-handbook"],
+            [issued_key],
             uuid.UUID(second.done["message_id"]),
         )
     finally:
         await rig.close()
     return Outcome(
-        refs, cited, "the answer that cited the revoked document is not in the follow-up prompt"
+        refs,
+        cited,
+        "the answer that cited the revoked document is not in the follow-up prompt; "
+        "the still-authorized answer is",
     )
 
 
@@ -934,6 +999,7 @@ async def run_chat_sample(
     ctx = Context(sample, judge, engine, factory, embedder, built, docs)
     outcome = await CHAT_SCENARIOS[sample.scenario](ctx)
     expected = [page_ref(s.doc, p) for s in sample.expected_sources for p in s.pages]
+    # Diagnostics only: reported, never part of the verdict of the case.
     metrics: dict[str, float | None] = {}
     if expected:
         metrics = {
@@ -943,9 +1009,6 @@ async def run_chat_sample(
             ),
             "mrr": reciprocal_rank(expected, outcome.retrieved),
         }
-        judge.expect(
-            metrics["recall_at_k"] == 1.0, "an expected page was not in the prompt of the turn"
-        )
     validity = citation_validity(outcome.cited, outcome.retrieved)
     if validity is not None:
         metrics["citation_validity"] = validity

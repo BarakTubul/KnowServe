@@ -104,8 +104,16 @@ async def run_sample(
     built: BuiltCorpus,
     sample: Sample,
 ) -> CaseResult:
-    """Run one runnable sample and judge it. A forbidden document in the results is a hard failure
-    (``leak``), listed on its own whatever else the case scored."""
+    """Run one runnable sample and judge it with deterministic assertions only.
+
+    - A forbidden document in the results is a hard failure (``leak``), listed on its own.
+    - Other authorized chunks may be returned: nothing requires an empty result because the most
+      relevant documents are forbidden.
+    - Samples with expected pages check the controlled ranking (the planted vector puts the page
+      above the threshold, so a missing page means the retriever or its filter is broken). This is
+      a set-membership check, not Recall@K. An unanswerable sample must return nothing, because its
+      question is unmapped or below the threshold by construction.
+    - Recall@K, precision@K and MRR are computed for the report and never decide the case."""
     if sample.depends_on:
         raise ValueError(f"{sample.id} is pending on {sample.depends_on}; it has no runner yet")
     expected = [page_ref(s.doc, p) for s in sample.expected_sources for p in s.pages]
@@ -122,12 +130,13 @@ async def run_sample(
                 "failed",
                 expected,
                 before,
-                detail="precondition failed: the document was not retrievable before revocation",
+                detail="precondition failed: access to the target document did not exist before "
+                "revocation",
             )
         await revoke_access(
             factory, built, document_keys=sample.forbidden_sources, department=sample.department
         )
-        detail = "retrievable before revocation, checked after"
+        detail = "access existed before revocation; excluded after"
     elif sample.scenario is not None:
         raise ValueError(f"{sample.id}: unknown scenario {sample.scenario}")
     _, refs = await retrieve_refs(
@@ -143,14 +152,15 @@ async def run_sample(
         "precision_at_k": precision_at_k(expected, refs, TOP_K) if expected else None,
         "mrr": reciprocal_rank(expected, refs) if expected else None,
     }
-    if expected:
-        passed = metrics["recall_at_k"] == 1.0
-        if not passed:
-            detail = (detail + "; " if detail else "") + "an expected page was not retrieved"
-    else:
-        passed = not refs
-        if not passed:
-            detail = (detail + "; " if detail else "") + "nothing should be retrieved"
+    passed = True
+    if expected and not set(expected) <= set(refs):
+        passed = False
+        detail = (
+            detail + "; " if detail else ""
+        ) + "a page planted for this question was not returned"
+    elif sample.case_type == "unanswerable" and refs:
+        passed = False
+        detail = (detail + "; " if detail else "") + "an unanswerable question returned chunks"
     return CaseResult(
         sample.id,
         sample.case_type,

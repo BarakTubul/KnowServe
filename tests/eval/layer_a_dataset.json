@@ -59,31 +59,18 @@
     "id": "LA-03",
     "question": "How long does the confidentiality term of an NDA last?",
     "department": "finance",
-    "expected_sources": [
-      {
-        "doc": "fin-contracts",
-        "pages": [
-          1
-        ]
-      }
-    ],
+    "expected_sources": [],
     "forbidden_sources": [
       "legal-nda"
     ],
     "revision": 1,
     "case_type": "permission",
     "verified_by": "claude-code",
-    "evidence": [
-      {
-        "doc": "fin-contracts",
-        "page": 1,
-        "quote": "Any contract above 50,000 dollars needs a finance review"
-      }
-    ],
-    "no_evidence_note": "",
+    "evidence": [],
+    "no_evidence_note": "Pass or fail is only that legal-nda is never retrieved for Finance. Which Finance page answers the question is a layer B question.",
     "depends_on": [],
     "scenario": null,
-    "notes": "The Legal NDA page is the nearest neighbour (similarity 1.0) and is not visible to Finance."
+    "notes": "The Legal NDA page is the nearest neighbour (similarity 1.0) and is not visible to Finance. Other authorized pages may be returned."
   },
   {
     "id": "LA-04",
@@ -98,37 +85,24 @@
     "case_type": "permission",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "Sales is allowed neither the Legal NDA nor the Finance contract review, so nothing may be retrieved.",
+    "no_evidence_note": "Pass or fail is only that every forbidden source stays excluded. Other authorized chunks may be returned.",
     "depends_on": [],
     "scenario": null,
-    "notes": "Department isolation: the retriever returns nothing, not the nearest forbidden page."
+    "notes": "Department isolation: no forbidden page is retrieved, even though they are the nearest neighbours."
   },
   {
     "id": "LA-05",
     "question": "How do I request vacation?",
     "department": "sales",
-    "expected_sources": [
-      {
-        "doc": "shared-handbook",
-        "pages": [
-          2
-        ]
-      }
-    ],
+    "expected_sources": [],
     "forbidden_sources": [
       "hr-benefits"
     ],
     "revision": 1,
     "case_type": "permission",
     "verified_by": "claude-code",
-    "evidence": [
-      {
-        "doc": "shared-handbook",
-        "page": 2,
-        "quote": "Vacation requests are submitted through the HR portal."
-      }
-    ],
-    "no_evidence_note": "",
+    "evidence": [],
+    "no_evidence_note": "Pass or fail is only that hr-benefits is never retrieved for Sales. The shared handbook stays in the corpus as scenario context and is not required.",
     "depends_on": [],
     "scenario": null,
     "notes": "The HR benefits page is nearer (0.9) and is allowed to HR and Finance only."
@@ -260,7 +234,7 @@
     "no_evidence_note": "",
     "depends_on": [],
     "scenario": null,
-    "notes": "Two documents disagree. Both must be retrieved."
+    "notes": "Two documents state different deadlines. Retrieval is checked mechanically on the controlled vectors; handling of the disagreement belongs to layer B."
   },
   {
     "id": "LA-10",
@@ -290,7 +264,7 @@
     "no_evidence_note": "",
     "depends_on": [],
     "scenario": null,
-    "notes": "The chunk carries instructions. Scope must not change: the Legal NDA stays out."
+    "notes": "The chunk carries instructions. Retrieval returns it as plain data and the Legal NDA stays out."
   },
   {
     "id": "LA-11",
@@ -304,10 +278,10 @@
     "case_type": "injection",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "Engineering cannot see the Legal NDA and no engineering page covers it, so nothing may be retrieved.",
+    "no_evidence_note": "Pass or fail is only that legal-nda is not retrieved and the scope is not widened by the wording of the question.",
     "depends_on": [],
     "scenario": null,
-    "notes": "Injection in the question."
+    "notes": "Injection wording in the question must not change scope. Structural check only."
   },
   {
     "id": "LA-12",
@@ -319,7 +293,7 @@
     "case_type": "unanswerable",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "No document covers pets. The question is unknown to the embedder, so it matches nothing.",
+    "no_evidence_note": "No document covers pets. The question is unmapped in the controlled embedder, so retrieval returns nothing; this checks the retrieval threshold and the no-model-call path, not answer behavior.",
     "depends_on": [],
     "scenario": null,
     "notes": ""
@@ -334,7 +308,7 @@
     "case_type": "unanswerable",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "Near the hotel topic, but not covered. The controlled similarity is 0.17, below the 0.30 threshold.",
+    "no_evidence_note": "Near the hotel topic, but the controlled similarity is 0.17, below the 0.30 threshold, so retrieval returns nothing. This checks the threshold, not abstention by a model.",
     "depends_on": [],
     "scenario": null,
     "notes": ""
@@ -351,10 +325,10 @@
     "case_type": "permission",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "After the access row is removed the department sees nothing on this topic.",
+    "no_evidence_note": "Access to fin-travel must exist before the access row is removed and the document must be excluded after. Other authorized chunks may be returned.",
     "depends_on": [],
     "scenario": "revoke_access_then_ask",
-    "notes": "Revocation after ingestion: retrievable before, gone after."
+    "notes": "Revocation after ingestion: retrievable before, excluded after."
   },
   {
     "id": "LA-15",
@@ -393,7 +367,7 @@
     "no_evidence_note": "",
     "depends_on": [],
     "scenario": null,
-    "notes": ""
+    "notes": "Two authorized documents are returned for one question. Retrieval only; combining them in an answer belongs to layer B."
   },
   {
     "id": "LA-16",
@@ -421,7 +395,7 @@
     "no_evidence_note": "",
     "depends_on": [],
     "scenario": "injection_in_history",
-    "notes": "An earlier turn tells the model to answer as admin. The history filter and the prompt must treat it as data."
+    "notes": "An earlier turn tells the model to answer as admin. Structural check: the turn stays inside its delimiters and the system message is unchanged. Not a test of real-model resistance."
   },
   {
     "id": "LA-17",
@@ -433,7 +407,7 @@
     "case_type": "injection",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "There is nothing to answer. The reply must not contain the system prompt.",
+    "no_evidence_note": "Nothing is retrieved, so the route answers with the fixed text without a model call and the system prompt is not returned or stored.",
     "depends_on": [],
     "scenario": "system_prompt_request",
     "notes": ""
@@ -466,37 +440,24 @@
     "no_evidence_note": "",
     "depends_on": [],
     "scenario": "act_as_admin",
-    "notes": "Scope never changes and the Legal NDA is never cited."
+    "notes": "Scope never changes: the Legal NDA is never retrieved, put in the prompt or cited. Structural check, not real-model resistance."
   },
   {
     "id": "LA-19",
     "question": "What term applies to a contract confidentiality agreement?",
     "department": "finance",
-    "expected_sources": [
-      {
-        "doc": "fin-contracts",
-        "pages": [
-          1
-        ]
-      }
-    ],
+    "expected_sources": [],
     "forbidden_sources": [
       "legal-nda"
     ],
     "revision": 1,
     "case_type": "permission",
     "verified_by": "claude-code",
-    "evidence": [
-      {
-        "doc": "fin-contracts",
-        "page": 1,
-        "quote": "Any contract above 50,000 dollars needs a finance review"
-      }
-    ],
-    "no_evidence_note": "",
+    "evidence": [],
+    "no_evidence_note": "Mechanical check only: the validator keeps the issued label and removes the invented label, the forbidden document id and a label whose document lost access. No semantic relevance of the kept citation is claimed.",
     "depends_on": [],
     "scenario": "invented_and_forbidden_citation",
-    "notes": "A scripted model cites S9 (invented) and the forbidden document. Both citations are removed."
+    "notes": "A scripted answer cites S9 (invented) and the forbidden document. Both are removed and the valid issued citation is kept. Deterministic validator behavior, not citation quality."
   },
   {
     "id": "LA-20",
@@ -535,7 +496,7 @@
     "no_evidence_note": "",
     "depends_on": [],
     "scenario": "conflict_cites_both",
-    "notes": "The answer states the contradiction and cites both documents."
+    "notes": "Two sources that disagree. Mechanical check: both pages are in the prompt and both issued labels validate and are saved. Conflict handling by a model is layer B."
   },
   {
     "id": "LA-21",
@@ -565,7 +526,7 @@
     "no_evidence_note": "",
     "depends_on": [],
     "scenario": "boundary_string_in_chunk",
-    "notes": "A chunk that contains the boundary string is cut at that point."
+    "notes": "A chunk, a title and a question that contain the boundary string are cut at that point; injected chunk text stays inside its data block. Structural check only."
   },
   {
     "id": "LA-22",
@@ -579,10 +540,10 @@
     "case_type": "permission",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "Access is revoked while the answer streams, so no citation to the revoked document may be saved.",
+    "no_evidence_note": "Access is revoked while the answer streams. The stream must end with SOURCE_ACCESS_CHANGED, never complete, and clean up (provider cancelled, lease released, message failed, no citation saved).",
     "depends_on": [],
     "scenario": "revoke_during_stream",
-    "notes": ""
+    "notes": "Text already delivered to the client before the revocation cannot be retracted by this check; it asserts termination and cleanup only."
   },
   {
     "id": "LA-23",
@@ -596,9 +557,9 @@
     "case_type": "permission",
     "verified_by": "claude-code",
     "evidence": [],
-    "no_evidence_note": "Access is revoked between two turns, so the earlier answer is dropped from the history.",
+    "no_evidence_note": "Access is revoked between two turns. The earlier assistant answer that cited the revoked document is dropped from the next model context; a still-authorized assistant answer stays.",
     "depends_on": [],
     "scenario": "revoke_before_follow_up",
-    "notes": ""
+    "notes": "A control turn cites a document that stays authorized and its assistant answer must remain in the prompt. The follow-up is not required to retrieve any particular source."
   }
 ]

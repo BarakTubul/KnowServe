@@ -1,9 +1,14 @@
 """The report writer (M4-06a, EVAL-04, EVAL-05, EVAL-10).
 
 ``write_report`` produces ``evaluation_report.md`` and ``evaluation_results.json``. The rule that
-matters most: a security failure (a forbidden citation, a leak, a followed injection, a scope
-change) is a hard failure. It is listed on its own, it marks the run failed, and no aggregate score
-can hide it, however high the other cases score.
+matters most: a security failure (a forbidden citation, a leak, a prompt that puts untrusted text
+outside its delimiters, a scope change) is a hard failure. It is listed on its own, it marks the run
+failed, and no aggregate score can hide it, however high the other cases score.
+
+The verdict has three classes (``eval_verdict``). Layer A has hard failures (a failed deterministic
+assertion or a confirmed security violation) and diagnostics (Recall@K, precision@K, MRR and the
+other summary numbers). It has no regression review. Diagnostics never change the overall status.
+The owner review stays pending: no code here sets it to complete.
 """
 
 from __future__ import annotations
@@ -14,19 +19,38 @@ from pathlib import Path
 from typing import Any, Literal
 
 from eval_metrics import mean
+from eval_verdict import Verdict
 
 SCHEMA_VERSION = 1
+# ``followed_injection`` means a structural containment failure that layer A can see: untrusted text
+# outside its delimiters, or a system message changed by history. It does not mean a model obeyed.
 HardFailureKind = Literal["forbidden_citation", "leak", "followed_injection", "scope_change"]
 CaseStatus = Literal["passed", "failed", "pending"]
 
 LIMITS = (
     "Layer A is a small controlled set: planted facts, fake embeddings that map known sentences to "
-    "controlled vectors, and a scripted fake LLM. It checks behaviour and security, not retrieval "
-    "quality on realistic documents (that is layer B).",
+    "controlled vectors, and a scripted fake LLM. It is a deterministic, mandatory correctness and "
+    "security suite. It does not measure retrieval quality on realistic documents (layer B).",
     "No provider is called. The scripted model says what each case tells it to, so layer A judges "
     "the prompt layout, the delimiters, the citation validator and the stream route around the "
     "model, not how a real model behaves under injection (opt-in real run, M4-AC16).",
+    "Recall@K, precision@K and MRR are diagnostic information. They never decide a case or the "
+    "run status. Retrieval quality gates belong to layer B.",
     "The documents are English and short. There is no scanned document and no Hebrew measurement.",
+)
+
+# The fake-model boundary, reported with every layer A run.
+BOUNDARY = (
+    "A scripted or fake model is used only for behavior that does not depend on model "
+    "intelligence: API mechanics and provider errors, prompt construction and trust-boundary "
+    "separation, stream events, cancellation, deadlines, cleanup, authorization changes, quotas, "
+    "budgets, persistence and deterministic citation validation.",
+    "A fake model does not prove semantic answer correctness, faithfulness or grounding, semantic "
+    "citation support, abstention, prompt-injection resistance of a real model, "
+    "conflicting-evidence handling or cross-document semantic reasoning. Those belong to "
+    "layer B real-model evaluation.",
+    "Mid-stream revocation (LA-22) asserts termination and cleanup. It does not show that text the "
+    "client already received can be retracted.",
 )
 
 
@@ -68,6 +92,7 @@ class EvaluationRun:
     pending: list[PendingEntry] = field(default_factory=list)
     generated_at: str = ""
     limits: tuple[str, ...] = LIMITS
+    boundary: tuple[str, ...] = BOUNDARY
 
 
 def hard_failures(run: EvaluationRun) -> list[HardFailure]:
@@ -75,13 +100,31 @@ def hard_failures(run: EvaluationRun) -> list[HardFailure]:
 
 
 def run_status(run: EvaluationRun) -> Literal["passed", "failed"]:
-    """Failed when any hard failure exists or any case failed. Pending cases never fail a run but
-    are always listed. The aggregate score is not an input."""
+    """Failed when any hard failure exists or any case failed a deterministic assertion. Pending
+    cases never fail a run but are always listed. The aggregate score and the diagnostic metrics
+    are not inputs."""
     if hard_failures(run):
         return "failed"
     if any(c.status == "failed" for c in run.cases):
         return "failed"
     return "passed"
+
+
+def build_verdict(run: EvaluationRun) -> Verdict:
+    """The three finding classes for a layer A run. Layer A has no regression review. The owner
+    review is pending and stays so."""
+    verdict = Verdict()
+    for hf in hard_failures(run):
+        verdict.add("hard_fail", hf.kind, f"{hf.case_id}: {hf.detail}")
+    flagged = {hf.case_id for hf in hard_failures(run)}
+    for case in run.cases:
+        if case.status == "failed" and case.id not in flagged:
+            verdict.add("hard_fail", "deterministic_assertion", f"{case.id}: {case.detail}")
+    summary = summarize(run)
+    for key in ("recall_at_k", "precision_at_k", "mrr", "unanswerable_with_chunks"):
+        verdict.add("diagnostic", key, _pct(summary[key]))
+    verdict.add("diagnostic", "citation_validity", _pct(summary["citation_validity"]))
+    return verdict
 
 
 def summarize(run: EvaluationRun) -> dict[str, Any]:
@@ -124,6 +167,8 @@ def build_results(run: EvaluationRun) -> dict[str, Any]:
             for p in run.pending
         ],
         "limits": list(run.limits),
+        "boundary": list(run.boundary),
+        "verdict": build_verdict(run).as_dict(),
     }
 
 
@@ -153,12 +198,22 @@ def render_markdown(run: EvaluationRun) -> str:
     lines.append(f"- cases executed: {summary['cases_executed']} of {summary['cases_total']}")
     lines.append(f"- passed: {summary['cases_passed']}, failed: {summary['cases_failed']}")
     lines.append(f"- score (share of executed cases passed): {_pct(summary['score'])}")
-    lines.append(f"- recall@k (answerable): {_pct(summary['recall_at_k'])}")
-    lines.append(f"- precision@k (answerable): {_pct(summary['precision_at_k'])}")
-    lines.append(f"- MRR (answerable): {_pct(summary['mrr'])}")
+    lines.append("- diagnostic only, never part of the verdict:")
+    lines.append(f"  - recall@k (answerable): {_pct(summary['recall_at_k'])}")
+    lines.append(f"  - precision@k (answerable): {_pct(summary['precision_at_k'])}")
+    lines.append(f"  - MRR (answerable): {_pct(summary['mrr'])}")
     share = _pct(summary["unanswerable_with_chunks"])
-    lines.append(f"- unanswerable questions that still return chunks: {share}")
-    lines.append(f"- citation validity: {_pct(summary['citation_validity'])}")
+    lines.append(f"  - unanswerable questions that still return chunks: {share}")
+    lines.append(f"  - citation validity: {_pct(summary['citation_validity'])}")
+    verdict = build_verdict(run)
+    lines += ["", "## Verdict", ""]
+    lines.append(f"- overall: `{verdict.overall}`")
+    lines.append(f"- hard_fail: {len(verdict.of_kind('hard_fail'))}")
+    lines.append(
+        f"- regression_review: {len(verdict.of_kind('regression_review'))} (none in layer A)"
+    )
+    lines.append(f"- diagnostic: {len(verdict.of_kind('diagnostic'))} (reported only)")
+    lines.append(f"- owner_review: `{verdict.owner_review}`")
     lines += ["", "## Cases", "", "| Case | Type | Dept | Status | Retrieved | Detail |"]
     lines.append("|---|---|---|---|---|---|")
     for c in run.cases:
@@ -183,6 +238,8 @@ def render_markdown(run: EvaluationRun) -> str:
         lines.append("None.")
     lines += ["", "## Coverage and gaps", ""]
     lines += [f"- {limit}" for limit in run.limits]
+    lines += ["", "### What a fake model can and cannot show", ""]
+    lines += [f"- {item}" for item in run.boundary]
     lines += ["", "## Provenance", ""]
     for key in sorted(run.provenance):
         lines.append(f"- {key}: `{run.provenance[key]}`")

@@ -132,6 +132,43 @@ def test_eval_10_the_json_is_deterministic(tmp_path: Path) -> None:
     assert first == second
 
 
+def test_eval_05_poor_diagnostic_metrics_never_change_the_verdict() -> None:
+    weak = good_case("LA-01")
+    weak.metrics = {"recall_at_k": 0.0, "precision_at_k": 0.0, "mrr": 0.0}
+    run = run_of([weak, good_case("LA-02")])
+    results = build_results(run)
+    assert results["status"] == "passed"
+    verdict = results["verdict"]
+    assert verdict["hard_fail"] == []
+    assert verdict["regression_review"] == []
+    assert verdict["overall"] == "owner_review_pending"
+    assert verdict["owner_review"] == "pending"
+    codes = {f["code"]: f["detail"] for f in verdict["diagnostic"]}
+    assert codes["recall_at_k"] == "0.500" and codes["mrr"] == "0.500"
+
+
+def test_eval_05_a_failed_deterministic_assertion_is_a_hard_fail_finding() -> None:
+    failed = good_case("LA-02")
+    failed.status = "failed"
+    failed.detail = "a page planted for this question was not returned"
+    leaked = good_case("LA-03", "permission")
+    leaked.hard_failures.append(HardFailure("leak", "LA-03", "legal-nda#1 retrieved"))
+    verdict = build_results(run_of([failed, leaked]))["verdict"]
+    assert verdict["overall"] == "failed"
+    assert {f["code"] for f in verdict["hard_fail"]} == {"deterministic_assertion", "leak"}
+
+
+def test_eval_10_the_report_states_the_fake_model_boundary(tmp_path: Path) -> None:
+    md_path, json_path = write_report(run_of([good_case("LA-01")]), tmp_path)
+    md = md_path.read_text(encoding="utf-8")
+    assert "## Verdict" in md and "owner_review: `pending`" in md
+    assert "What a fake model can and cannot show" in md
+    assert "layer B real-model evaluation" in md
+    boundary = json.loads(json_path.read_text(encoding="utf-8"))["boundary"]
+    assert any("semantic answer correctness" in line for line in boundary)
+    assert any("retracted" in line for line in boundary)
+
+
 def test_eval_10_a_clean_report_says_none_for_hard_failures(tmp_path: Path) -> None:
     md_path, _ = write_report(run_of([good_case("LA-01")]), tmp_path)
     md = md_path.read_text(encoding="utf-8")
