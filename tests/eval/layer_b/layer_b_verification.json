@@ -206,7 +206,7 @@
       "step3_owner": "pending (see the review sheet if sampled)"
     },
     "LB-35": {
-      "case_type": "cross-document",
+      "case_type": "multi-page",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "pending",
       "step3_owner": "pending (see the review sheet if sampled)"

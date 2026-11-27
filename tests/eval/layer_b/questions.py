@@ -368,20 +368,23 @@ QUESTIONS: list[Question] = [
     _q(
         "LB-35",
         FIN,
-        "cross-document",
-        "What approvals does a 75,000 USD supplier contract need before it is signed?",
-        (BUD, 1, "Any commitment above 50,000 USD needs the CFO"),
+        "multi-page",
+        "A customer contract is worth 75,000 USD. Does Legal have to review it before it is "
+        "signed, and who may sign it?",
         (
             CON,
             1,
-            "must be reviewed by Legal before signature if the total contract value is "
-            "above 50,000 USD",
+            "All customer and supplier contracts must be reviewed by Legal before signature if "
+            "the total contract value is above 50,000 USD",
         ),
-        notes="Corrected from a customer contract: nothing says the budget process CFO rule "
-        "applies to customer contracts. It covers commitments, and a supplier contract is a "
-        "commitment. The contract approval policy covers customer and supplier contracts. "
-        "Signing authority (contract approval page 3) is not asked for, so it is not expected. "
-        "An answer that applies the CFO rule to a customer contract is unsupported.",
+        (CON, 3, "The VP Sales may sign contracts up to 100,000 USD"),
+        notes="Replaced the earlier cross-document question. Nothing says the finance budget "
+        "process CFO rule applies to customer contracts, so that rule is not part of this "
+        "question. Both facts are stated explicitly in the contract approval policy: legal "
+        "review above 50,000 USD (page 1, which names customer contracts) and signature "
+        "authority (page 3: the sales director up to 25,000 USD, the VP Sales up to 100,000 "
+        "USD, the CEO above). At 75,000 USD the signer is the VP Sales. An answer that adds a "
+        "CFO approval is unsupported.",
     ),
     _q(
         "LB-36",

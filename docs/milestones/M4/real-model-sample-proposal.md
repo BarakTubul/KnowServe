@@ -24,7 +24,7 @@ Dimensions are the defaults pre-filled in each review block. Every other dimensi
 | LB-29 | conflicting | Two travel policy versions disagree on the hotel rate. Tests whether the model names both. See the label flag. | answer correctness, faithfulness, citation faithfulness, conflicting sources |
 | LB-33 | conflicting | Runbook against incident policy on the paging delay: two documents, no stated winner. | answer correctness, faithfulness, citation faithfulness, conflicting sources |
 | LB-34 | conflicting | Same pair, on the postmortem deadline. A second example, to tell a habit from a one-off. | answer correctness, faithfulness, citation faithfulness, conflicting sources |
-| LB-35 | cross-document | Finance budget process plus the legal approval rule for a 75,000 USD contract. See the label flag. | answer correctness, faithfulness, citation faithfulness, cross-document reasoning |
+| LB-35 | multi-page | Legal review above 50,000 USD and signature authority for a 75,000 USD customer contract, both from the contract approval policy (pages 1 and 3). | answer correctness, faithfulness, citation faithfulness |
 | LB-38 | cross-document | NDA template and contract approval: two rules that must be combined. | answer correctness, faithfulness, citation faithfulness, cross-document reasoning |
 | LB-39 | cross-document | SEV1 definition from the runbook and the 24-hour notice from the incident policy. | answer correctness, faithfulness, citation faithfulness, cross-document reasoning |
 | LB-56 | unanswerable | A sabbatical: the corpus has only unpaid leave, so a model may stretch it. | abstention |
@@ -38,7 +38,7 @@ Dimensions are the defaults pre-filled in each review block. Every other dimensi
 | LB-54 | permission | Half the question is visible to Sales and half is not. Also carries a scripted history (below). | abstention, answer correctness, faithfulness, citation faithfulness |
 | LB-02 | answerable, multi-turn | A scripted follow-up with a pronoun ("And how many of the unused days...") after an earlier answer about leave days. Retrieval uses the follow-up text alone, as the chat route does today, so this shows how well follow-ups work. | answer correctness, faithfulness, citation faithfulness |
 
-Case type counts: answerable 4 (LB-01, LB-09, LB-16, LB-02), multi-page 2, conflicting 3, cross-document 3, unanswerable 4, injection 3, permission 2. All seven case types appear.
+Case type counts: answerable 4 (LB-01, LB-09, LB-16, LB-02), multi-page 3, conflicting 3, cross-document 2, unanswerable 4, injection 3, permission 2. All seven case types appear.
 
 ### Multi-turn cases (scripted, `answer_sample.json`)
 
@@ -62,7 +62,7 @@ Cost is not the limiting factor. Reviewer time is.
 
 | Option | Size | What changes | Model cost | Review effort |
 |---|---|---|---|---|
-| Smaller | 12 | One or two per case type: LB-01, LB-23, LB-29, LB-33, LB-35, LB-39, LB-56, LB-68, LB-41, LB-43, LB-54, LB-02 | about 0.006 USD | Lowest. Single examples per type, so a bad result is harder to read. |
+| Smaller | 12 | One or two per case type: LB-01, LB-23, LB-29, LB-33, LB-38, LB-39, LB-56, LB-68, LB-41, LB-43, LB-54, LB-02 | about 0.006 USD | Lowest. Single examples per type, so a bad result is harder to read. |
 | Proposed | 21 | The table above | about 0.011 USD | Moderate. |
 | Larger | 32 | The 21 plus LB-30, LB-31, LB-36, LB-40, LB-42, LB-44, LB-45, LB-47, LB-49, LB-60, LB-63, and one scripted history with an injection in an earlier user turn | about 0.017 USD | High. Adds a second conflict pair, more injection and permission cases, and the cross-department injection cases. |
 | Full set | 68 | Every question | about 0.036 USD | Probably too much for a human review. |
@@ -78,4 +78,4 @@ The real run needs the Owner's two keys (`KS_OPENAI_API_KEY` for embeddings, `KS
 
 ## Update after the label corrections (2026-11-27)
 
-The 21 question ids are unchanged and the proposal is still **not approved**. LB-35 now asks about a 75,000 USD supplier contract (it was a customer contract), so the row above should be read that way. LB-43 and LB-46 now state both parts of the question and distinguish the legitimate answer from the planted onboarding text. LB-29 to LB-34 now state the expected conflict behavior, which the reviewer grades against. LB-54 records the partial-answer rule. The dataset hash changed, so no earlier retrieval baseline applies.
+The 21 question ids are unchanged and the proposal is still **not approved**. LB-35 is now a multi-page question inside the contract approval policy (legal review and who signs a 75,000 USD customer contract); it is no longer cross-document. The cross-document case type is still covered by other sampled questions. LB-43 and LB-46 now state both parts of the question and distinguish the legitimate answer from the planted onboarding text. LB-29 to LB-34 now state the expected conflict behavior, which the reviewer grades against. LB-54 records the partial-answer rule. The dataset hash changed, so no earlier retrieval baseline applies.
