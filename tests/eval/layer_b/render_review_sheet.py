@@ -1,0 +1,91 @@
+"""Render ``docs/milestones/M4/benchmark-review-sheet.md`` from the dataset (M4-06b).
+
+    uv run python tests/eval/layer_b/render_review_sheet.py
+
+The sheet lists a proposed sample for the Owner (step 3 of 7.7). The ids are fixed here; the text
+comes from the dataset, so the sheet cannot drift from it (a test compares them).
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+
+from eval_schema import Sample  # noqa: E402
+
+from layer_b.build_dataset import load_dataset  # noqa: E402
+
+SHEET_PATH = HERE.parents[2] / "docs" / "milestones" / "M4" / "benchmark-review-sheet.md"
+SAMPLE_IDS = (
+    "LB-29",
+    "LB-33",
+    "LB-34",  # conflicting
+    "LB-56",
+    "LB-59",
+    "LB-60",
+    "LB-66",  # unanswerable, some close to real topics
+    "LB-35",
+    "LB-38",
+    "LB-39",  # cross-document
+    "LB-24",
+    "LB-28",  # multi-page
+    "LB-54",
+    "LB-50",  # permission
+    "LB-43",
+    "LB-46",  # injection
+)
+
+
+def _expected(s: Sample) -> str:
+    if not s.evidence:
+        return "No answer in any document the department can see. " + s.no_evidence_note
+    return "<br>".join(f'`{e.doc}` p.{e.page}: "{e.quote}"' for e in s.evidence)
+
+
+def render() -> str:
+    by_id = {s.id: s for s in load_dataset()}
+    lines = [
+        "# Benchmark ground truth: review sheet for the Owner",
+        "",
+        "Status: step 3 of the verification in `plan.md` section 7.7 is pending. Claude Code has "
+        "checked every question against a quoted span in its document (step 1). The independent "
+        "reviewer (step 2) has not run. The baseline is not accepted until your sample passes "
+        "(M4-EX7).",
+        "",
+        f"This sheet proposes {len(SAMPLE_IDS)} of {len(by_id)} questions, weighted toward the "
+        "hard cases: conflicting, unanswerable, cross-document, multi-page, permission and "
+        "injection. The documents are in `tests/eval/layer_b/corpus/` as PDFs. The full dataset "
+        "is `tests/eval/layer_b/layer_b_dataset.json`.",
+        "",
+        "For each row, open the cited page and check three things: the expected span is on that "
+        "page, it answers the question, and the answerability label is right (an unanswerable "
+        "question must have no answer anywhere in the set). Write Accept or Reject, with a note "
+        "for a reject. A material error (wrong source, wrong page or wrong label) in a "
+        "category means every question of that category is re-verified before the baseline is "
+        "accepted.",
+        "",
+        "| ID | Type | Department | Question | Expected answer span | Accept or reject, note |",
+        "|---|---|---|---|---|---|",
+    ]
+    for sid in SAMPLE_IDS:
+        s = by_id[sid]
+        lines.append(
+            f"| {s.id} | {s.case_type} | {s.department} | {s.question} | {_expected(s)} | |"
+        )
+    lines += [
+        "",
+        "Owner decision: Accept the sample / Expand verification (circle one).",
+        "",
+        "Name and date: ",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    SHEET_PATH.write_text(render(), encoding="utf-8")
+    print(f"wrote {SHEET_PATH}")

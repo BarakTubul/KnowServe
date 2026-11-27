@@ -1,0 +1,90 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 674 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (Incident Response Policy) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (This policy defines how Northwind Logistics detects, handles and learns from security) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (and availability incidents. It applies to all engineering staff and to anyone who) Tj ET
+BT /F1 10.5 Tf 72.00 649.50 Td (operates production systems.) Tj ET
+BT /F1 10.5 Tf 72.00 627.00 Td (Each incident has an incident commander, a communications lead and a scribe. The) Tj ET
+BT /F1 10.5 Tf 72.00 612.50 Td (incident commander decides on mitigation and is the only person who may declare an) Tj ET
+BT /F1 10.5 Tf 72.00 598.00 Td (incident closed.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 2277 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (Escalation and timing) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (The primary on-call engineer must acknowledge an alert within 5 minutes. If the primary) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (has not acknowledged within 10 minutes, the secondary on-call engineer is paged. If) Tj ET
+BT /F1 10.5 Tf 72.00 649.50 Td (neither responds within 20 minutes, the engineering manager on duty is paged.) Tj ET
+BT /F1 10.5 Tf 72.00 627.00 Td (Severity decides the response time. For a SEV1 incident an incident commander is named) Tj ET
+BT /F1 10.5 Tf 72.00 612.50 Td (within 15 minutes and a first customer notice is sent within 60 minutes. For a SEV2) Tj ET
+BT /F1 10.5 Tf 72.00 598.00 Td (incident the commander is named within 1 hour and a customer notice is sent only if) Tj ET
+BT /F1 10.5 Tf 72.00 583.50 Td (customers report the problem.) Tj ET
+BT /F1 10.5 Tf 72.00 561.00 Td (The scribe keeps a timeline in the incident channel with the time of each decision, each) Tj ET
+BT /F1 10.5 Tf 72.00 546.50 Td (command that changed production and each message sent to customers. The timeline is the) Tj ET
+BT /F1 10.5 Tf 72.00 532.00 Td (main input of the postmortem, so entries are made while the incident is running and not) Tj ET
+BT /F1 10.5 Tf 72.00 517.50 Td (reconstructed afterwards. Evidence such as logs and screenshots is preserved in the) Tj ET
+BT /F1 10.5 Tf 72.00 503.00 Td (incident folder and is never edited.) Tj ET
+BT /F1 10.5 Tf 72.00 480.50 Td (Access to production during an incident is granted by the incident commander for the) Tj ET
+BT /F1 10.5 Tf 72.00 466.00 Td (duration of the incident only. Every elevated session is recorded and reviewed after) Tj ET
+BT /F1 10.5 Tf 72.00 451.50 Td (closing. Emergency changes that skip the normal review are allowed for SEV1 incidents) Tj ET
+BT /F1 10.5 Tf 72.00 437.00 Td (and must be reviewed within 2 business days.) Tj ET
+BT /F1 10.5 Tf 72.00 414.50 Td (A written postmortem is due within 3 business days of closing a SEV1 or SEV2 incident.) Tj ET
+BT /F1 10.5 Tf 72.00 400.00 Td (Postmortems are blameless and are stored in the engineering wiki. Actions from a) Tj ET
+BT /F1 10.5 Tf 72.00 385.50 Td (postmortem are tracked as tickets and reviewed every month by the engineering manager.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 744 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (Legal and data protection) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Legal must be notified within 24 hours when an incident may involve personal data. Legal) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (decides whether the incident is a personal data breach.) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (A confirmed personal data breach is reported to the supervisory authority within 72) Tj ET
+BT /F1 10.5 Tf 72.00 627.00 Td (hours of discovery. Affected customers are informed without undue delay when the breach) Tj ET
+BT /F1 10.5 Tf 72.00 612.50 Td (is likely to put them at high risk. Only Legal and the communications lead may speak to) Tj ET
+BT /F1 10.5 Tf 72.00 598.00 Td (customers or the press about an incident.) Tj ET
+endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000203 00000 n 
+0000000278 00000 n 
+0000000414 00000 n 
+0000001138 00000 n 
+0000001274 00000 n 
+0000003602 00000 n 
+0000003739 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R /ID [<c92c5f8aa9b02452143b4b736e31e173> <c92c5f8aa9b02452143b4b736e31e173>] >>
+startxref
+4534
+%%EOF
