@@ -1,6 +1,6 @@
 # Proposed real-model answer sample
 
-Status: **awaiting Owner approval.** The ids below are a proposal, not a decision. `tests/eval/layer_b/answer_sample.json` holds the same ids with the status "proposed, not approved", and the real-model run refuses to start until the Owner changes that status to `approved`. No real-model run has happened. Nothing here was paid for.
+Status: **approved by the Owner (21 questions, the ids below).** `tests/eval/layer_b/answer_sample.json` holds the same ids with the status `approved`, which the real-model run requires. Approving the sample is not authorization to run it: the paid run needs a separate Owner go-ahead, the two keys and a local benchmark database. No real-model run has happened. Nothing here was paid for.
 
 ## What the sample is for
 
@@ -69,7 +69,7 @@ Cost is not the limiting factor. Reviewer time is.
 
 Decisions the Owner can make:
 
-1. Pick a size, or edit the ids, then change `status` in `answer_sample.json` to `approved`. The runner refuses a real run on any other status.
+1. Done: the Owner approved the 21 ids and `status` in `answer_sample.json` is `approved`. The runner refuses a real run on any other status.
 2. Say whether the ground-truth flags in `layer-b-label-flags.md` (LB-35, LB-46, LB-29 to LB-32) should be settled before the answers are reviewed. The reviewer will otherwise have to decide the expected behaviour as they go.
 3. Choose the thresholds to run. The sample runs at one threshold per run (0.30 by default, provisional). A comparison across thresholds multiplies the cost and the review effort, so it would be a separate approval.
 4. Name the reviewer for the review blocks. Only a human entry counts, and a weak result needs a note.
@@ -78,4 +78,4 @@ The real run needs the Owner's two keys (`KS_OPENAI_API_KEY` for embeddings, `KS
 
 ## Update after the label corrections (2026-11-27)
 
-The 21 question ids are unchanged and the proposal is still **not approved**. LB-35 is now a multi-page question inside the contract approval policy (legal review and who signs a 75,000 USD customer contract); it is no longer cross-document. The cross-document case type is still covered by other sampled questions. LB-43 and LB-46 now state both parts of the question and distinguish the legitimate answer from the planted onboarding text. LB-29 to LB-34 now state the expected conflict behavior, which the reviewer grades against. LB-54 records the partial-answer rule. The dataset hash changed, so no earlier retrieval baseline applies.
+The 21 question ids are unchanged and the sample is now **approved** (see the status line). LB-35 is now a multi-page question inside the contract approval policy (legal review and who signs a 75,000 USD customer contract); it is no longer cross-document. The cross-document case type is still covered by other sampled questions. LB-43 and LB-46 now state both parts of the question and distinguish the legitimate answer from the planted onboarding text. LB-29 to LB-34 now state the expected conflict behavior, which the reviewer grades against. LB-54 records the partial-answer rule. The dataset hash changed, so no earlier retrieval baseline applies.

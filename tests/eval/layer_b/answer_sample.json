@@ -1,6 +1,6 @@
 {
-  "status": "proposed, not approved",
-  "note": "The proposed real-model answer sample (docs/milestones/M4/real-model-sample-proposal.md). The owner decides the final ids and size. A real-model run is refused until the status is changed to 'approved'. 'scripted' holds the small scripted histories of the multi-turn cases: earlier done turns that go through the real history filter, and an optional follow-up question that replaces the dataset question.",
+  "status": "approved",
+  "note": "The real-model answer sample (docs/milestones/M4/real-model-sample-proposal.md), approved by the Owner with these 21 ids. A real-model run is refused unless the status is 'approved'. 'scripted' holds the small scripted histories of the multi-turn cases: earlier done turns that go through the real history filter, and an optional follow-up question that replaces the dataset question.",
   "ids": [
     "LB-01",
     "LB-09",

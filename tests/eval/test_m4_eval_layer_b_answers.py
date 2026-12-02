@@ -158,9 +158,9 @@ def test_m4_ac34_a_filled_review_needs_the_required_notes_reviewer_and_date() ->
 
 @pytest.mark.m4
 @pytest.mark.eval
-def test_m4_ac34_the_proposed_sample_is_small_covers_every_case_type_and_is_not_approved() -> None:
+def test_m4_ac34_the_approved_sample_is_small_and_covers_every_case_type() -> None:
     spec = ae.load_sample_spec()
-    assert spec.status == "proposed, not approved" and not spec.approved
+    assert spec.status == "approved" and spec.approved
     assert 16 <= len(spec.ids) <= 24
     assert set(spec.ids) <= set(DATASET)
     assert {DATASET[i].case_type for i in spec.ids} == {
@@ -180,8 +180,9 @@ def test_m4_ac34_the_proposed_sample_is_small_covers_every_case_type_and_is_not_
 def test_m4_ac34_the_real_model_needs_a_key_real_embeddings_and_an_approved_sample(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    proposed = ae.load_sample_spec()
-    approved = ae.SampleSpec("approved", proposed.ids, proposed.scripted)
+    loaded = ae.load_sample_spec()
+    proposed = ae.SampleSpec("proposed, not approved", loaded.ids, loaded.scripted)
+    approved = ae.SampleSpec("approved", loaded.ids, loaded.scripted)
     model, info = ae.make_chat_model(False, proposed, "fake-lexical")
     assert isinstance(model, FakeChatModel) and not info.real
     monkeypatch.delenv("KS_OPENROUTER_API_KEY", raising=False)

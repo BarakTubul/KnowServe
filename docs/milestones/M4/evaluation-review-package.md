@@ -124,5 +124,5 @@ Answerable means the corpus holds an answer visible to the department. A permiss
 2. Layer A flags: `layer-a-label-flags.md` (LA-16 weekend rate, field rename, case type names, uncovered cancellation, timeout and budget gates).
 3. Layer B flags: `layer-b-label-flags.md`. Highest risk first: LB-35 (replaced by a multi-page question after the Owner approved the correction), LB-46 (ground truth covers half the question), LB-54 (partial by design), the conflicting set LB-29 to LB-34 (no stated winner, expected behavior unclear), near misses LB-53, LB-57, LB-68, and LB-42, LB-44 (no expected source).
 4. Independent reviewer: not requested for any question. The review sheet proposes 16 questions for the Owner.
-5. Real-model sample: 21 ids proposed in `real-model-sample-proposal.md`, status proposed, not approved.
+5. Real-model sample: 21 ids in `real-model-sample-proposal.md`, approved by the Owner. The run itself is not authorized yet.
 
