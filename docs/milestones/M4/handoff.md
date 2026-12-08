@@ -72,7 +72,7 @@ Lifecycle hardening (hard delete, replace) is M5-04.
 
 ## Acceptance criteria that stay open
 
-To be written in M4-08.
+To be written in M4-08. The current state of every criterion is in `traceability.md` (M4-EX1, 2026-12-08): 22 covered locally with CI pending, 11 partial and 3 open.
 
 ## Steps only the Owner can approve
 
