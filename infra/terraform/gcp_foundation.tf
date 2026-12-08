@@ -125,8 +125,8 @@ locals {
     "r2-access-key-id"     = { api = true, worker = false }
     "r2-secret-access-key" = { api = true, worker = false }
     "ip-hash-pepper"       = { api = true, worker = false }
-    # M3: the Worker's own read-only R2 token and the OpenAI key. Worker only: the API neither
-    # reads objects as the Worker does nor calls OpenAI (docs/contracts/config-and-deploy.md).
+    # M3: the Worker's own read-only R2 token. Worker only: the API does not read objects as the
+    # Worker does (docs/contracts/config-and-deploy.md). The OpenAI key is shared since M4, below.
     "r2-worker-access-key-id"     = { api = false, worker = true }
     "r2-worker-secret-access-key" = { api = false, worker = true }
     # M4 (Q6): chat embeds the question in the API, so the API may read the existing OpenAI key as

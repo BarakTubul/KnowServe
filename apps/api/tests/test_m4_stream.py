@@ -472,7 +472,7 @@ async def test_m4_ac13_a_budget_refusal_gives_the_question_back(
     assert await _count(engine, ChatStreamLease) == 0
 
 
-async def test_m4_chat07_an_embedding_failure_ends_with_retrieval_failed_and_a_refund(
+async def test_m4_ac14_an_embedding_failure_ends_with_retrieval_failed_and_a_refund(
     make_rig: Any,
     make_user: MakeUser,
     make_session: Any,
@@ -729,7 +729,54 @@ async def test_m4_chat02_a_follow_up_keeps_the_conversation_and_sends_history(
     assert any("First answer" in c and "not evidence" in c for c in contents)
 
 
-async def test_m4_chat18_the_usage_report_can_be_missing_and_the_worst_case_stays_reserved(
+async def test_m4_chat02_a_follow_up_after_revocation_retrieves_again_without_the_old_answer(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    """CHAT-02 / M4-AC10 as two real turns: turn 1 cites X, X is revoked, turn 2 follows up."""
+    revoked = await _indexed(
+        session_factory, title="Salary bands", similarity=0.95, chunk_text="SALARY-BANDS-TEXT"
+    )
+    model = FakeChatModel(["Bands are REVOKED-ANSWER [S1]."])
+    rig = await make_rig(model=model)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    first = _events((await rig.ask(session, "What are the bands?")).text)
+    assert [c["document_id"] for c in first[-1][1]["citations"]] == [str(revoked.id)]
+    cid = first[0][1]["conversation_id"]
+
+    async with session_factory() as s, s.begin():
+        await s.execute(
+            text("DELETE FROM document_department_access WHERE document_id = :d"),
+            {"d": revoked.id},
+        )
+    kept = await _indexed(session_factory, title="Travel policy", similarity=0.8)
+    second = _events((await rig.ask(session, "And for travel?", conversation_id=cid)).text)
+    assert second[0][1]["conversation_id"] == cid and second[-1][0] == "done"
+    assert [c["document_id"] for c in second[-1][1]["citations"]] == [str(kept.id)]
+    prompt = json.dumps([m.content for m in model.prompts[1]])
+    for leaked in ("SALARY-BANDS-TEXT", "REVOKED-ANSWER", "Salary bands"):
+        assert leaked not in prompt
+
+
+async def test_m4_chat17_with_the_kill_switch_on_chat_is_refused_and_the_library_stays_up(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    """CHAT-17: no LLM call and a clear message; documents and history still answer 200."""
+    doc = await _indexed(session_factory, title="Expense policy")
+    model = FakeChatModel()
+    rig = await make_rig(model=model, ai_kill_switch=True)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    refused = await rig.ask(session)
+    assert refused.status_code == 503
+    error = refused.json()["error"]
+    assert error["code"] == "AI_UNAVAILABLE" and error["message"]
+    assert model.calls == 0
+    library = await rig.client.get("/v1/documents", cookies=session.cookies)
+    assert library.status_code == 200 and str(doc.id) in library.text
+    history = await rig.client.get("/v1/conversations", cookies=session.cookies)
+    assert history.status_code == 200
+
+
+async def test_m4_cost03_the_usage_report_can_be_missing_and_the_worst_case_stays_reserved(
     make_rig: Any,
     make_user: MakeUser,
     make_session: Any,
@@ -744,7 +791,7 @@ async def test_m4_chat18_the_usage_report_can_be_missing_and_the_worst_case_stay
     assert (await _daily(engine))[1] == 800
 
 
-async def test_m4_chat18_provider_reported_cost_is_what_is_recorded(
+async def test_m4_mon02_provider_reported_cost_is_what_is_recorded(
     make_rig: Any,
     make_user: MakeUser,
     make_session: Any,

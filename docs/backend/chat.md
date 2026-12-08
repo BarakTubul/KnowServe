@@ -96,10 +96,7 @@ Audited against the code on 2026-12-08 (M4-EX5). Paths are under `apps/api/src/k
 
   The 21-question layer B answer sample (2026-12-02) used the real model, but through `answer_eval.py`, not the stream route.
 - **Tests that are missing or thinner than the table above:**
-  - CHAT-02: revocation before a follow-up is tested at the prompt level (`test_m4_ac10_history_filter_drops_a_revoked_assistant_message`), not as a two-turn stream test.
   - CHAT-18 Demo conversion is an integration test (`test_m4_ac12_conversion_keeps_both_departments_and_cleanup_deletes_only_expired_demos`), not the emulator e2e of the table.
-  - CHAT-17 "library still 200" with chat off is not asserted in a chat test.
-- **Test names:** `test_m4_chat07_an_embedding_failure_ends_with_retrieval_failed_and_a_refund` uses the retired id CHAT-07. The two `test_m4_chat18_*` tests are about usage and cost (MON-02, COST-03), not the Demo isolation that CHAT-18 names.
 - **Answer quality:** CHAT-08 conflict disclosure missed in LB-29 and LB-46 is accepted for M4 and deferred to M6-06 (OPEN-33).
 - **Optional parts not built:** the pre-verified sample conversations of CHAT-17 (F16). The legacy code still contradicts CHAT-11, CHAT-14 and CHAT-16 and is not migrated.
 
