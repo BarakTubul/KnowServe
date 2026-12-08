@@ -200,7 +200,7 @@ The Owner approved this change on 2026-12-08, as part of clearing blockers 1 to 
 - **Baseline:** `baseline-v1.json` is accepted as the first verified baseline in ADR 0014. The file is not edited.
 - **ADR 0014: accepted on 2026-12-08** with 0.30, chosen for its safety margin and not claimed optimal.
 
-What remains of M4-EX7 is outside this record: the deferred M6 work must be listed in the M4 handoff (M4-08), and the other M4 gates are separate.
+The last part of M4-EX7, the deferred M6 work, is listed in `handoff.md` (section "Deferred to M6", 2026-12-08). The other M4 gates are separate.
 
 M6-01 (in `ROADMAP.md`, not started) carries forward:
 - the larger set;

@@ -93,6 +93,6 @@ Approved by the Owner on 2026-12-08: the threshold 0.30, with the safety-margin 
 
 ## Consequences
 - 0.30 is the M4 value. The code default does not change, so no deployment or configuration change follows from this record.
-- This record satisfies the ADR 0014 and verified-baseline parts of M4-EX7. M4-EX7 also needs the deferred M6 work listed in the handoff (M4-08). The other M4 gates are separate.
+- This record satisfies the ADR 0014 and verified-baseline parts of M4-EX7. The last part of M4-EX7, the deferred M6 work, is listed in `docs/milestones/M4/handoff.md` (section "Deferred to M6", 2026-12-08). The final handoff in M4-08 carries that list. The other M4 gates are separate.
 - Production may run chat in `admin_only` for the deployed check. The Owner's move to `enabled` is a separate decision (plan section 15), no longer blocked by this record.
 - The final optimization of these values is M6 (OPEN-03, M6-00): a larger set with separate development, validation and held-out test sets (M6-01), with `baseline-v1.json` kept as historical regression evidence.
