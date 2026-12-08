@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import math
 import uuid
 from collections.abc import Awaitable, Callable
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from knowserve_api.app import create_app
 from knowserve_api.chat.embedder import QueryEmbedder
+from knowserve_api.chat.prompt import not_found_text
 from knowserve_api.chat.store import PostgresChatStore
 from knowserve_api.chat.stream import ChatRuntime, admit, run_stream
 from knowserve_core.ai_settings import write_ai_chat_state
@@ -32,6 +34,7 @@ from knowserve_core.chat_model import FakeChatModel
 from knowserve_core.clock import FakeClock
 from knowserve_core.embeddings import EmbeddingError
 from knowserve_core.ingestion_contract import EMBEDDING_DIMENSIONS, build_index_identity
+from knowserve_core.logging import JsonFormatter
 from knowserve_core.models import (
     AiUsageDaily,
     AiUsageEvent,
@@ -44,7 +47,9 @@ from knowserve_core.models import (
     UsageCounter,
     User,
 )
+from knowserve_core.object_store import FakeObjectStore
 from knowserve_core.settings import Settings
+from knowserve_core.stream_admission import PostgresStreamAdmission
 from knowserve_core.testing import DEPARTMENT_IDS, make_document
 
 pytestmark = [pytest.mark.m4, pytest.mark.chat, pytest.mark.api, pytest.mark.integration]
@@ -172,10 +177,11 @@ async def make_rig(engine: AsyncEngine, clock: FakeClock, session_factory: Facto
         model: FakeChatModel | None = None,
         provider: ControlledProvider | None = None,
         state: str = "enabled",
+        object_store: Any = None,
         **settings: Any,
     ) -> Rig:
         cfg = _settings(**settings)
-        app = create_app(cfg, engine=engine, clock=clock)
+        app = create_app(cfg, engine=engine, clock=clock, object_store=object_store)
         chosen = model or FakeChatModel()
         app.state.chat_runtime = ChatRuntime(
             model=chosen,
@@ -296,6 +302,16 @@ async def test_m4_chat08_nothing_above_the_threshold_gives_the_fixed_text_and_no
     assert (await _daily(engine))[1] == 0  # the reservation was released
     async with engine.connect() as conn:
         assert (await conn.execute(select(AiUsageEvent.outcome))).scalar_one() == "not_found"
+        saved = (
+            await conn.execute(
+                select(ChatMessage.status, ChatMessage.content).where(
+                    ChatMessage.id == uuid.UUID(events[-1][1]["message_id"])
+                )
+            )
+        ).one()
+    # M4-AC09: the fixed, localized "not found" text is saved as a finished message.
+    assert (saved.status, saved.content) == ("done", not_found_text("en"))
+    assert events[-1][1]["text"] == not_found_text("en")
 
 
 async def test_m4_ac26_a_disabled_state_refuses_before_any_work(
@@ -352,6 +368,19 @@ async def test_m4_sec17_admin_only_admin_gets_nothing_from_another_department(
     assert "TOPSECRET-LEGAL" not in json.dumps([m.content for m in model.prompts[0]])
 
 
+async def _no_backends_soon(engine: AsyncEngine, within: float = 0.5) -> bool:
+    """True once no other session is open, polling for up to ``within`` seconds. A connection the
+    client just closed can stay in ``pg_stat_activity`` for a few milliseconds while its backend
+    exits; a connection held through generation would stay for the whole model call."""
+    deadline = asyncio.get_running_loop().time() + within
+    while True:
+        if await _other_backends(engine) == 0:
+            return True
+        if asyncio.get_running_loop().time() >= deadline:
+            return False
+        await asyncio.sleep(0.05)
+
+
 async def _other_backends(engine: AsyncEngine) -> int:
     """Database sessions open on the test database besides the one asking (the test engine uses no
     pool, so an idle stream holds none)."""
@@ -394,7 +423,8 @@ async def test_m4_ac30_twenty_concurrent_streams_complete_and_clean_up(
     assert model.calls == 20, "all 20 streams should reach the model"
     assert await _count(engine, ChatStreamLease) == 20
     # Every stream is now waiting on the model: none holds a database connection.
-    assert await _other_backends(engine) == 0
+    assert await _no_backends_soon(engine)
+    assert model.completed == 0  # ...checked while the streams are still generating
 
     refused = await rig.ask(late)
     assert (refused.status_code, refused.json()["error"]["code"]) == (429, "CHAT_BUSY")
@@ -415,7 +445,158 @@ async def test_m4_ac30_twenty_concurrent_streams_complete_and_clean_up(
     assert sorted(statuses) == ["done"] * 20
     assert sorted(outcomes) == ["done"] * 20
     assert (await _daily(engine))[0] == 20  # the refused request used no question
-    assert await _other_backends(engine) == 0
+    assert await _no_backends_soon(engine)
+
+
+async def _drive(
+    app: FastAPI, session: Any, *, disconnect_on: str | None = None
+) -> tuple[int | None, list[tuple[float, str]]]:
+    """POST one chat request straight to the ASGI app and timestamp every body chunk (httpx's
+    ``ASGITransport`` buffers the whole response, so it can measure neither the first event nor
+    a disconnect). The scope declares ASGI spec 2.3, as uvicorn 0.54 does, so Starlette watches
+    ``receive`` for ``http.disconnect``. With ``disconnect_on`` set, the client leaves the first
+    time that event arrives, which is what a closed browser tab does."""
+    loop = asyncio.get_running_loop()
+    body = json.dumps({"message": "What is the policy?"}).encode()
+    cookie = "; ".join(f"{k}={v}" for k, v in session.cookies.items())
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "https",
+        "path": "/v1/chat/stream",
+        "raw_path": b"/v1/chat/stream",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (b"host", b"api.test"),
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+            (b"cookie", cookie.encode()),
+            (b"x-csrf-token", session.csrf_token.encode()),
+            (b"origin", b"http://localhost:5173"),
+        ],
+        "client": ("127.0.0.1", 50000),
+        "server": ("api.test", 443),
+    }
+    gone = asyncio.Event()
+    request_sent = False
+    status: int | None = None
+    chunks: list[tuple[float, str]] = []
+    started = loop.time()
+
+    async def receive() -> dict[str, Any]:
+        nonlocal request_sent
+        if not request_sent:
+            request_sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        await gone.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        nonlocal status
+        if message["type"] == "http.response.start":
+            status = message["status"]
+        elif message["type"] == "http.response.body" and message.get("body"):
+            if gone.is_set():
+                return
+            piece = message["body"].decode()
+            chunks.append((loop.time() - started, piece))
+            if disconnect_on and f"event: {disconnect_on}\n" in piece:
+                gone.set()
+
+    await app(scope, receive, send)  # type: ignore[arg-type]
+    return status, chunks
+
+
+async def test_m4_ac30_twenty_streams_with_five_disconnects_keep_order_and_settle_everything(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    """M4-AC30, local part, the items the first AC30 test leaves out: 20 concurrent streams of
+    20 users where 5 clients disconnect after their first delta. The other 15 deliver every
+    event in contract order. The 5 have their provider calls cancelled and are saved and counted
+    as ``aborted``. No database connection is held while the streams wait on the model, every
+    lease is released. Time to first event is measured against a single stream on the same
+    setup, and peak Python memory in a second round of 20 under ``tracemalloc`` (kept out of the
+    timed round because it slows Python several times over). The Firebase Auth Emulator is not
+    used: sessions come from the session fixture (see ``docs/milestones/M4/traceability.md``).
+    Timings here include the test engine's new connection per session (null pool) to Docker
+    PostgreSQL, so they are not production figures."""
+    import statistics
+    import tracemalloc
+
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["a ", "b ", "c ", "d [S1]."], delay_seconds=0.6)
+    rig = await make_rig(model=model)
+    solo = await make_session(await make_user("registered"), department_id=FIN)
+    sessions = [
+        await make_session(await make_user("registered"), department_id=FIN) for _ in range(20)
+    ]
+    leaving = set(range(5))
+
+    _, solo_chunks = await _drive(rig.app, solo)
+    single = solo_chunks[0][0]
+    model.calls = model.completed = model.cancelled = 0
+
+    tasks = [
+        asyncio.ensure_future(_drive(rig.app, s, disconnect_on="delta" if i in leaving else None))
+        for i, s in enumerate(sessions)
+    ]
+    for _ in range(300):
+        if model.calls == 20:
+            break
+        await asyncio.sleep(0.02)
+    assert model.calls == 20
+    assert await _no_backends_soon(engine)  # nothing held while waiting on the model
+    assert model.completed == 0  # ...checked while the streams are still generating
+    results = await asyncio.wait_for(asyncio.gather(*tasks), 30)
+
+    first_event = [chunks[0][0] for _, chunks in results]
+    for i, (status, chunks) in enumerate(results):
+        assert status == 200, i
+        names = _names("".join(piece for _, piece in chunks))
+        assert names[:2] == ["searching", "generating"], (i, names)
+        if i in leaving:
+            assert "done" not in names and "error" not in names, (i, names)
+        else:
+            assert names[-1] == "done" and names.count("done") == 1, (i, names)
+            assert set(names[2:-1]) == {"delta"}, (i, names)
+    assert model.cancelled == 5 and model.completed == 15
+
+    async with engine.connect() as conn:
+        statuses = (
+            (await conn.execute(select(ChatMessage.status).where(ChatMessage.role == "assistant")))
+            .scalars()
+            .all()
+        )
+        outcomes = (await conn.execute(select(AiUsageEvent.outcome))).scalars().all()
+    assert sorted(statuses) == ["aborted"] * 5 + ["done"] * 16  # 16: the single stream too
+    assert sorted(outcomes) == ["aborted"] * 5 + ["done"] * 16
+    assert await _count(engine, ChatStreamLease) == 0
+    assert await _no_backends_soon(engine)
+
+    tracemalloc.start()
+    try:
+        again = await asyncio.wait_for(asyncio.gather(*(_drive(rig.app, s) for s in sessions)), 60)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert all(_names("".join(p for _, p in c))[-1] == "done" for _, c in again)
+    assert await _count(engine, ChatStreamLease) == 0
+
+    # Recorded in traceability.md; the bounds only catch a gross regression on this fake setup.
+    print(
+        f"AC30 local: first event single {single:.3f} s; with 20 concurrent median "
+        f"{statistics.median(first_event):.3f} s, max {max(first_event):.3f} s; peak traced "
+        f"memory for 20 streams {peak / 2**20:.1f} MiB"
+    )
+    assert max(first_event) < 5.0
+    assert peak < 64 * 2**20
 
 
 async def test_m4_ac36_a_second_stream_for_the_same_user_is_chat_busy(
@@ -539,10 +720,30 @@ async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_o
     make_session: Any,
     session_factory: Factory,
     engine: AsyncEngine,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The 90 s total counts from the moment ``acquire`` returned (ADR 0015). Here the embedding
-    alone takes longer than the cap, so the answer ends with ANSWER_TIMEOUT and still releases the
-    lease, which proves the lease outlives the deadline until the cleanup has run."""
+    alone takes longer than the cap, so the answer ends with ANSWER_TIMEOUT. The cleanup, which
+    runs after the deadline and just before the terminal event, still finds the stream's own
+    lease row, unexpired, so no other admission could have taken the slot (M4-AC06). The lease's
+    lifetime is compared with real elapsed time, because the fake clock does not move."""
+    seen: list[tuple[bool, float, float]] = []
+    original = PostgresStreamAdmission.release
+
+    async def watching_release(
+        self: PostgresStreamAdmission, session: AsyncSession, *, lease_id: uuid.UUID
+    ) -> None:
+        expires = (
+            await session.execute(
+                select(ChatStreamLease.expires_at).where(ChatStreamLease.id == lease_id)
+            )
+        ).scalar_one_or_none()
+        left = (expires - clock.now()).total_seconds() if expires else 0.0
+        seen.append((expires is not None, left, asyncio.get_running_loop().time() - started))
+        await original(self, session, lease_id=lease_id)
+
+    monkeypatch.setattr(PostgresStreamAdmission, "release", watching_release)
     await _indexed(session_factory, title="Policy")
     rig = await make_rig(
         provider=ControlledProvider(delay=4.0),
@@ -557,6 +758,11 @@ async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_o
     events = _events((await rig.ask(session)).text)
     assert asyncio.get_running_loop().time() - started < 3.5
     assert events[-1][1]["code"] == "ANSWER_TIMEOUT"
+    assert len(seen) == 1
+    held, lifetime_left, at = seen[0]
+    assert held, "the cleanup must still find the stream's lease row"
+    assert at >= 2.0  # the cleanup ran after the 2 s deadline
+    assert lifetime_left > at  # the lease had not expired when the cleanup ran
     assert await _count(engine, ChatStreamLease) == 0
     assert await _daily(engine) == (0, 0)  # nothing was spent, so it is refunded
 
@@ -605,8 +811,105 @@ async def test_m4_ac28_revoking_the_state_stops_a_running_stream_within_the_reva
     assert model.cancelled == 1
 
 
+TRANSITIONS = [
+    ("enabled", "admin_only", {"registered": "stopped", "admin": "continues"}),
+    ("enabled", "disabled", {"registered": "stopped", "admin": "stopped"}),
+    ("admin_only", "disabled", {"admin": "stopped"}),
+]
+
+
+@pytest.mark.parametrize(
+    ("start", "to", "expected"), TRANSITIONS, ids=[f"{a}_to_{b}" for a, b, _ in TRANSITIONS]
+)
+async def test_m4_ac28_a_more_restrictive_state_stops_only_the_streams_it_no_longer_permits(
+    start: str,
+    to: str,
+    expected: dict[str, str],
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    """M4-AC28: within the revalidation interval a stream the new state forbids has its provider
+    call cancelled, ends with ``AI_UNAVAILABLE``, saves its partial text as ``failed``, records a
+    ``failed`` usage event and frees its lease. A stream the new state still permits (the Admin
+    under ``admin_only``) finishes, and an answer completed before the change is untouched."""
+    await _indexed(session_factory, title="Policy")
+    sessions = {
+        "registered": await make_session(await make_user("registered"), department_id=FIN),
+        "admin": await make_session(await make_user("admin"), department_id=FIN),
+    }
+    quick = await make_rig(model=FakeChatModel(["Earlier answer [S1]."]), state=start)
+    earlier = _events((await quick.ask(sessions["admin"])).text)[-1][1]
+
+    model = FakeChatModel(["w "] * 12, delay_seconds=0.25)
+    rig = await make_rig(
+        model=model,
+        state=start,
+        chat_revalidate_seconds=1,
+        chat_max_stream_seconds=30,
+        chat_first_token_timeout_seconds=5,
+        chat_keepalive_seconds=5,
+    )
+    loop = asyncio.get_running_loop()
+    tasks = {who: asyncio.ensure_future(rig.ask(sessions[who])) for who in expected}
+    ended: dict[str, float] = {}
+    for who, task in tasks.items():
+        task.add_done_callback(lambda _t, who=who: ended.setdefault(who, loop.time()))
+    await asyncio.sleep(0.6)
+    changed = loop.time()
+    await _state(session_factory, to)
+    events = {who: _events((await asyncio.wait_for(t, 15)).text) for who, t in tasks.items()}
+
+    stopped = [who for who, fate in expected.items() if fate == "stopped"]
+    assert model.cancelled == len(stopped)
+    for who in stopped:  # one revalidation interval (1 s) plus the finalize, well under 3 s
+        assert ended[who] - changed < 2.0, (who, ended[who] - changed)
+    async with engine.connect() as conn:
+        for who, fate in expected.items():
+            message_id = uuid.UUID(events[who][0][1]["message_id"])
+            saved = (
+                await conn.execute(
+                    select(ChatMessage.status, ChatMessage.content, ChatMessage.failure_code).where(
+                        ChatMessage.id == message_id
+                    )
+                )
+            ).one()
+            outcome = (
+                await conn.execute(
+                    select(AiUsageEvent.outcome).where(AiUsageEvent.message_id == message_id)
+                )
+            ).scalar_one()
+            if fate == "stopped":
+                assert events[who][-1][0] == "error", who
+                assert events[who][-1][1]["code"] == "AI_UNAVAILABLE", who
+                assert (saved.status, saved.failure_code, outcome) == (
+                    "failed",
+                    "AI_UNAVAILABLE",
+                    "failed",
+                ), who
+                assert saved.content.startswith("w "), who  # the partial text is kept
+            else:
+                assert events[who][-1][0] == "done", who
+                assert (saved.status, outcome) == ("done", "done"), who
+        before = (
+            await conn.execute(
+                select(ChatMessage.status, ChatMessage.content).where(
+                    ChatMessage.id == uuid.UUID(earlier["message_id"])
+                )
+            )
+        ).one()
+    assert (before.status, before.content) == ("done", "Earlier answer [S1].")
+    assert await _count(engine, ChatStreamLease) == 0
+
+
 async def test_m4_ac02_losing_access_mid_stream_ends_with_source_access_changed(
-    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
 ) -> None:
     doc = await _indexed(session_factory, title="Policy")
     model = FakeChatModel(["w "] * 20, delay_seconds=0.3)
@@ -628,6 +931,24 @@ async def test_m4_ac02_losing_access_mid_stream_ends_with_source_access_changed(
     events = _events((await asyncio.wait_for(task, 10)).text)
     assert events[-1][1]["code"] == "SOURCE_ACCESS_CHANGED"
     assert model.cancelled == 1
+    # M4-AC15: no `done`, so no citation reaches the client; the partial text is saved as failed
+    # with the cause, no citation row is stored, and usage and the lease are settled.
+    names = [n for n, _ in events]
+    assert "done" not in names and names.count("error") == 1
+    streamed = "".join(d["text"] for n, d in events if n == "delta")
+    async with engine.connect() as conn:
+        saved = (
+            await conn.execute(
+                select(ChatMessage.status, ChatMessage.content, ChatMessage.failure_code).where(
+                    ChatMessage.role == "assistant"
+                )
+            )
+        ).one()
+        assert (await conn.execute(select(AiUsageEvent.outcome))).scalar_one() == "failed"
+    assert (saved.status, saved.failure_code) == ("failed", "SOURCE_ACCESS_CHANGED")
+    assert saved.content.startswith(streamed) and saved.content.startswith("w ")
+    assert await _count(engine, ChatCitation) == 0
+    assert await _count(engine, ChatStreamLease) == 0
 
 
 async def test_m4_chat12_a_closed_client_saves_the_partial_as_aborted_and_frees_the_lease(
@@ -774,6 +1095,115 @@ async def test_m4_chat17_with_the_kill_switch_on_chat_is_refused_and_the_library
     assert library.status_code == 200 and str(doc.id) in library.text
     history = await rig.client.get("/v1/conversations", cookies=session.cookies)
     assert history.status_code == 200
+
+
+async def test_m4_ac18_the_stream_route_logs_no_question_answer_chunk_or_key(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """M4-AC18 at the route: a full answer, a model failure after the first piece and a retrieval
+    failure each run with marked question, chunk and answer text and marked (fake) provider keys.
+    No captured log record, formatted JSON line, usage row or audit row holds any marker, and
+    the failures are logged by class and status only."""
+    caplog.set_level(logging.DEBUG)
+    markers = ("QUESTION-MARKER-3Z", "CHUNK-MARKER-7Q", "ANSWER-MARKER-9X", "KEY-MARKER-4K")
+    keys = {
+        "openrouter_api_key": "sk-or-test-KEY-MARKER-4K",
+        "openai_api_key": "sk-test-KEY-MARKER-4K",
+    }
+    await _indexed(session_factory, title="Policy", chunk_text="Policy CHUNK-MARKER-7Q text")
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    question = "QUESTION-MARKER-3Z what is the policy?"
+
+    ok = await make_rig(model=FakeChatModel(["ANSWER-MARKER-9X [S1]."]), **keys)
+    failing = await make_rig(
+        model=FakeChatModel(["ANSWER-MARKER-9X ", "more"], fail_after=1), **keys
+    )
+    broken = await make_rig(provider=ControlledProvider(fail=True), **keys)
+    # create_app installs the JSON handler on the root logger and drops the others; put the
+    # capture handler back so the route's records are seen.
+    logging.getLogger().addHandler(caplog.handler)
+    try:
+        assert _names((await ok.ask(session, question)).text)[-1] == "done"
+        failed = _events((await failing.ask(session, question)).text)[-1][1]
+        assert failed["code"] == "GENERATION_FAILED"
+        retrieval = _events((await broken.ask(session, question)).text)[-1][1]
+        assert retrieval["code"] == "RETRIEVAL_FAILED"
+    finally:
+        logging.getLogger().removeHandler(caplog.handler)
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert "chat model failed" in messages and "chat retrieval failed" in messages
+    formatter = JsonFormatter("knowserve-api")
+    for record in caplog.records:
+        dumped = f"{record.getMessage()} {record.args!r} {record.__dict__!r} {record.exc_text}"
+        line = formatter.format(record)
+        for marker in markers:
+            assert marker not in dumped, (marker, record.getMessage())
+            assert marker not in line, (marker, record.getMessage())
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                text(
+                    "SELECT row_to_json(e)::text FROM ai_usage_events e "
+                    "UNION ALL SELECT row_to_json(a)::text FROM audit_events a"
+                )
+            )
+        ).scalars()
+        stored = " ".join(rows)
+    assert stored  # three usage events at least
+    for marker in markers:
+        assert marker not in stored, marker
+
+
+PDF = b"%PDF-1.4\n" + bytes(range(256)) * 4 + b"\n%%EOF\n"
+BLOCKS: dict[str, dict[str, Any]] = {
+    "state_disabled": {"state": "disabled"},
+    "kill_switch": {"ai_kill_switch": True},
+    "budget_exhausted": {"ai_daily_budget_usd": 0.0001},  # below one worst-case call
+}
+
+
+@pytest.mark.parametrize("block", sorted(BLOCKS))
+async def test_m4_ac14_while_chat_is_blocked_the_library_viewer_and_history_answer_200(
+    block: str,
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+) -> None:
+    """M4-AC14: chat refused with 503 ``AI_UNAVAILABLE`` and no model call, while the library,
+    the viewer (metadata and PDF bytes), the conversation list and a conversation's history keep
+    answering 200. One exchange is made first, so there is history to read."""
+    store = FakeObjectStore()
+    doc = await _indexed(session_factory, title="Expense policy")
+    await store.put(f"documents/{doc.id}/rev.pdf", PDF, "application/pdf")
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    before = await make_rig(model=FakeChatModel(["Paid monthly [S1]."]), object_store=store)
+    cid = _events((await before.ask(session)).text)[0][1]["conversation_id"]
+
+    model = FakeChatModel()
+    rig = await make_rig(model=model, object_store=store, **BLOCKS[block])
+    refused = await rig.ask(session)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (503, "AI_UNAVAILABLE")
+    assert model.calls == 0
+
+    def get(path: str) -> Awaitable[httpx.Response]:
+        return rig.client.get(path, cookies=session.cookies)
+
+    library = await get("/v1/documents")
+    assert library.status_code == 200 and str(doc.id) in library.text
+    assert (await get(f"/v1/documents/{doc.id}")).status_code == 200
+    content = await get(f"/v1/documents/{doc.id}/content")
+    assert (content.status_code, content.content) == (200, PDF)
+    listed = await get("/v1/conversations")
+    assert listed.status_code == 200 and cid in listed.text
+    opened = await get(f"/v1/conversations/{cid}")
+    assert opened.status_code == 200 and "Paid monthly" in opened.text
 
 
 async def test_m4_cost03_the_usage_report_can_be_missing_and_the_worst_case_stays_reserved(
