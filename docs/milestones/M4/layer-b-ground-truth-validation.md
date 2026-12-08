@@ -1,6 +1,6 @@
 # Layer B ground truth: validation report
 
-Status: findings for the Owner. **At the time of the validation no label was changed; the Owner-approved corrections are applied and listed in section 8.** The dataset, `layer_b_verification.json`, the review sheet and ADR 0014 are untouched. The Owner has not approved the dataset. The independent review below is a second reviewer's work, not the Owner's review, and `layer_b_verification.json` still shows step 2 and step 3 as pending.
+Status: findings for the Owner. **At the time of the validation no label was changed; the Owner-approved corrections are applied and listed in section 8.** The dataset, `layer_b_verification.json`, the review sheet and ADR 0014 are untouched. The Owner has not approved the dataset. The independent review below is a second reviewer's work, not the Owner's review, and `layer_b_verification.json` still shows step 2 and step 3 as pending. **Update 2026-12-08:** the Owner accepted an expanded 21-question sample, on condition that step 2 is satisfied. That decision and the reconciliation of step 2 are recorded in `ground-truth-owner-review.md`. LB-26's alternate source was added after this review, and a fresh blind check on 2026-12-08 confirmed it. Step 2 and step 3 are complete and recorded in `layer_b_verification.json` (from `review_records.py`). ADR 0014 accepted the baseline on 2026-12-08. The raw blind key of this review was not kept, and only the summary below survives. The ground truth is verified (OPEN-34).
 
 ## 1. Coverage
 

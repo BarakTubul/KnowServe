@@ -3,7 +3,8 @@
 Step 1 is done here: every evidence quote is on the stated page (authored text and text extracted
 from the generated PDF by the real extractor), every expected document is visible to the asking
 department, every forbidden one is not, and every unanswerable question has none of its key terms
-in any document. Steps 2 and 3 (independent reviewer, Owner sample) are pending by design.
+in any document. Steps 2 and 3 (independent reviewer, Owner sample) are recorded in
+``layer_b/review_records.py``, and the tests below keep that record complete and consistent.
 """
 
 from __future__ import annotations
@@ -116,15 +117,33 @@ def test_m4_ac31_the_handbook_yields_many_chunks_and_size_matters(
     assert at[256] > at[512] >= at[768]
 
 
-def test_m4_ac31_independent_reviewer_and_owner_stay_pending() -> None:
+def test_m4_ac31_independent_reviewer_and_owner_results_are_recorded() -> None:
+    from layer_b import review_records
+
     verification = build_dataset.build_verification()
     samples = verification["samples"]
     assert isinstance(samples, dict)
-    assert all("pending" in v["step3_owner"] for v in samples.values())
-    assert all(
-        v["step2_independent_reviewer"] in ("pending", "not requested") for v in samples.values()
-    )
-    assert any(v["step2_independent_reviewer"] == "pending" for v in samples.values())
+    known = {q.id for q in QUESTIONS}
+    in_scope = {q.id for q in QUESTIONS if q.case in build_dataset.REVIEW_CASE_TYPES}
+    # Step 2: every in-scope question has a recorded independent check, and nothing else does.
+    assert set(review_records.STEP2_RESULTS) == in_scope
+    assert not set(review_records.STEP2_EXTRA_CHECKS) & in_scope
+    assert set(review_records.STEP2_EXTRA_CHECKS) <= known
+    for qid, v in samples.items():
+        step2 = v["step2_independent_reviewer"]
+        if qid in in_scope:
+            assert step2.startswith("verified ") and "independent-reviewer" in step2, qid
+        else:
+            assert step2.startswith("not requested"), qid
+    # Step 3: exactly the sampled questions are accepted by the Owner, on the recorded date.
+    assert set(review_records.OWNER_SAMPLE) <= known
+    for qid, v in samples.items():
+        if qid in review_records.OWNER_SAMPLE:
+            expected = f"accepted by owner {review_records.OWNER_REVIEW_DATE}"
+            assert v["step3_owner"].startswith(expected), qid
+        else:
+            assert v["step3_owner"] == "not sampled", qid
+    assert all(r.startswith("Accept") for r in review_records.OWNER_SAMPLE.values())
 
 
 def test_m4_ac31_review_sheet_matches_the_dataset() -> None:
@@ -132,4 +151,7 @@ def test_m4_ac31_review_sheet_matches_the_dataset() -> None:
 
     sheet = render_review_sheet.SHEET_PATH.read_text(encoding="utf-8")
     assert sheet == render_review_sheet.render()
-    assert 14 <= len(render_review_sheet.SAMPLE_IDS) <= 18
+    from layer_b import review_records
+
+    assert len(set(render_review_sheet.SAMPLE_IDS)) == len(render_review_sheet.SAMPLE_IDS) >= 14
+    assert set(render_review_sheet.SAMPLE_IDS) == set(review_records.OWNER_SAMPLE)

@@ -176,7 +176,8 @@ class Settings(BaseSettings):
     # limit is an initial value, not a verified capacity. A lease lasts the stream cap plus grace.
     chat_max_in_flight_global: int = Field(default=20, ge=1)
     chat_lease_grace_seconds: int = Field(default=30, ge=0)
-    # ADR 0014. 0.30 is a starting value and stays provisional until ADR 0014 is approved (M4-EX7).
+    # ADR 0014 (accepted 2026-12-08). 0.30 is the Owner-approved M4 value, not claimed optimal;
+    # the final values are M6 (OPEN-03).
     retrieval_top_k: int = Field(default=5, ge=1)
     retrieval_min_similarity: float = Field(default=0.30, ge=-1.0, le=1.0)
     # Daily dollar ceiling for chat, reserved at the worst case and reconciled (ADR 0015).

@@ -34,7 +34,7 @@ from knowserve_core.testing import make_document
 DATASET_PATH = Path(__file__).with_name("layer_a_dataset.json")
 EMBEDDING_MODEL = FakeEmbeddingProvider.model
 TOP_K = 5
-MIN_SIMILARITY = 0.30  # provisional (plan Q2); layer A does not tune it
+MIN_SIMILARITY = 0.30  # the M4 value (ADR 0014); layer A does not tune it
 
 Weights = Sequence[tuple[int, float]]  # (topic axis, weight)
 _FILLER_BASE = 100  # filler axes start here, topic axes stay below

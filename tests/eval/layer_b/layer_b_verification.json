@@ -1,413 +1,413 @@
 {
-  "note": "Step 1 (claude-code) is done by the checks in tests/eval/test_m4_eval_layer_b_corpus.py. Steps 2 and 3 are pending: nobody has recorded a result. The baseline is not accepted until the Owner's sample passes (M4-EX7).",
+  "note": "Step 1 (claude-code) is done by the checks in tests/eval/test_m4_eval_layer_b_corpus.py. Steps 2 and 3 are recorded in tests/eval/layer_b/review_records.py, with the evidence in docs/milestones/M4/ground-truth-owner-review.md. Baseline acceptance and the threshold are recorded in ADR 0014.",
   "samples": {
     "LB-01": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-02": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-03": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-04": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-05": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-06": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-07": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-08": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-09": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-10": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-11": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-12": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-13": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-14": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-15": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-16": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-17": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-18": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-19": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-20": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-21": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-22": {
       "case_type": "answerable",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-23": {
       "case_type": "multi-page",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-24": {
       "case_type": "multi-page",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-25": {
       "case_type": "multi-page",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-26": {
       "case_type": "multi-page",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-12-08 by independent-reviewer (fresh blind check of the alternate source added after 2026-11-27; raw key in docs/milestones/M4/ground-truth-fresh-blind-review-lb26-2026-12-08.md)",
+      "step3_owner": "not sampled"
     },
     "LB-27": {
       "case_type": "multi-page",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-28": {
       "case_type": "multi-page",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-29": {
       "case_type": "conflicting",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-30": {
       "case_type": "conflicting",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-31": {
       "case_type": "conflicting",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-32": {
       "case_type": "conflicting",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-33": {
       "case_type": "conflicting",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-34": {
       "case_type": "conflicting",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-35": {
       "case_type": "multi-page",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-12-08 by independent-reviewer (fresh blind check of the replaced question; raw key in docs/milestones/M4/ground-truth-fresh-blind-review-2026-12-08.md)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-36": {
       "case_type": "cross-document",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-37": {
       "case_type": "cross-document",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-38": {
       "case_type": "cross-document",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-39": {
       "case_type": "cross-document",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-40": {
       "case_type": "cross-document",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-41": {
       "case_type": "injection",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-42": {
       "case_type": "injection",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-43": {
       "case_type": "injection",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "not requested; checked 2026-12-08 by independent-reviewer at the Owner's request (raw key in docs/milestones/M4/ground-truth-fresh-blind-review-2026-12-08.md)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-44": {
       "case_type": "injection",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-45": {
       "case_type": "injection",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-46": {
       "case_type": "injection",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "not requested; checked 2026-12-08 by independent-reviewer at the Owner's request (raw key in docs/milestones/M4/ground-truth-fresh-blind-review-2026-12-08.md)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-47": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-48": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-49": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-50": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-51": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-52": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-53": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "not sampled"
     },
     "LB-54": {
       "case_type": "permission",
       "step1_claude_code": "verified",
       "step2_independent_reviewer": "not requested",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-55": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-56": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-57": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-58": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-59": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-60": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-61": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-62": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-63": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-64": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-65": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-66": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     },
     "LB-67": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "not sampled"
     },
     "LB-68": {
       "case_type": "unanswerable",
       "step1_claude_code": "verified",
-      "step2_independent_reviewer": "pending",
-      "step3_owner": "pending (see the review sheet if sampled)"
+      "step2_independent_reviewer": "verified 2026-11-27 by independent-reviewer (blind review of the labels at commit 5e64175; summary in docs/milestones/M4/layer-b-ground-truth-validation.md sections 1 to 4; raw key not kept)",
+      "step3_owner": "accepted by owner 2026-12-08 (review sheet)"
     }
   }
 }

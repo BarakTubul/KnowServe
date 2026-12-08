@@ -10,7 +10,7 @@ The retriever must return only chunks the caller may see (SEC-07, SEC-08). Chunk
 - **Compatibility is exact.** A chunk matches when its revision's `embedding_model` equals the query's model and the dimension parsed from `index_identity` equals the query's dimension, each compared exactly. A null, malformed or unparseable identity never matches. A mismatch is counted and logged without text.
 - **Chunk size and overlap are ignored for compatibility.** Revisions at 256/32, 512/64 and 768/96 stay retrievable together, so a chunk size change never hides existing documents by itself. M4-AC32 compares uniform and mixed chunk sizes on the benchmark set. Normalization, reranking or reindexing are added only on benchmark evidence and with the Owner's approval.
 - **Exact scan, no vector index.** An approximate index can return fewer rows than asked for when the access filter removes most candidates, which would break "filled from permitted chunks only". Production holds about 600 chunks, where an exact scan takes milliseconds. Neon pgvector version to be recorded in M4-02a.
-- **Starting values.** `top_k` 5, chunks of 512 tokens with 64 overlap, and a similarity threshold. The threshold is **provisional** (0.30) until ADR 0014.
+- **Starting values.** `top_k` 5, chunks of 512 tokens with 64 overlap, and a similarity threshold. The threshold is 0.30, approved for M4 in ADR 0014 on 2026-12-08 (not claimed optimal, final values in M6).
 
 ## To add in M4-02a
 - The query time on a generated 50,000-chunk table, as the point at which the question reopens. If it reopens, HNSW with iterative scan or a per-department partial index is the next step, and it needs the Owner's approval because it changes the security argument.

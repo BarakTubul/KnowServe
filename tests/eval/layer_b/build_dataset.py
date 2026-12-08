@@ -5,8 +5,9 @@ Run from the repository root::
     uv run python tests/eval/layer_b/build_dataset.py
 
 The dataset follows the layer A schema (``eval_schema.Sample``). Step 1 of the three-step
-verification is recorded as ``verified_by: claude-code``. The independent reviewer and the Owner
-fields in the verification file are ``pending`` and stay so until those people record a result.
+verification is recorded as ``verified_by: claude-code``. The independent reviewer (step 2) and
+Owner (step 3) fields in the verification file come from ``review_records.py``. That is where
+those people's results are written down. The dataset and its hash do not change when they are.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ if str(HERE.parent) not in sys.path:
 
 from eval_schema import Sample, load_samples  # noqa: E402
 
+from layer_b import review_records  # noqa: E402
 from layer_b.build_corpus import corpus_documents  # noqa: E402
 from layer_b.questions import QUESTIONS, Question  # noqa: E402
 
@@ -69,21 +71,32 @@ def build_samples() -> list[Sample]:
     return load_samples([_sample_dict(q) for q in QUESTIONS])
 
 
+def _step2(q: Question) -> str:
+    if q.case in REVIEW_CASE_TYPES:
+        return review_records.STEP2_RESULTS.get(q.id, "pending")
+    return review_records.STEP2_EXTRA_CHECKS.get(q.id, "not requested")
+
+
+def _step3(q: Question) -> str:
+    if q.id in review_records.OWNER_SAMPLE:
+        return f"accepted by owner {review_records.OWNER_REVIEW_DATE} (review sheet)"
+    return "not sampled"
+
+
 def build_verification() -> dict[str, object]:
     return {
         "note": (
             "Step 1 (claude-code) is done by the checks in tests/eval/test_m4_eval_layer_b_"
-            "corpus.py. Steps 2 and 3 are pending: nobody has recorded a result. The baseline is "
-            "not accepted until the Owner's sample passes (M4-EX7)."
+            "corpus.py. Steps 2 and 3 are recorded in tests/eval/layer_b/review_records.py, with "
+            "the evidence in docs/milestones/M4/ground-truth-owner-review.md. Baseline acceptance "
+            "and the threshold are recorded in ADR 0014."
         ),
         "samples": {
             q.id: {
                 "case_type": q.case,
                 "step1_claude_code": "verified",
-                "step2_independent_reviewer": (
-                    "pending" if q.case in REVIEW_CASE_TYPES else "not requested"
-                ),
-                "step3_owner": "pending (see the review sheet if sampled)",
+                "step2_independent_reviewer": _step2(q),
+                "step3_owner": _step3(q),
             }
             for q in QUESTIONS
         },

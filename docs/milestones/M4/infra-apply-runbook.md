@@ -17,7 +17,7 @@ Scope: the Terraform change in `infra/terraform/` for M4-09. Related: `docs/mile
 
 The flag is `chat_secrets_bound`, default `false`. With the default, the API revision does not change at all: no env block is added, so Cloud Run creates no new revision. The Worker's bindings are untouched. Terraform creates no secret version.
 
-The defaults in `api_m4_defaults` are copied from `docs/contracts/config-and-deploy.md`: model `openai/gpt-6-luna`, reasoning effort `none`, 700 output tokens, 2000 question characters, 6 history messages, stream cap 90 s, first token 20 s, keepalive 15 s, revalidate 3 s, 20 streams in flight, lease grace 30 s, top-k 5, minimum similarity 0.30 (provisional, ADR 0014), daily budget 0.20 USD, prices 0.10 and 0.50 USD per million tokens, embedding `text-embedding-3-small`, 1536 dimensions, timeout 30 s. Terraform checks that the dimension is 1536, that the three timing values are below the stream cap, and that the cap is below 300 s. Any other override needs the Owner's approval.
+The defaults in `api_m4_defaults` are copied from `docs/contracts/config-and-deploy.md`: model `openai/gpt-6-luna`, reasoning effort `none`, 700 output tokens, 2000 question characters, 6 history messages, stream cap 90 s, first token 20 s, keepalive 15 s, revalidate 3 s, 20 streams in flight, lease grace 30 s, top-k 5, minimum similarity 0.30 (the M4 value, ADR 0014 accepted 2026-12-08), daily budget 0.20 USD, prices 0.10 and 0.50 USD per million tokens, embedding `text-embedding-3-small`, 1536 dimensions, timeout 30 s. Terraform checks that the dimension is 1536, that the three timing values are below the stream cap, and that the cap is below 300 s. Any other override needs the Owner's approval.
 
 ### Chat alert
 

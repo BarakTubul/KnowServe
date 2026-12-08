@@ -23,7 +23,7 @@ from eval_metrics import (
 from eval_schema import Sample
 
 TOP_K = 5
-PROVISIONAL_THRESHOLD = 0.30  # provisional (plan Q2, ADR 0014); the sweep is how it gets decided
+PROVISIONAL_THRESHOLD = 0.30  # the reference threshold; the M4 value per ADR 0014 (2026-12-08)
 DEFAULT_THRESHOLDS: tuple[float, ...] = tuple(round(0.15 + 0.05 * i, 2) for i in range(8))
 
 # The owner-approved metric classes (M4 evaluation policy A). Primary metrics decide whether a

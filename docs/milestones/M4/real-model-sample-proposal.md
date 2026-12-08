@@ -1,6 +1,6 @@
 # Proposed real-model answer sample
 
-Status: **approved by the Owner (21 questions, the ids below).** `tests/eval/layer_b/answer_sample.json` holds the same ids with the status `approved`, which the real-model run requires. Approving the sample is not authorization to run it: the paid run needs a separate Owner go-ahead, the two keys and a local benchmark database. No real-model run has happened. Nothing here was paid for.
+Status: **approved by the Owner (21 questions, the ids below).** `tests/eval/layer_b/answer_sample.json` holds the same ids with the status `approved`, which the real-model run requires. Approving the sample is not authorization to run it: the paid run needs a separate Owner go-ahead, the two keys and a local benchmark database. **Update 2026-12-07:** the Owner ran the sample once on 2026-12-02 (0.002648 USD) and reviewed 20 of the 21 answers. LB-02 hit a provider rate limit and is not evaluated. Results, findings and the schema mapping are in `real-model-review-results.md`.
 
 ## What the sample is for
 
