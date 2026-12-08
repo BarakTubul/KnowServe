@@ -1,5 +1,5 @@
 """M4-03c tests: the chat stream route (CHAT-01 to CHAT-12, CHAT-19, M4-AC01, AC02, AC06, AC08,
-AC13, AC28, AC36; plan 7.1).
+AC13, AC28, AC36, the local part of AC30, SEC-17; plan 7.1).
 
 Real ``create_app``, PostgreSQL and the real retriever. The chat model is the scripted
 ``FakeChatModel`` and the query embedder returns a controlled vector, so a forbidden chunk can be
@@ -320,6 +320,102 @@ async def test_m4_ac26_admin_only_lets_the_admin_through_and_not_a_registered_us
     other = await make_session(await make_user("registered"), department_id=FIN)
     assert _names((await rig.ask(admin)).text)[-1] == "done"
     assert (await rig.ask(other)).status_code == 503
+
+
+async def test_m4_sec17_admin_only_admin_gets_nothing_from_another_department(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    """SEC-17 with CHAT-20 (M4-AC26): under ``admin_only`` the Admin asks in Finance about a
+    document shared only with Legal. It is the nearest neighbour of every query, yet the Admin
+    gets the "not found" answer with no model call, and once a Finance document exists only that
+    one reaches the prompt and the citations. ``admin_only`` admits the Admin; it grants nothing."""
+    await _indexed(
+        session_factory,
+        title="Legal only",
+        owner="legal",
+        allowed=("legal",),
+        similarity=1.0,
+        chunk_text="TOPSECRET-LEGAL",
+    )
+    model = FakeChatModel(["See [S1]."])
+    rig = await make_rig(model=model, state="admin_only")
+    admin = await make_session(await make_user("admin"), department_id=FIN)
+
+    events = _events((await rig.ask(admin)).text)
+    assert [n for n, _ in events] == ["searching", "done"]
+    assert events[-1][1]["citations"] == [] and model.calls == 0
+
+    finance = await _indexed(session_factory, title="Finance guide", similarity=0.8)
+    events = _events((await rig.ask(admin)).text)
+    assert events[-1][0] == "done"
+    assert [c["document_id"] for c in events[-1][1]["citations"]] == [str(finance.id)]
+    assert "TOPSECRET-LEGAL" not in json.dumps([m.content for m in model.prompts[0]])
+
+
+async def _other_backends(engine: AsyncEngine) -> int:
+    """Database sessions open on the test database besides the one asking (the test engine uses no
+    pool, so an idle stream holds none)."""
+    async with engine.connect() as conn:
+        return (
+            await conn.execute(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                )
+            )
+        ).scalar_one()
+
+
+async def test_m4_ac30_twenty_concurrent_streams_complete_and_clean_up(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    """M4-AC30, local part: 20 streams at once with the scripted fake model (the default global
+    limit). All 20 are admitted, the 21st user is refused with CHAT_BUSY and leaves no lease, no
+    stream holds a database connection while it waits on the model, and afterwards every lease
+    is released and every answer, budget unit and usage event is settled. This does not replace
+    the production 20-connection check through the Pages proxy (plan 12.2 step 8)."""
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["a ", "b ", "c [S1]."], delay_seconds=0.8)
+    rig = await make_rig(model=model)
+    sessions = [
+        await make_session(await make_user("registered"), department_id=FIN) for _ in range(20)
+    ]
+    late = await make_session(await make_user("registered"), department_id=FIN)
+
+    tasks = [asyncio.ensure_future(rig.ask(s)) for s in sessions]
+    for _ in range(200):
+        if model.calls == 20:
+            break
+        await asyncio.sleep(0.02)
+    assert model.calls == 20, "all 20 streams should reach the model"
+    assert await _count(engine, ChatStreamLease) == 20
+    # Every stream is now waiting on the model: none holds a database connection.
+    assert await _other_backends(engine) == 0
+
+    refused = await rig.ask(late)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "CHAT_BUSY")
+    assert await _count(engine, ChatStreamLease) == 20  # the refusal left no row
+
+    responses = await asyncio.gather(*tasks)
+    assert all(r.status_code == 200 for r in responses)
+    assert all(_names(r.text)[-1] == "done" for r in responses)
+    assert model.completed == 20 and model.cancelled == 0
+    assert await _count(engine, ChatStreamLease) == 0
+    async with engine.connect() as conn:
+        statuses = (
+            (await conn.execute(select(ChatMessage.status).where(ChatMessage.role == "assistant")))
+            .scalars()
+            .all()
+        )
+        outcomes = (await conn.execute(select(AiUsageEvent.outcome))).scalars().all()
+    assert sorted(statuses) == ["done"] * 20
+    assert sorted(outcomes) == ["done"] * 20
+    assert (await _daily(engine))[0] == 20  # the refused request used no question
+    assert await _other_backends(engine) == 0
 
 
 async def test_m4_ac36_a_second_stream_for_the_same_user_is_chat_busy(
