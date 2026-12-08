@@ -21,7 +21,7 @@ The defaults in `api_m4_defaults` are copied from `docs/contracts/config-and-dep
 
 ### Chat alert
 
-Not added. The existing `enable_m3_alerts` policy counts ERROR logs of `knowserve-api` for 5 minute windows, and chat runs in that service, so provider failures logged at ERROR already page. A chat-specific metric would need a stable log event name from the chat code (M4-03b onward), and none is fixed yet. Add it as a follow-up when the names exist. Budget, daily-quota and cost alerts stay manual (COST-04).
+Not added. The existing `enable_m3_alerts` policy counts ERROR logs of `knowserve-api` for 5 minute windows, and chat runs in that service. **Correction (M4-EX5 audit, 2026-12-08):** the chat code logs provider, embedding and retrieval failures at WARNING (`chat model failed`, `chat retrieval failed`), so **those do not page**. Only internal chat failures log at ERROR and page: `chat runtime unavailable`, and the save, budget-settlement, usage-record and lease-release failures. A provider outage is therefore visible in the logs and in `ai_usage_events` outcomes, but raises no alert. Whether to add a chat failure-rate alert on the now-stable event names is an Owner decision, recorded in `../../backend/monitoring.md` (Known gaps). Budget, daily-quota and cost alerts stay manual (COST-04).
 
 ## Preconditions
 

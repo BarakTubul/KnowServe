@@ -1,6 +1,6 @@
 # Frontend chat
 
-**Status:** Target spec (M4). Implemented in `apps/frontend/src/features/chat/` against the mocked API (M4-05a and M4-05b, see Current implementation, target). Not yet run against the real stream (the lead's local trial and M4-AC20). The legacy `/chat` page it replaces is not migrated.
+**Status:** Target spec (M4). Implemented in `apps/frontend/src/features/chat/` (M4-05a and M4-05b, see Current implementation, target) and tested against the mocked API. The backend routes it calls are now implemented (`../backend/chat.md`). It has not yet run against the real backend stream, the Pages proxy or production (M4-AC20). The legacy `/chat` page it replaces is not migrated.
 
 ## Target requirements
 | ID | Requirement | Milestone |
@@ -56,10 +56,10 @@
 - **Tests:** Vitest in `lib/api/sse-fetch.test.ts`, `features/chat/chat-stream.test.ts`, `chat-list.test.tsx` and `chat-view.test.tsx` (requirement ids in the names); Playwright `tests/e2e/chat.mocked.spec.ts` (`pnpm e2e:chat`) against `tests/e2e/support/chat-fake-api.ts` (ask, stream, cite, Stop, an error event, the disabled state, a revoked citation in history). The e2e stream is a controlled `ReadableStream` behind a fetch wrapper, because `page.route` cannot hold a stream open.
 
 ## Known gaps
-- Mocked API only: nothing has run against the real stream, the Pages proxy or the backend (M4-AC20, the lead's local trial). The backend routes were stubs when this was built.
+- Mocked API only: nothing has run against the real backend stream, the Pages proxy or production (M4-AC20). The backend routes were stubs when this was built; they are implemented now, so a local run against the real API is the next check. No Playwright spec runs chat against the real API (the `trial.*` config covers the Admin flows only).
 - Playwright is not part of the PR gate (as for the other mocked specs); `pnpm e2e:chat` is run locally and before the milestone PR. The default `playwright.config.ts` ignores `chat.*.spec.ts`, so the deploy smoke is unchanged.
 - FE-CHAT-07 is checked by asserting `scrollIntoView` and the phase indicator; real scrolling is not measured in a browser. The view always follows the newest message and does not leave a reader who has scrolled up alone.
-- A message that was `streaming` when a conversation was saved (the stale-message case, F15) shows its saved text with no label.
+- A message that was `streaming` when a conversation was saved (the stale-message case, F15): the backend repairs it as `failed` when the conversation is opened, so the view shows the failed alert with the saved text. No frontend test covers this case.
 - Chat is linked only from the dashboard, not yet from the library or the viewer.
 
 ## Related docs

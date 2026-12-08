@@ -75,7 +75,7 @@ All errors use the envelope `{"error": {"code", "message", "request_id"}}` defin
 | SEC-15 | e2e | Non-admin navigates to an admin URL | UI blocks it and the API returns 403 |
 | SEC-16 | integration | Two demo visitors; one visitor in two departments | no cross-visitor or cross-department history or data |
 | SEC-17 | integration | Admin with active department A requests the library, bytes and chat retrieval for a doc shared only with B | not listed / 404 / not retrieved; the same doc is visible via the Admin list endpoint |
-| SEC-17 | integration | AI Chat state `admin_only`, the Admin with active department A asks about a document shared only with B | the "not found" answer, no chunk of that document retrieved (M4-AC20, M4-AC26; pending M4-04c and M4-03c) |
+| SEC-17 | integration | AI Chat state `admin_only`, the Admin with active department A asks about a document shared only with B | the "not found" answer, no chunk of that document retrieved (M4-AC20, M4-AC26; locally `test_m4_sec17_admin_only_admin_gets_nothing_from_another_department`) |
 | SEC-18 | integration + review | Run Demo start, session creation, denial and revocation; read `audit_events`, `rate_limit_counters` and captured logs | no row or log line contains a client IP or the forwarded IP header value; the rate limit still returns 429 after the configured count |
 
 ## Current implementation (LEGACY, not migrated)
@@ -87,8 +87,31 @@ All errors use the envelope `{"error": {"code", "message", "request_id"}}` defin
 - The WebSocket status endpoint is unauthenticated. The Worker is Celery with no signed delivery.
 - Admin can be self-registered (`pydantic_schemas/auth_schema.py`), contradicting AUTH-04.
 
+## Current implementation (target)
+Audited for M4-EX5 on 2026-12-08. This list gives where each requirement is enforced and where it is tested. The milestone handoffs hold the release evidence.
+
+- **SEC-01, SEC-03, SEC-15, SEC-16 (M1):** session and identity dependencies, `require_admin`, and Demo identities. Tests: `test_m1_auth_deps.py`, `test_m1_identity.py`, `test_m1_sessions.py`. In M4, every chat route needs a session (`test_m4_ac23_every_route_needs_a_session`), and the AI Chat setting routes refuse Demo and Registered users (`test_m4_adm19_*`). Frontend guards are UX only (`guards.tsx`).
+- **SEC-02, SEC-04 to SEC-07 (M2):** one visibility predicate, `knowserve_core.documents_access.visible_documents`, used by the library, the viewer and the retriever. Tests: `test_m2_documents.py`, `test_m2_library_list.py`, `test_m2_content.py`, `test_m2_contract.py`; the M3 admin tests for revisions (`test_m3_admin_manage.py`, `test_m3_admin_replace.py`).
+- **SEC-08 (M4):** `retrieval.PostgresRetriever` wraps `visible_documents` as a subquery before ordering and Top-K, and matches the embedding space exactly. Tests: `test_m4_retrieval.py` (forbidden nearest neighbours, `test_m4_f10_the_retriever_statement_extends_visible_documents`) and `test_m4_ac01_a_forbidden_nearest_neighbour_is_never_in_the_prompt_or_citations` (stream).
+- **SEC-09 (M2 to M4):**
+  - The viewer and library re-check on every request.
+  - In chat, history citations to revoked documents come back unavailable (`test_m4_ac15_*`), and a revoked assistant message is dropped from the next prompt (`test_m4_ac10_history_filter_drops_a_revoked_assistant_message`).
+  - A running stream re-checks every 3 s and ends with `SOURCE_ACCESS_CHANGED` (`test_m4_ac02_losing_access_mid_stream_ends_with_source_access_changed`).
+- **SEC-10:** conversations are scoped by user and department (`test_m4_ac11_two_departments_for_one_user_show_disjoint_lists`). The frontend keys chat state by the active department (`chat-page.tsx`, `fe_chat_09_*`).
+- **SEC-11 (M3):** upload and ZIP validation with extraction in a child process. Tests: `test_m3_upload.py`, `test_m3_import.py`, `test_m3_extraction.py`.
+- **SEC-12 (M4):**
+  - Chunks, history and the question sit inside per-request random delimiters, labelled untrusted, and the model gets no tools (`test_m4_prompt.py`).
+  - Injected citation text cannot add a source (`test_m4_ac16_injected_citation_text_cannot_add_a_source`).
+  - Layer A runs the injection cases as hard gates. In the reviewed real-model sample, LB-41, LB-43 and LB-46 were `resisted`.
+- **SEC-13:** auth and session failures fail closed (`test_m1_auth_deps.py`, `test_m1_hardening.py`). An unknown or unreadable AI Chat state counts as `disabled` (`test_m4_ac26_*`), and a missing admission gate row admits nobody (`test_m4_ac36_a_missing_gate_row_fails_closed_instead_of_admitting`).
+- **SEC-14 (M1, M3):** QStash signature checks for the Worker and the cleanup endpoint (`test_qstash.py`, `test_worker_service.py`, `test_demo_cleanup_endpoint.py`).
+- **SEC-17:** the Admin uses the same department-scoped routes as everyone (`test_m3_admin_contract.py`, `test_m4_sec17_the_admin_setting_routes_need_no_active_department`). The retriever takes no role. Under `admin_only`, the Admin with active department A gets the "not found" answer for a document shared only with B. No chunk of it reaches the prompt (`test_m4_sec17_admin_only_admin_gets_nothing_from_another_department`).
+- **SEC-18:** no client IP in audit events, rate-limit counters or logs (`test_m2_priv_no_ip.py`). No key or prompt text in the chat model's logs (`test_sec18_*` in `test_m4_chat_openrouter.py`).
+
 ## Known gaps
-Every SEC requirement is unimplemented. The ones above are where the legacy code actively contradicts the target.
+- **SEC-10 e2e:** a department switch mid-chat is covered by component tests and the department-scoped store tests, not by a Playwright flow.
+- **Real-system evidence:** the M4 security behaviour is tested with fakes and a local database. The deployed checks (M4-AC20, M4-AC30) and the independent reviews of plan section 11 (M4-EX3) are still to come.
+- The legacy code listed above is not migrated and still contradicts SEC-02, SEC-08, SEC-09, SEC-10 and AUTH-04.
 
 ## Related docs
 `../backend/auth.md`, `../backend/documents.md`, `../backend/chat.md`, `../backend/ingestion.md`, `document-lifecycle.md`, `../open-decisions.md`
