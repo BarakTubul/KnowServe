@@ -2,7 +2,7 @@
 
 Date 2026-12-12. Branch `claude/m4-eval-policy` at `7e98db3` (PR #41). Four independent, read-only review agents, one per group of review points. Every Medium finding below was re-checked against the code by the lead; Low findings are as reported.
 
-**Result: no Critical or High finding.** M4-EX3's condition (no open Critical or High) holds. The Medium findings are open until the Owner decides to fix or accept each (WF-11).
+**Result: no Critical or High finding.** M4-EX3's condition (no open Critical or High) holds. The Owner approved fixing all five Medium findings; **R1 to R5 are fixed** (see "Fixes" below). The Low findings are deferred under WF-11.
 
 | Reviewer | Plan points | Critical / High | Medium | Low |
 |---|---|---|---|---|
@@ -20,6 +20,18 @@ Date 2026-12-12. Branch `claude/m4-eval-policy` at `7e98db3` (PR #41). Four inde
 | R3 | An assistant answer with no saved citations always stays in the prompt history, so an answer whose labels were all invalid survives revocation of the document it came from. Meets plan 7.3 literally, not the intent of CHAT-02 / SEC-09. Not a leak to another user. | `apps/api/src/knowserve_api/chat/prompt.py` `select_history` | Drop assistant messages without citations unless they are the fixed not-found text, or store and filter on the documents retrieved for that turn. |
 | R4 | Answer text can reach an ERROR log: if the provider sends a lone surrogate, the save fails and `logger.exception` writes the driver error, which quotes the start of the answer (MON-05, SEC-18). A NUL loses the save without a leak. | `stream.py` lines 336, 354, 376, 382; `knowserve_core/chat_openrouter.py` (deltas passed as-is) | Log `error_class` only (no traceback), as `demo_cleanup.py` does; strip NUL and lone surrogates from deltas. |
 | R5 | Production settings refuse fake providers but do not require the OpenRouter or OpenAI key. A missing key shows only as a 503 on every chat request, not at start-up. | `packages/backend_core/src/knowserve_core/settings.py` `_production_guards` | An API-only start-up check (the Worker shares `Settings` without the OpenRouter key), or accept the lazy 503 and record it. |
+
+## Fixes (2026-12-12, Owner-approved)
+
+Each fix has a test that fails when the fix is reverted (checked by reverting each one):
+
+| # | Fix | Test |
+|---|---|---|
+| R1 | `run_stream` catches `Exception`: stops the provider call, saves `failed` / `GENERATION_FAILED`, sends one `error`. Cancellation still takes the `aborted` path. | `test_m4_ex3_r1_an_unexpected_error_mid_stream_still_ends_with_one_error_event` |
+| R2 | A call with no text but reported usage refunds the question and charges the reported cost. ADR 0015 and `chat.md` amended. | `test_m4_ex3_r2_a_billed_call_with_no_text_keeps_its_cost_in_the_budget` |
+| R3 | `select_history` drops an uncited assistant message unless it is the fixed not-found text. `plan.md` 7.3 and `chat.md` amended. | `test_m4_ex3_r3_an_uncited_answer_leaves_history_unless_it_is_the_not_found_text` |
+| R4 | The four cleanup log lines record only `error_class` (no traceback). Model deltas lose NUL and lone surrogates (`clean_model_text`). | `test_m4_ex3_r4_a_failed_save_logs_no_traceback_and_no_answer_text`, `test_m4_ex3_r4_model_text_loses_nul_and_lone_surrogates` |
+| R5 | The API refuses to start in production without `KS_OPENROUTER_API_KEY` or `KS_OPENAI_API_KEY` (API only; the Worker shares `Settings`). Deploys are manual, and a revision that fails to start does not replace the serving one. | `test_m4_ex3_r5_production_refuses_to_start_without_a_chat_key` |
 
 ## Low findings (as reported)
 

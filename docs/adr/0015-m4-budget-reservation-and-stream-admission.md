@@ -8,7 +8,7 @@ COST-03 asks for an atomic dollar reservation before each model call. The questi
 ## Decisions: budget (built in M4-04b)
 - The daily budget is `KS_AI_DAILY_BUDGET_USD` (0.20 USD per UTC day). `ai_usage_daily.cost_micro_usd` holds reserved plus spent micro-dollars.
 - Before the model call the worst case (4,500 input tokens at the input price plus 700 output tokens at the output price, about 0.0008 USD) is reserved with one conditional update, so reserved plus spent never exceeds the ceiling under parallel requests.
-- After the answer the reservation is reconciled to the provider's reported usage. A failure before the first token refunds the question and the reservation. A failure after it keeps the question used and reconciles to what was spent.
+- After the answer the reservation is reconciled to the provider's reported usage. A failure before the first token refunds the question and the reservation, unless the provider reported usage for that call: then the question is still refunded but the reservation is reconciled to the reported cost, because the provider billed it (amended 2026-12-12 after the M4-EX3 review, finding R2). A failure after it keeps the question used and reconciles to what was spent.
 - Question quotas stay as they are (Demo 20, Registered 100, Admin 100, global 100 per UTC day). The budget is a safety net for a wrong price, a longer prompt, a model change or a pricier route, and at the chosen model's price the question count stops chat first.
 - Provider-side bounds: a 5 USD prepaid OpenRouter balance with automatic top-up off, and a key spending limit that is set and read back. The enforcement of that limit is not verified (M4-AC35), and the handoff says so.
 
