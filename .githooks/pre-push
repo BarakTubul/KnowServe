@@ -2,7 +2,7 @@
 # Pre-push secret scan: blocks a push whose new commits contain a likely secret.
 # Same scanner and version as the CI secret-scan job (gitleaks v8.21.2).
 # Enable once per clone:  git config core.hooksPath .githooks
-# It scans only the commits being pushed (as a patch on stdin), so it works in git worktrees.
+# It scans only the lines added by the commits being pushed (on stdin), so it works in git worktrees.
 # It fails closed: with neither a local gitleaks nor a running Docker, the push is blocked.
 set -u
 
@@ -10,18 +10,20 @@ IMAGE="zricethezav/gitleaks:v8.21.2"
 ZERO=0000000000000000000000000000000000000000
 REMOTE="${1:-origin}"
 PATCH=$(mktemp)
-trap 'rm -f "$PATCH"' EXIT
+trap 'rm -f "$PATCH" "$PATCH.raw"' EXIT
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$ZERO" ] && continue # deleting a remote branch: nothing to scan
   if [ "$remote_sha" != "$ZERO" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-    git log -p --no-color --no-ext-diff "$remote_sha..$local_sha" >>"$PATCH" || exit 1
+    git log -p --no-color --no-ext-diff "$remote_sha..$local_sha" >>"$PATCH.raw" || exit 1
   else
     # New branch (or unknown remote tip): every commit not already on the remote.
-    git log -p --no-color --no-ext-diff "$local_sha" --not --remotes="$REMOTE" >>"$PATCH" || exit 1
+    git log -p --no-color --no-ext-diff "$local_sha" --not --remotes="$REMOTE" >>"$PATCH.raw" || exit 1
   fi
 done
 
+# Only lines the commits add: a secret being deleted must not block the push that deletes it.
+[ -f "$PATCH.raw" ] && grep '^+' "$PATCH.raw" | grep -v '^+++ ' >"$PATCH"
 [ -s "$PATCH" ] || exit 0
 
 if command -v gitleaks >/dev/null 2>&1; then
