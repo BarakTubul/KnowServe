@@ -1,0 +1,7 @@
+# Verified false positives in history (gitleaks fingerprints: commit:file:rule:line).
+# Each was checked by hand on 2026-12-12; add an entry only after the same check.
+# Fake test key used to prove keys never reach logs (M4-AC18).
+b7edb6539432db67675eca948e61c234a4ffc078:apps/api/tests/test_m4_stream.py:generic-api-key:1115
+# Evaluation corpus document ids ("key": "fin-travel-2024" / "fin-travel-2025").
+130ea4e6d103a96cd43b6144aff1097f0dfa4e6d:tests/eval/layer_b/corpus/manifest.json:generic-api-key:81
+130ea4e6d103a96cd43b6144aff1097f0dfa4e6d:tests/eval/layer_b/corpus/manifest.json:generic-api-key:99
