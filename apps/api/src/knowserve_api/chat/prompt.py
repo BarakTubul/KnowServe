@@ -114,7 +114,10 @@ def select_history(
     visible_document_ids: Collection[uuid.UUID],
 ) -> list[HistoryMessage]:
     """The last ``limit`` messages. An assistant message stays only if every document it cited
-    is still visible. A user message always stays (M4-AC10)."""
+    is still visible. A user message always stays (M4-AC10). An assistant message with no
+    citation stays only if it is the fixed not-found text: an answer whose labels were all
+    invalid may still come from a document that is now revoked, and nothing records which
+    (CHAT-02, SEC-09; EX3 finding R3)."""
     if limit <= 0:
         return []
     visible = set(visible_document_ids)
@@ -122,8 +125,12 @@ def select_history(
     for message in history[-limit:]:
         if message.role == "user":
             kept.append(message)
-        elif message.role == "assistant" and all(d in visible for d in message.cited_document_ids):
-            kept.append(message)
+        elif message.role == "assistant":
+            if not message.cited_document_ids:
+                if message.content.strip() in (NOT_FOUND_EN, NOT_FOUND_HE):
+                    kept.append(message)
+            elif all(d in visible for d in message.cited_document_ids):
+                kept.append(message)
     return kept
 
 

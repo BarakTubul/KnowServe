@@ -149,6 +149,25 @@ def test_m4_ac10_history_filter_drops_a_revoked_assistant_message() -> None:
     assert "turn 1 question" in joined and "turn 2 question" in joined
 
 
+def test_m4_ex3_r3_an_uncited_answer_leaves_history_unless_it_is_the_not_found_text() -> None:
+    """An answer whose labels were all invalid has no citation row, yet may come from a document
+    that is now revoked. Only the fixed not-found text is safe to resend (CHAT-02, SEC-09)."""
+    history = [
+        HistoryMessage("user", "turn 1 question"),
+        HistoryMessage("assistant", "UNCITED-ANSWER-FROM-SOMEWHERE"),
+        HistoryMessage("user", "turn 2 question"),
+        HistoryMessage("assistant", not_found_text("en")),
+        HistoryMessage("assistant", not_found_text("he")),
+        HistoryMessage("assistant", "cited answer", (DOC_A,)),
+    ]
+    kept = select_history(history, limit=10, visible_document_ids={DOC_A})
+    contents = [m.content for m in kept]
+    assert "UNCITED-ANSWER-FROM-SOMEWHERE" not in contents
+    assert not_found_text("en") in contents and not_found_text("he") in contents
+    assert "cited answer" in contents
+    assert "turn 1 question" in contents and "turn 2 question" in contents
+
+
 def test_m4_ac10_history_is_limited_to_the_last_n_messages() -> None:
     history = [HistoryMessage("user", f"msg-{i}") for i in range(10)]
     kept = select_history(history, limit=6, visible_document_ids=())

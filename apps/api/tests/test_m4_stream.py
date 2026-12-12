@@ -972,6 +972,110 @@ async def test_m4_ac02_losing_access_mid_stream_ends_with_source_access_changed(
     assert await _count(engine, ChatStreamLease) == 0
 
 
+async def test_m4_ex3_r1_an_unexpected_error_mid_stream_still_ends_with_one_error_event(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A database error during the revalidation used to leave the generator with no terminal
+    event and the message saved ``aborted``. Now: exactly one ``error``, ``failed`` message,
+    upstream cancelled, usage and lease settled (M4-AC06, EX3 finding R1)."""
+    import knowserve_api.chat.stream as stream_module
+
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["w "] * 20, delay_seconds=0.3)
+    rig = await make_rig(
+        model=model,
+        chat_revalidate_seconds=1,
+        chat_max_stream_seconds=30,
+        chat_first_token_timeout_seconds=5,
+        chat_keepalive_seconds=5,
+    )
+    original = stream_module.visible_ids
+    calls = 0
+
+    async def flaky(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 2:  # the first call is the history check, the second the revalidation
+            raise RuntimeError("database went away")
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(stream_module, "visible_ids", flaky)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await asyncio.wait_for(rig.ask(session), 15)).text)
+    names = [n for n, _ in events]
+    assert names[-1] == "error" and events[-1][1]["code"] == "GENERATION_FAILED"
+    assert names.count("error") == 1 and "done" not in names
+    assert model.cancelled == 1
+    async with engine.connect() as conn:
+        saved = (
+            await conn.execute(
+                select(ChatMessage.status, ChatMessage.failure_code).where(
+                    ChatMessage.role == "assistant"
+                )
+            )
+        ).one()
+        assert (await conn.execute(select(AiUsageEvent.outcome))).scalar_one() == "failed"
+    assert (saved.status, saved.failure_code) == ("failed", "GENERATION_FAILED")
+    assert await _count(engine, ChatStreamLease) == 0
+
+
+async def test_m4_ex3_r2_a_billed_call_with_no_text_keeps_its_cost_in_the_budget(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    """The model sent no text but OpenRouter reported (and billed) usage. The question is
+    refunded; the reported cost stays in the daily budget and the usage row (EX3 finding R2)."""
+    await _indexed(session_factory, title="Policy")
+    usage = ChatUsage(prompt_tokens=900, completion_tokens=700, cost_micro_usd=1234)
+    rig = await make_rig(model=FakeChatModel([], usage=usage))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    events = _events((await rig.ask(session)).text)
+    assert events[-1][1]["code"] == "GENERATION_FAILED"
+    assert await _daily(engine) == (0, 1234)  # question refunded, cost kept
+    async with engine.connect() as conn:
+        row = (await conn.execute(select(AiUsageEvent.outcome, AiUsageEvent.cost_micro_usd))).one()
+    assert (row.outcome, row.cost_micro_usd) == ("failed", 1234)
+
+
+async def test_m4_ex3_r4_a_failed_save_logs_no_traceback_and_no_answer_text(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A driver error can quote the value it rejected. The cleanup logs only the error class
+    (MON-05, SEC-18, EX3 finding R4)."""
+    await _indexed(session_factory, title="Policy")
+
+    async def failing_save(*_args: Any, **_kwargs: Any) -> None:
+        raise ValueError("invalid input for query argument $3: 'ANSWER-MARKER-5R ...'")
+
+    monkeypatch.setattr(PostgresChatStore, "finish_message", failing_save)
+    caplog.set_level(logging.DEBUG)
+    rig = await make_rig(model=FakeChatModel(["ANSWER-MARKER-5R [S1]"]))
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    logging.getLogger().addHandler(caplog.handler)
+    try:
+        await rig.ask(session)
+    finally:
+        logging.getLogger().removeHandler(caplog.handler)
+    saves = [r for r in caplog.records if r.getMessage() == "chat message save failed"]
+    assert saves and all(r.exc_info is None for r in saves)
+    assert getattr(saves[0], "error_class", None) == "ValueError"
+    formatter = JsonFormatter("api")
+    assert not any("ANSWER-MARKER-5R" in formatter.format(r) for r in caplog.records)
+
+
 async def test_m4_chat12_a_closed_client_saves_the_partial_as_aborted_and_frees_the_lease(
     make_rig: Any,
     make_user: MakeUser,

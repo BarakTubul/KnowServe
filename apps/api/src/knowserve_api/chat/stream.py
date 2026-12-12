@@ -317,6 +317,9 @@ class _Run:
         budget = PostgresAiBudget(self.settings, self.clock)
         no_token = self.first_token_at is None
         refund = no_token and outcome in ("failed", "aborted")
+        # A provider that billed without sending text still reported usage: the question is
+        # refunded, but the reported cost stays in the daily budget (EX3 R2, ADR 0015).
+        billed_without_text = refund and self.usage is not None
         elapsed_ms = int((time.monotonic() - a.started) * 1000)
         first_ms = (
             None if self.first_token_at is None else int((self.first_token_at - a.started) * 1000)
@@ -332,10 +335,19 @@ class _Run:
                     failure_code=failure_code,
                     citations=citations,
                 )
-            except Exception:
-                logger.exception("chat message save failed")
+            except Exception as exc:
+                # No traceback: a driver error can quote the answer text (MON-05, SEC-18).
+                logger.error("chat message save failed", extra={"error_class": type(exc).__name__})
             try:
-                if refund:
+                if billed_without_text:
+                    actual = self._actual_cost()
+                    await budget.refund_ai_question(
+                        session, user_id=a.identity.user_id, reserved_micro_usd=0
+                    )
+                    await budget.reconcile_budget(
+                        session, reserved_micro_usd=a.reserved_micro_usd, actual_micro_usd=actual
+                    )
+                elif refund:
                     await budget.refund_ai_question(
                         session, user_id=a.identity.user_id, reserved_micro_usd=a.reserved_micro_usd
                     )
@@ -350,8 +362,11 @@ class _Run:
                     await budget.reconcile_budget(
                         session, reserved_micro_usd=a.reserved_micro_usd, actual_micro_usd=actual
                     )
-            except Exception:
-                logger.exception("chat budget settlement failed")
+            except Exception as exc:
+                # No traceback: a driver error can quote the answer text (MON-05, SEC-18).
+                logger.error(
+                    "chat budget settlement failed", extra={"error_class": type(exc).__name__}
+                )
                 actual = 0
             try:
                 usage = self.usage
@@ -372,14 +387,16 @@ class _Run:
                         first_token_ms=first_ms,
                     ),
                 )
-            except Exception:
-                logger.exception("chat usage record failed")
+            except Exception as exc:
+                # No traceback: a driver error can quote the answer text (MON-05, SEC-18).
+                logger.error("chat usage record failed", extra={"error_class": type(exc).__name__})
             try:
                 await PostgresStreamAdmission(self.settings, self.clock).release(
                     session, lease_id=a.lease_id
                 )
-            except Exception:
-                logger.exception("chat lease release failed")
+            except Exception as exc:
+                # No traceback: a driver error can quote the answer text (MON-05, SEC-18).
+                logger.error("chat lease release failed", extra={"error_class": type(exc).__name__})
 
     def _actual_cost(self) -> int:
         """What the call cost. The provider's own figure first, then the price keys. Without any
@@ -646,14 +663,28 @@ async def run_stream(
                 usage_available=run.usage is not None,
             ),
         )
+    except Exception as exc:
+        # Anything unexpected (for example a database error during a re-check) still ends the
+        # stream with exactly one terminal event and a ``failed`` message (M4-AC06). Cancellation
+        # and generator close are BaseException and go to the ``aborted`` path below.
+        logger.error("chat stream failed", extra={"error_class": type(exc).__name__})
+        if not run.finalized:
+            await _stop(pump)
+            await run.finalize(
+                status="failed",
+                outcome="failed",
+                content=run.text,
+                failure_code="GENERATION_FAILED",
+            )
+            yield _error("GENERATION_FAILED", _MESSAGES["GENERATION_FAILED"])
     finally:
         if pump is not None and not pump.done():
             pump.cancel()
             with contextlib.suppress(BaseException):
                 await asyncio.shield(_wait(pump))
         if not run.finalized:
-            # Client gone (Stop, closed tab, dropped network) or an unexpected error: keep the
-            # partial text as ``aborted`` and settle everything in a task a cancel cannot reach.
+            # Client gone (Stop, closed tab, dropped network): keep the partial text as
+            # ``aborted`` and settle everything in a task a cancel cannot reach.
             await run.finalize(
                 status="aborted",
                 outcome="aborted",

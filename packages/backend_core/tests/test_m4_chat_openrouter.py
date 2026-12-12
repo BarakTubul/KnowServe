@@ -298,3 +298,14 @@ def test_m4_ac25_build_chat_model_requires_the_key_for_openrouter() -> None:
 
 def test_m4_ac25_build_chat_model_still_builds_the_fake_outside_production() -> None:
     assert isinstance(build_chat_model(_settings(llm_provider="fake")), FakeChatModel)
+
+
+def test_m4_ex3_r4_model_text_loses_nul_and_lone_surrogates() -> None:
+    """PostgreSQL text cannot hold NUL or a lone surrogate, and the failed save would quote the
+    answer in the driver error. Valid text, Hebrew included, is unchanged."""
+    from knowserve_core.chat_openrouter import clean_model_text
+
+    assert clean_model_text("a\x00b") == "ab"
+    assert clean_model_text("x\ud800y") == "x?y"
+    assert clean_model_text("\u05e9\u05dc\u05d5\u05dd [S1]") == "\u05e9\u05dc\u05d5\u05dd [S1]"
+    assert clean_model_text("\x00") == ""

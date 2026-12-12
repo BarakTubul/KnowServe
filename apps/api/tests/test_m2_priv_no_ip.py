@@ -254,6 +254,8 @@ async def test_sec_18_spike_echo_hides_the_address_in_production(
         env="production",
         firebase_auth_emulator_host=None,
         enable_spike_endpoints=True,
+        openrouter_api_key="sk-or-test",  # production needs both chat keys (EX3 finding R5)
+        openai_api_key="sk-test-openai",
         object_store="r2",
         r2_endpoint="https://r2.example.test",
         r2_bucket="b",

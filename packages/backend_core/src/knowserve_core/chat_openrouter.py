@@ -122,6 +122,8 @@ class OpenRouterChatModel:
                                 raise ChatModelError("provider_stream_error")
                             delta = choice.get("delta")
                             text = delta.get("content") if isinstance(delta, dict) else None
+                            if isinstance(text, str):
+                                text = clean_model_text(text)
                             if isinstance(text, str) and text:
                                 yield ChatDelta(text)
         except ChatModelError as exc:
@@ -143,6 +145,15 @@ def _data_of(line: str) -> str | None:
     if not line.startswith("data:"):
         return None
     return line[5:].strip() or None
+
+
+def clean_model_text(text: str) -> str:
+    """Drop what PostgreSQL text cannot store: NUL and lone UTF-16 surrogates (valid in JSON,
+    invalid in UTF-8). Left in, they make the message save fail."""
+    text = text.replace("\x00", "")
+    if any("\ud800" <= ch <= "\udfff" for ch in text):
+        text = text.encode("utf-8", "replace").decode("utf-8")  # each lone surrogate becomes "?"
+    return text
 
 
 def _load(data: str) -> dict[str, Any]:
