@@ -99,7 +99,7 @@ M4 (RAG chat), as of 2026-12-08. The M1 items that were listed here are closed b
    - M4-AC30, local part: `test_m4_ac30_twenty_concurrent_streams_complete_and_clean_up` (`apps/api/tests/test_m4_stream.py`). Twenty streams on the scripted fake LLM all finish; a 21st user gets `CHAT_BUSY`; no database connection is held while the streams wait on the model; and no lease is left afterwards;
    - M4-AC24: `m4_ac24_chat_request_with_browser_headers_reaches_upstream_and_streams_back` (`apps/frontend/src/features/chat/chat-stream.proxy.test.ts`). The request is built by the real chat client and passed through the Pages Function with browser headers. Every client header must arrive upstream, and the event stream must come back unbuffered;
    - SEC-17 with M4-AC26: `test_m4_sec17_admin_only_admin_gets_nothing_from_another_department` (`apps/api/tests/test_m4_stream.py`).
-3. **E2E placement.** The mocked Playwright specs, chat included, are run locally and before the milestone PR, not by `ci.yml` (TEST-13). Chat joins the deployed smoke only after the Owner moves production to `enabled`.
+3. **E2E placement.** The mocked Playwright specs, chat included, are run locally and before the milestone PR, not by `ci.yml` (TEST-13). Chat joins the deployed smoke only after the Owner moves production to `enabled`. The Owner confirmed this deferral on 2026-12-12; the deployed `admin_only` checks are M4-AC20, and the non-chat smoke specs stay as they are. Local run of 2026-12-12: chat 7, admin 4, library 4, mocked smoke 2 and auth 8 (with the CHAT-18 conversion test), all passed.
 4. **Auto-deploy decision.** OPEN-27, together with OPEN-22, before the deploy trigger changes.
 
 ## Overlap with OPEN-22 (CI/CD efficiency and change policy)

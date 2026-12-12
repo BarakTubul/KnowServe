@@ -10,6 +10,8 @@ The default `pnpm --filter @knowserve/frontend e2e:auth` run uses a contract-fai
    `KS_ENV=local KS_FIREBASE_PROJECT_ID=demo-knowserve KS_FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 KS_DEMO_START_LIMIT=1000 KS_API_ALLOWED_ORIGINS=http://localhost:5199 uv run uvicorn knowserve_api.main:create_app --factory --port 8000`
 4. `E2E_REAL_API=1 pnpm --filter @knowserve/frontend e2e:auth`
 
+The CHAT-18 test (a Demo's conversation is still listed right after the conversion, with no reload) runs only against the fake, which seeds the conversation; with `E2E_REAL_API=1` it is skipped, because seeding through the real API needs a paid model call. The `firebase-auth` service in `compose.yaml` currently fails to start (the read-only `/app` mount blocks `firebase-debug.log`); until it is fixed, start the same pinned image with a writable copy of `infra/local/firebase/firebase.json`.
+
 Two flows stay `fixme` in real mode on purpose: an expired Demo (needs clock control) and the late-verification window (needs a 2-second `KS_AUTH_MAX_AGE_SECONDS`, which would break the other flows). Both are covered by backend integration tests (AUTH-16, AUTH-30).
 
 # Library flow (M2), mocked API

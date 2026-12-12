@@ -57,9 +57,10 @@ M4 did **not** do the work below. None of it is marked done. Each item names whe
 | 9 | **A meaningful chunk-size measurement** | The M4-AC32 comparison ran but is not informative: chunks are page-bound and most pages are short, so 512 and 768 give identical chunks. 512/64 is kept. No normalization, reranking or reindexing. | M6-01 (a corpus with longer pages), M6-00 | Q8, ADR 0014 |
 | 10 | **Hebrew retrieval** | Not measured. Recorded as a gap. | M6-01 (languages) | Plan section 19 item 3 |
 | 11 | **Comprehensive evaluation, the baseline report with thresholds applied, and an immutable M6 baseline** | `baseline-v1.json` is the first baseline. It stays as historical regression evidence and is not edited. | M6-02 | Plan section 10, EVAL-07, EVAL-08 |
+| 13 | **Semantic prompt-injection robustness** for injection in earlier history, requests for another department's documents and "act as Admin" | Deterministic boundary tests only (scope, retrieval, prompt structure, citation validation: `LA-16`, `LA-18` and the tests in the M4-AC16 row of `traceability.md`). No paid real-model run for these three cases. | M6-02 (evaluation) | Owner decision of 2026-12-12 |
 | 12 | **Evaluation tooling wording:** the runner and `answer_eval.py` still write "provisional" for 0.30 in new evidence files, and `scoring.PROVISIONAL_THRESHOLD` keeps its name | Left unchanged to avoid changing tool output and its tests in M4. `evaluation.md` says to read it through ADR 0014. | M6-02 (when the tooling is next changed) | This handoff |
 
-Items 1 to 11 come from the Owner's decisions or the approved plan. Item 12 is a small follow-up noted while recording ADR 0014.
+Items 1 to 11 and 13 come from the Owner's decisions or the approved plan. Item 12 is a small follow-up noted while recording ADR 0014.
 
 ### Not assigned to M6
 
@@ -72,7 +73,12 @@ Lifecycle hardening (hard delete, replace) is M5-04.
 
 ## Acceptance criteria that stay open
 
-To be written in M4-08. The current state of every criterion is in `traceability.md` (M4-EX1, 2026-12-08): 28 covered locally with CI pending, 5 partial and 3 open.
+The current state of every criterion is in `traceability.md` (M4-EX1, updated 2026-12-12): 31 covered locally with CI pending, AC30 covered locally with its production part open, AC34 partial pending the real run, and AC20, AC21 and AC35 open. Nothing has run in CI or on a deployed system. The production-only checks:
+- M4-AC20: deployed `admin_only` check through the proxy (one real question with a validated citation, nothing from another department; includes the deployed edge part of M4-AC24).
+- M4-AC30: 20 simultaneous SSE connections through Pages and Cloud Run. Mandatory before production acceptance; the local test is not evidence of deployed capacity.
+- M4-AC21: at least 10 real questions in `admin_only` for the cost measurement.
+- M4-AC34: the recorded real-model run on the stream route.
+- M4-AC35: the OpenRouter settings read back (nothing verified on 2026-12-12; the dashboard had no signed-in session).
 
 ## Steps only the Owner can approve
 
