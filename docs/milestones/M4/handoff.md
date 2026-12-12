@@ -73,12 +73,12 @@ Lifecycle hardening (hard delete, replace) is M5-04.
 
 ## Acceptance criteria that stay open
 
-The current state of every criterion is in `traceability.md` (M4-EX1, updated 2026-12-12): 31 covered locally with CI pending, AC30 covered locally with its production part open, AC34 partial pending the real run, and AC20, AC21 and AC35 open. Nothing has run in CI or on a deployed system. The production-only checks:
+The current state of every criterion is in `traceability.md` (M4-EX1, updated 2026-12-12): 31 covered locally with CI pending, AC30 covered locally with its production part open, AC34 partial pending the real run, AC35 partial (ceiling accepted, two checks open), and AC20 and AC21 open. Nothing has run in CI or on a deployed system. The production-only checks:
 - M4-AC20: deployed `admin_only` check through the proxy (one real question with a validated citation, nothing from another department; includes the deployed edge part of M4-AC24).
 - M4-AC30: 20 simultaneous SSE connections through Pages and Cloud Run. Mandatory before production acceptance; the local test is not evidence of deployed capacity.
 - M4-AC21: at least 10 real questions in `admin_only` for the cost measurement.
 - M4-AC34: the recorded real-model run on the stream route.
-- M4-AC35: the OpenRouter settings read back (nothing verified on 2026-12-12; the dashboard had no signed-in session).
+- M4-AC35: read back from Owner screenshots on 2026-12-12: 10 USD prepaid balance, automatic top-up off, one key with a 10 USD total limit. The Owner accepted 10 USD as the provider-side ceiling (the plan said 5 USD). Still open: the documentation re-read on key limits and confirming the key in Secret Manager is that key. Residual risk: if the application's own controls fail, OpenRouter can charge up to the 10 USD balance.
 
 ## Steps only the Owner can approve
 
