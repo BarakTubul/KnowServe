@@ -1,0 +1,45 @@
+#!/bin/sh
+# Pre-push secret scan: blocks a push whose new commits contain a likely secret.
+# Same scanner and version as the CI secret-scan job (gitleaks v8.21.2).
+# Enable once per clone:  git config core.hooksPath .githooks
+# It scans only the commits being pushed (as a patch on stdin), so it works in git worktrees.
+# It fails closed: with neither a local gitleaks nor a running Docker, the push is blocked.
+set -u
+
+IMAGE="zricethezav/gitleaks:v8.21.2"
+ZERO=0000000000000000000000000000000000000000
+REMOTE="${1:-origin}"
+PATCH=$(mktemp)
+trap 'rm -f "$PATCH"' EXIT
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue # deleting a remote branch: nothing to scan
+  if [ "$remote_sha" != "$ZERO" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    git log -p --no-color --no-ext-diff "$remote_sha..$local_sha" >>"$PATCH" || exit 1
+  else
+    # New branch (or unknown remote tip): every commit not already on the remote.
+    git log -p --no-color --no-ext-diff "$local_sha" --not --remotes="$REMOTE" >>"$PATCH" || exit 1
+  fi
+done
+
+[ -s "$PATCH" ] || exit 0
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks stdin --no-banner --redact <"$PATCH"
+  status=$?
+elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  MSYS_NO_PATHCONV=1 docker run --rm -i "$IMAGE" stdin --no-banner --redact <"$PATCH"
+  status=$?
+else
+  echo "pre-push: no gitleaks and Docker is not running, so the secret scan cannot run. Push blocked." >&2
+  echo "pre-push: install gitleaks or start Docker Desktop, then push again." >&2
+  exit 1
+fi
+
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: gitleaks reported a possible secret in the commits above (or could not run). Push blocked." >&2
+  echo "pre-push: remove the secret and rewrite the unpushed commits; a revoked real key must still be rotated." >&2
+  echo "pre-push: for a verified false positive, add 'gitleaks:allow' as a comment on that line." >&2
+  exit 1
+fi
+exit 0
