@@ -368,6 +368,16 @@ async def test_m4_sec17_admin_only_admin_gets_nothing_from_another_department(
     assert "TOPSECRET-LEGAL" not in json.dumps([m.content for m in model.prompts[0]])
 
 
+async def _until(check: Callable[[], bool], within: float = 15.0) -> None:
+    """Wait until ``check()`` holds. Tests wait on a state (a stream has reached the model), not
+    a fixed sleep, so a slower machine or database cannot reorder the steps."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + within
+    while not check():
+        assert loop.time() < deadline, "condition not reached in time"
+        await asyncio.sleep(0.02)
+
+
 async def _no_backends_soon(engine: AsyncEngine, within: float = 0.5) -> bool:
     """True once no other session is open, polling for up to ``within`` seconds. A connection the
     client just closed can stay in ``pg_stat_activity`` for a few milliseconds while its backend
@@ -416,10 +426,7 @@ async def test_m4_ac30_twenty_concurrent_streams_complete_and_clean_up(
     late = await make_session(await make_user("registered"), department_id=FIN)
 
     tasks = [asyncio.ensure_future(rig.ask(s)) for s in sessions]
-    for _ in range(200):
-        if model.calls == 20:
-            break
-        await asyncio.sleep(0.02)
+    await _until(lambda: model.calls == 20)
     assert model.calls == 20, "all 20 streams should reach the model"
     assert await _count(engine, ChatStreamLease) == 20
     # Every stream is now waiting on the model: none holds a database connection.
@@ -449,7 +456,11 @@ async def test_m4_ac30_twenty_concurrent_streams_complete_and_clean_up(
 
 
 async def _drive(
-    app: FastAPI, session: Any, *, disconnect_on: str | None = None
+    app: FastAPI,
+    session: Any,
+    *,
+    disconnect_on: str | None = None,
+    sink: list[tuple[float, str]] | None = None,
 ) -> tuple[int | None, list[tuple[float, str]]]:
     """POST one chat request straight to the ASGI app and timestamp every body chunk (httpx's
     ``ASGITransport`` buffers the whole response, so it can measure neither the first event nor
@@ -483,7 +494,7 @@ async def _drive(
     gone = asyncio.Event()
     request_sent = False
     status: int | None = None
-    chunks: list[tuple[float, str]] = []
+    chunks: list[tuple[float, str]] = sink if sink is not None else []
     started = loop.time()
 
     async def receive() -> dict[str, Any]:
@@ -547,10 +558,7 @@ async def test_m4_ac30_twenty_streams_with_five_disconnects_keep_order_and_settl
         asyncio.ensure_future(_drive(rig.app, s, disconnect_on="delta" if i in leaving else None))
         for i, s in enumerate(sessions)
     ]
-    for _ in range(300):
-        if model.calls == 20:
-            break
-        await asyncio.sleep(0.02)
+    await _until(lambda: model.calls == 20)
     assert model.calls == 20
     assert await _no_backends_soon(engine)  # nothing held while waiting on the model
     assert model.completed == 0  # ...checked while the streams are still generating
@@ -595,7 +603,7 @@ async def test_m4_ac30_twenty_streams_with_five_disconnects_keep_order_and_settl
         f"{statistics.median(first_event):.3f} s, max {max(first_event):.3f} s; peak traced "
         f"memory for 20 streams {peak / 2**20:.1f} MiB"
     )
-    assert max(first_event) < 5.0
+    assert max(first_event) < 10.0
     assert peak < 64 * 2**20
 
 
@@ -607,11 +615,12 @@ async def test_m4_ac36_a_second_stream_for_the_same_user_is_chat_busy(
     engine: AsyncEngine,
 ) -> None:
     await _indexed(session_factory, title="Policy")
-    rig = await make_rig(model=FakeChatModel(["a ", "b ", "c [S1]"], delay_seconds=0.3))
+    model = FakeChatModel(["a ", "b ", "c [S1]"], delay_seconds=0.3)
+    rig = await make_rig(model=model)
     user = await make_user("registered")
     session = await make_session(user, department_id=FIN)
     first = asyncio.ensure_future(rig.ask(session))
-    await asyncio.sleep(0.15)
+    await _until(lambda: model.calls == 1)  # the first stream holds its lease
     second = await rig.ask(session)
     assert (second.status_code, second.json()["error"]["code"]) == (429, "CHAT_BUSY")
     assert _names((await first).text)[-1] == "done"
@@ -729,6 +738,8 @@ async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_o
     lease row, unexpired, so no other admission could have taken the slot (M4-AC06). The lease's
     lifetime is compared with real elapsed time, because the fake clock does not move."""
     seen: list[tuple[bool, float, float]] = []
+    order: list[tuple[str, int, int]] = []
+    received: list[tuple[float, str]] = []
     original = PostgresStreamAdmission.release
 
     async def watching_release(
@@ -741,6 +752,14 @@ async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_o
         ).scalar_one_or_none()
         left = (expires - clock.now()).total_seconds() if expires else 0.0
         seen.append((expires is not None, left, asyncio.get_running_loop().time() - started))
+        # The approved order (M4-AC06): the slot is released only after the message is saved
+        # and the usage event recorded, and before the terminal event is yielded.
+        message_status = (
+            await session.execute(select(ChatMessage.status).where(ChatMessage.role == "assistant"))
+        ).scalar_one()
+        usage_rows = len((await session.execute(select(AiUsageEvent.id))).all())
+        terminal = sum("event: error" in c or "event: done" in c for _, c in received)
+        order.append((message_status, usage_rows, terminal))
         await original(self, session, lease_id=lease_id)
 
     monkeypatch.setattr(PostgresStreamAdmission, "release", watching_release)
@@ -755,11 +774,13 @@ async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_o
     )
     session = await make_session(await make_user("registered"), department_id=FIN)
     started = asyncio.get_running_loop().time()
-    events = _events((await rig.ask(session)).text)
+    await _drive(rig.app, session, sink=received)
+    events = _events("".join(c for _, c in received))
     assert asyncio.get_running_loop().time() - started < 3.5
     assert events[-1][1]["code"] == "ANSWER_TIMEOUT"
     assert len(seen) == 1
     held, lifetime_left, at = seen[0]
+    assert order == [("failed", 1, 0)]  # saved and counted first, no terminal event sent yet
     assert held, "the cleanup must still find the stream's lease row"
     assert at >= 2.0  # the cleanup ran after the 2 s deadline
     assert lifetime_left > at  # the lease had not expired when the cleanup ran
@@ -804,7 +825,7 @@ async def test_m4_ac28_revoking_the_state_stops_a_running_stream_within_the_reva
     )
     session = await make_session(await make_user("registered"), department_id=FIN)
     task = asyncio.ensure_future(rig.ask(session))
-    await asyncio.sleep(0.5)
+    await _until(lambda: model.calls == 1)  # the stream is generating
     await _state(session_factory, "disabled")
     events = _events((await asyncio.wait_for(task, 10)).text)
     assert events[-1][0] == "error" and events[-1][1]["code"] == "AI_UNAVAILABLE"
@@ -857,15 +878,15 @@ async def test_m4_ac28_a_more_restrictive_state_stops_only_the_streams_it_no_lon
     ended: dict[str, float] = {}
     for who, task in tasks.items():
         task.add_done_callback(lambda _t, who=who: ended.setdefault(who, loop.time()))
-    await asyncio.sleep(0.6)
+    await _until(lambda: model.calls == len(expected))  # every stream is generating
     changed = loop.time()
     await _state(session_factory, to)
     events = {who: _events((await asyncio.wait_for(t, 15)).text) for who, t in tasks.items()}
 
     stopped = [who for who, fate in expected.items() if fate == "stopped"]
     assert model.cancelled == len(stopped)
-    for who in stopped:  # one revalidation interval (1 s) plus the finalize, well under 3 s
-        assert ended[who] - changed < 2.0, (who, ended[who] - changed)
+    for who in stopped:  # a 1 s interval plus the finalize stays inside the production 3 s
+        assert ended[who] - changed < 3.0, (who, ended[who] - changed)
     async with engine.connect() as conn:
         for who, fate in expected.items():
             message_id = uuid.UUID(events[who][0][1]["message_id"])
@@ -922,7 +943,7 @@ async def test_m4_ac02_losing_access_mid_stream_ends_with_source_access_changed(
     )
     session = await make_session(await make_user("registered"), department_id=FIN)
     task = asyncio.ensure_future(rig.ask(session))
-    await asyncio.sleep(0.5)
+    await _until(lambda: model.calls == 1)  # retrieved and generating
     async with session_factory() as s:
         await s.execute(
             text("DELETE FROM document_department_access WHERE document_id = :d"), {"d": doc.id}

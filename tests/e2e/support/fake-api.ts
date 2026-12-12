@@ -55,6 +55,8 @@ export class FakeApi {
   freshnessSeconds = 300;
   readonly users = new Map<string, User>(); // by Firebase uid
   readonly calls: string[] = [];
+  /** Saved conversations by internal users.id, as the chat tables hang off users.id (CHAT-18). */
+  readonly conversations = new Map<string, { id: string; title: string; departmentId: string }[]>();
   private session: Session | null = null;
 
   async install(page: Page): Promise<void> {
@@ -66,6 +68,13 @@ export class FakeApi {
     const user = this.currentUser();
     if (user) user.demoExpired = true;
     this.session = null;
+  }
+
+  /** Stores a conversation for an internal user id, the way an earlier chat turn would have. */
+  addConversation(userId: string, departmentId: string, title: string): void {
+    const list = this.conversations.get(userId) ?? [];
+    list.push({ id: randomUUID(), title, departmentId });
+    this.conversations.set(userId, list);
   }
 
   userByEmail(email: string): User | undefined {
@@ -222,6 +231,22 @@ export class FakeApi {
         if (!department) return this.error(route, 422, 'VALIDATION_ERROR');
         user.departmentId = department.id;
         return this.json(route, this.identity(user, this.session));
+      }
+      case 'GET /v1/chat/status':
+        if (!this.session) return this.error(route, 401, 'UNAUTHENTICATED');
+        return this.json(route, { available: true, reason: 'ok', remaining_today: 19, limit: 20 });
+      case 'GET /v1/conversations': {
+        const user = this.currentUser();
+        if (!user) return this.error(route, 401, 'UNAUTHENTICATED');
+        const items = (this.conversations.get(user.id) ?? [])
+          .filter((c) => c.departmentId === user.departmentId)
+          .map((c) => ({
+            id: c.id,
+            title: c.title,
+            created_at: '2026-11-20T09:00:00Z',
+            updated_at: '2026-11-20T09:00:00Z',
+          }));
+        return this.json(route, { items, has_more: false, next_cursor: null });
       }
       default:
         return this.error(route, 404, 'NOT_FOUND');

@@ -790,7 +790,13 @@ async def run_revoke_during_stream(ctx: Context) -> Outcome:
     rig = await ctx.open_rig(model, **FAST_REVALIDATION)
     try:
         task = asyncio.ensure_future(rig.ask(sample.question))
-        await asyncio.sleep(0.5)
+        # Revoke once the stream is generating, not after a fixed sleep: on a slow database the
+        # retrieval could otherwise run after the revocation and take the not-found path.
+        for _ in range(750):
+            if model.calls:
+                break
+            await asyncio.sleep(0.02)
+        judge.expect(model.calls == 1, "precondition: the stream reached the model")
         await revoke_access(
             ctx.factory, ctx.built, document_keys=sample.forbidden_sources, department="finance"
         )
