@@ -67,7 +67,7 @@ M4-EX1: every criterion now has local evidence or a named gap, and the Owner dec
 - **CI (M4-EX2):** no CI run on this branch. Needs a push and a PR, both Owner-approved.
 - **Production (M4-EX4):** migration `0005`, the keys, the deploy, then M4-AC20 (with the deployed proxy check of M4-AC24) and the production part of M4-AC30.
 - **Paid provider:** M4-AC21 and the real stream-route run of M4-AC34. No paid AC16 run in M4 (Owner decision).
-- **Owner actions and approvals:** M4-AC35 before activation; the alert rule proposed in `../../backend/monitoring.md`; the independent reviews (M4-EX3); the milestone PR (M4-EX8).
+- **Owner actions and approvals:** M4-AC35 before activation; the alert rule proposed in `../../backend/monitoring.md`; the independent reviews (M4-EX3: done 2026-12-12, no Critical or High; five Medium findings await the Owner's fix-or-accept decision, `ex3-reviews.md`); the milestone PR (M4-EX8).
 
 ### Local gaps
 The local test gaps of 2026-12-08 were closed by tests the same day. The five Owner decisions of 2026-12-12 are applied:
