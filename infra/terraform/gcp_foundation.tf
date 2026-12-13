@@ -107,6 +107,9 @@ locals {
     "database-url", "migration-database-url", "qstash-token", "qstash-current-signing-key",
     "qstash-next-signing-key", "proxy-shared-secret", "r2-access-key-id", "r2-secret-access-key",
     "ip-hash-pepper", "r2-worker-access-key-id", "r2-worker-secret-access-key", "openai-api-key",
+    # M4 (Q6, M4-09 stage 1): the API's OpenRouter key. Same rule as above: never remove this id
+    # once the container holds a version; roll back by removing only the reference.
+    "openrouter-api-key",
   ]
 
   # Which runtime account may read which secret.
@@ -122,11 +125,15 @@ locals {
     "r2-access-key-id"     = { api = true, worker = false }
     "r2-secret-access-key" = { api = true, worker = false }
     "ip-hash-pepper"       = { api = true, worker = false }
-    # M3: the Worker's own read-only R2 token and the OpenAI key. Worker only: the API neither
-    # reads objects as the Worker does nor calls OpenAI (docs/contracts/config-and-deploy.md).
+    # M3: the Worker's own read-only R2 token. Worker only: the API does not read objects as the
+    # Worker does (docs/contracts/config-and-deploy.md). The OpenAI key is shared since M4, below.
     "r2-worker-access-key-id"     = { api = false, worker = true }
     "r2-worker-secret-access-key" = { api = false, worker = true }
-    "openai-api-key"              = { api = false, worker = true }
+    # M4 (Q6): chat embeds the question in the API, so the API may read the existing OpenAI key as
+    # well (the Worker keeps reading it). Reading is granted at stage 1; the environment binding
+    # only at stage 2 (chat_secrets_bound). The OpenRouter key is API only.
+    "openai-api-key"     = { api = true, worker = true }
+    "openrouter-api-key" = { api = true, worker = false }
   }
 }
 

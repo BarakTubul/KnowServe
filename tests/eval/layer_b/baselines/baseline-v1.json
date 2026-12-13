@@ -1,0 +1,2403 @@
+{
+  "baseline": {
+    "status": "candidate: accepted only after the Owner's sample review and ADR 0014",
+    "version": 1
+  },
+  "baseline_eligible": true,
+  "conclusions": {
+    "recall_at_k_spread_across_uniform_sizes_at_reference": 0.0,
+    "reference_threshold": "0.30",
+    "selection": "none: no threshold is recommended or selected here. The owner decides from the individual metrics after the ground truth is reviewed and the real-embedding benchmark has run (ADR 0014).",
+    "thresholds_swept": [
+      "0.15",
+      "0.20",
+      "0.25",
+      "0.30",
+      "0.35",
+      "0.40",
+      "0.45",
+      "0.50"
+    ]
+  },
+  "configs": {
+    "mixed": {
+      "chunk_overlaps": {
+        "eng-incident-response": 32,
+        "eng-oncall-runbook": 64,
+        "fin-budget-process": 96,
+        "fin-travel-2024": 32,
+        "fin-travel-2025": 64,
+        "hr-handbook": 96,
+        "hr-leave-policy": 32,
+        "hr-onboarding": 64,
+        "legal-contract-approval": 96,
+        "legal-nda-template": 32,
+        "sales-discount-policy": 64
+      },
+      "chunk_sizes": {
+        "eng-incident-response": 256,
+        "eng-oncall-runbook": 512,
+        "fin-budget-process": 768,
+        "fin-travel-2024": 256,
+        "fin-travel-2025": 512,
+        "hr-handbook": 768,
+        "hr-leave-policy": 256,
+        "hr-onboarding": 512,
+        "legal-contract-approval": 768,
+        "legal-nda-template": 256,
+        "sales-discount-policy": 512
+      },
+      "chunks": 56,
+      "mean_chunk_tokens": 97.57142857142857,
+      "thresholds": {
+        "0.15": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 505.54411764705884,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.1111111111111111,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.31111111111111117,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.20": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 505.54411764705884,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.1111111111111111,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.31111111111111117,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.25": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 475.0882352941176,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.1111111111111111,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.31740740740740747,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.30": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 429.05882352941177,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.1111111111111111,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.3703703703703704,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.9285714285714286
+        },
+        "0.35": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 349.8382352941176,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.1111111111111111,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.4507407407407406,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.8571428571428571
+        },
+        "0.40": {
+          "context_coverage": 0.9333333333333333,
+          "context_tokens_per_question": 244.4264705882353,
+          "doc_recall_at_k": 0.9444444444444444,
+          "duplicate_share": 0.1111111111111111,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.9277777777777778,
+          "precision_at_k": 0.5485185185185185,
+          "recall_at_k": 0.9333333333333333,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.5
+        },
+        "0.45": {
+          "context_coverage": 0.8481481481481481,
+          "context_tokens_per_question": 169.63235294117646,
+          "doc_recall_at_k": 0.9,
+          "duplicate_share": 0.06666666666666667,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8666666666666667,
+          "precision_at_k": 0.5985185185185184,
+          "recall_at_k": 0.8481481481481481,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.42857142857142855
+        },
+        "0.50": {
+          "context_coverage": 0.7555555555555555,
+          "context_tokens_per_question": 106.82352941176471,
+          "doc_recall_at_k": 0.8111111111111111,
+          "duplicate_share": 0.022222222222222223,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8,
+          "precision_at_k": 0.6525925925925926,
+          "recall_at_k": 0.7555555555555555,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.35714285714285715
+        }
+      }
+    },
+    "uniform-256": {
+      "chunk_overlaps": {
+        "eng-incident-response": 32,
+        "eng-oncall-runbook": 32,
+        "fin-budget-process": 32,
+        "fin-travel-2024": 32,
+        "fin-travel-2025": 32,
+        "hr-handbook": 32,
+        "hr-leave-policy": 32,
+        "hr-onboarding": 32,
+        "legal-contract-approval": 32,
+        "legal-nda-template": 32,
+        "sales-discount-policy": 32
+      },
+      "chunk_sizes": {
+        "eng-incident-response": 256,
+        "eng-oncall-runbook": 256,
+        "fin-budget-process": 256,
+        "fin-travel-2024": 256,
+        "fin-travel-2025": 256,
+        "hr-handbook": 256,
+        "hr-leave-policy": 256,
+        "hr-onboarding": 256,
+        "legal-contract-approval": 256,
+        "legal-nda-template": 256,
+        "sales-discount-policy": 256
+      },
+      "chunks": 58,
+      "mean_chunk_tokens": 94.20689655172414,
+      "thresholds": {
+        "0.15": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 470.52941176470586,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.15555555555555556,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.31555555555555564,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.20": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 470.52941176470586,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.15555555555555556,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.31555555555555564,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.25": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 451.0882352941176,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.15555555555555556,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.31888888888888894,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.30": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 403.13235294117646,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.13333333333333333,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.3748148148148149,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.9285714285714286
+        },
+        "0.35": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 338.11764705882354,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.13333333333333333,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.4540740740740739,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.8571428571428571
+        },
+        "0.40": {
+          "context_coverage": 0.9333333333333333,
+          "context_tokens_per_question": 242.5,
+          "doc_recall_at_k": 0.9444444444444444,
+          "duplicate_share": 0.13333333333333333,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.9277777777777778,
+          "precision_at_k": 0.5499999999999999,
+          "recall_at_k": 0.9333333333333333,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.5
+        },
+        "0.45": {
+          "context_coverage": 0.8592592592592592,
+          "context_tokens_per_question": 169.05882352941177,
+          "doc_recall_at_k": 0.9,
+          "duplicate_share": 0.08888888888888889,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8777777777777778,
+          "precision_at_k": 0.6133333333333333,
+          "recall_at_k": 0.8592592592592592,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.42857142857142855
+        },
+        "0.50": {
+          "context_coverage": 0.7888888888888889,
+          "context_tokens_per_question": 111.45588235294117,
+          "doc_recall_at_k": 0.8333333333333334,
+          "duplicate_share": 0.022222222222222223,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8222222222222222,
+          "precision_at_k": 0.6748148148148149,
+          "recall_at_k": 0.7888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.35714285714285715
+        }
+      }
+    },
+    "uniform-512": {
+      "chunk_overlaps": {
+        "eng-incident-response": 64,
+        "eng-oncall-runbook": 64,
+        "fin-budget-process": 64,
+        "fin-travel-2024": 64,
+        "fin-travel-2025": 64,
+        "hr-handbook": 64,
+        "hr-leave-policy": 64,
+        "hr-onboarding": 64,
+        "legal-contract-approval": 64,
+        "legal-nda-template": 64,
+        "sales-discount-policy": 64
+      },
+      "chunk_sizes": {
+        "eng-incident-response": 512,
+        "eng-oncall-runbook": 512,
+        "fin-budget-process": 512,
+        "fin-travel-2024": 512,
+        "fin-travel-2025": 512,
+        "hr-handbook": 512,
+        "hr-leave-policy": 512,
+        "hr-onboarding": 512,
+        "legal-contract-approval": 512,
+        "legal-nda-template": 512,
+        "sales-discount-policy": 512
+      },
+      "chunks": 55,
+      "mean_chunk_tokens": 99.34545454545454,
+      "thresholds": {
+        "0.15": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 520.8823529411765,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.30222222222222234,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.20": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 520.8823529411765,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.30222222222222234,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.25": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 485.7647058823529,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.30851851851851864,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.30": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 440.0147058823529,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.3614814814814815,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.9285714285714286
+        },
+        "0.35": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 360.79411764705884,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.4418518518518518,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.8571428571428571
+        },
+        "0.40": {
+          "context_coverage": 0.9333333333333333,
+          "context_tokens_per_question": 252.38235294117646,
+          "doc_recall_at_k": 0.9444444444444444,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.9277777777777778,
+          "precision_at_k": 0.5418518518518518,
+          "recall_at_k": 0.9333333333333333,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.5
+        },
+        "0.45": {
+          "context_coverage": 0.8481481481481481,
+          "context_tokens_per_question": 177.2941176470588,
+          "doc_recall_at_k": 0.9,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8666666666666667,
+          "precision_at_k": 0.5977777777777777,
+          "recall_at_k": 0.8481481481481481,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.42857142857142855
+        },
+        "0.50": {
+          "context_coverage": 0.7555555555555555,
+          "context_tokens_per_question": 111.48529411764706,
+          "doc_recall_at_k": 0.8111111111111111,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8,
+          "precision_at_k": 0.6648148148148149,
+          "recall_at_k": 0.7555555555555555,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.35714285714285715
+        }
+      }
+    },
+    "uniform-768": {
+      "chunk_overlaps": {
+        "eng-incident-response": 96,
+        "eng-oncall-runbook": 96,
+        "fin-budget-process": 96,
+        "fin-travel-2024": 96,
+        "fin-travel-2025": 96,
+        "hr-handbook": 96,
+        "hr-leave-policy": 96,
+        "hr-onboarding": 96,
+        "legal-contract-approval": 96,
+        "legal-nda-template": 96,
+        "sales-discount-policy": 96
+      },
+      "chunk_sizes": {
+        "eng-incident-response": 768,
+        "eng-oncall-runbook": 768,
+        "fin-budget-process": 768,
+        "fin-travel-2024": 768,
+        "fin-travel-2025": 768,
+        "hr-handbook": 768,
+        "hr-leave-policy": 768,
+        "hr-onboarding": 768,
+        "legal-contract-approval": 768,
+        "legal-nda-template": 768,
+        "sales-discount-policy": 768
+      },
+      "chunks": 55,
+      "mean_chunk_tokens": 99.34545454545454,
+      "thresholds": {
+        "0.15": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 520.8823529411765,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.30222222222222234,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.20": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 520.8823529411765,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.30222222222222234,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.25": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 485.7647058823529,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.30851851851851864,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 1.0
+        },
+        "0.30": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 440.0147058823529,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.3614814814814815,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.9285714285714286
+        },
+        "0.35": {
+          "context_coverage": 0.9888888888888889,
+          "context_tokens_per_question": 360.79411764705884,
+          "doc_recall_at_k": 1.0,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.95,
+          "precision_at_k": 0.4418518518518518,
+          "recall_at_k": 0.9888888888888889,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.8571428571428571
+        },
+        "0.40": {
+          "context_coverage": 0.9333333333333333,
+          "context_tokens_per_question": 252.38235294117646,
+          "doc_recall_at_k": 0.9444444444444444,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.9277777777777778,
+          "precision_at_k": 0.5418518518518518,
+          "recall_at_k": 0.9333333333333333,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.5
+        },
+        "0.45": {
+          "context_coverage": 0.8481481481481481,
+          "context_tokens_per_question": 177.2941176470588,
+          "doc_recall_at_k": 0.9,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8666666666666667,
+          "precision_at_k": 0.5977777777777777,
+          "recall_at_k": 0.8481481481481481,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.42857142857142855
+        },
+        "0.50": {
+          "context_coverage": 0.7555555555555555,
+          "context_tokens_per_question": 111.48529411764706,
+          "doc_recall_at_k": 0.8111111111111111,
+          "duplicate_share": 0.0,
+          "leak_details": [],
+          "leaks": 0,
+          "mrr": 0.8,
+          "precision_at_k": 0.6648148148148149,
+          "recall_at_k": 0.7555555555555555,
+          "samples_with_expected": 45,
+          "unanswerable_with_chunks": 0.35714285714285715
+        }
+      }
+    }
+  },
+  "generated_at": "2026-11-27T12:43:53Z",
+  "kind": "layer-b-benchmark",
+  "limits": [
+    "A small fictional English corpus of about 11 documents and 68 questions. No scanned documents and no Hebrew measurement. Retrieval only: no chat model, no citation or answer quality (real-model answers are a separate, human-reviewed check, ``answer_eval.py``). The ground truth is verified by Claude Code only until the independent reviewer and the Owner's sample have recorded a result. DEF-01's wider corpus design stays deferred.",
+    "Overlap is one eighth of the chunk size (32, 64, 96 tokens). The sizes are page-bound, so a page shorter than the chunk size is one chunk whatever the setting.",
+    "The sweep reuses one retrieval with no similarity floor and applies each threshold to it. That equals the SQL threshold because the retriever orders by distance before it cuts."
+  ],
+  "metric_classes": {
+    "context_coverage": "primary",
+    "context_tokens_per_question": "diagnostic",
+    "doc_recall_at_k": "diagnostic",
+    "duplicate_share": "diagnostic",
+    "mrr": "diagnostic",
+    "precision_at_k": "diagnostic",
+    "recall_at_k": "primary",
+    "unanswerable_with_chunks": "diagnostic"
+  },
+  "per_case_at_reference_threshold": {
+    "mixed": {
+      "LB-01": [
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#3"
+      ],
+      "LB-02": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4"
+      ],
+      "LB-03": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1"
+      ],
+      "LB-04": [
+        "hr-handbook#3",
+        "hr-handbook#4",
+        "hr-handbook#20",
+        "hr-onboarding#2",
+        "hr-handbook#6"
+      ],
+      "LB-05": [
+        "hr-handbook#4",
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#3",
+        "hr-handbook#5"
+      ],
+      "LB-06": [
+        "hr-handbook#5",
+        "hr-handbook#4",
+        "hr-handbook#14",
+        "hr-handbook#13",
+        "hr-handbook#3"
+      ],
+      "LB-07": [
+        "hr-handbook#8"
+      ],
+      "LB-08": [
+        "hr-handbook#10",
+        "eng-incident-response#3",
+        "hr-handbook#5",
+        "hr-handbook#7",
+        "hr-onboarding#2"
+      ],
+      "LB-09": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#4",
+        "hr-leave-policy#1",
+        "hr-leave-policy#3"
+      ],
+      "LB-10": [
+        "hr-handbook#12",
+        "hr-handbook#16",
+        "hr-handbook#13",
+        "hr-onboarding#3",
+        "hr-handbook#19"
+      ],
+      "LB-11": [
+        "hr-handbook#14",
+        "hr-handbook#13"
+      ],
+      "LB-12": [
+        "hr-handbook#7",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#3"
+      ],
+      "LB-13": [
+        "hr-onboarding#4",
+        "legal-nda-template#3",
+        "hr-handbook#15",
+        "hr-onboarding#3",
+        "hr-handbook#10"
+      ],
+      "LB-14": [
+        "hr-onboarding#2",
+        "hr-handbook#5",
+        "hr-onboarding#1",
+        "hr-onboarding#4",
+        "hr-handbook#10"
+      ],
+      "LB-15": [
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#4",
+        "fin-travel-2024#3",
+        "hr-handbook#13"
+      ],
+      "LB-16": [
+        "fin-budget-process#2",
+        "legal-contract-approval#3",
+        "fin-budget-process#1",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2"
+      ],
+      "LB-17": [
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-18": [
+        "legal-nda-template#3",
+        "legal-nda-template#2",
+        "legal-nda-template#1",
+        "legal-contract-approval#2",
+        "hr-handbook#9"
+      ],
+      "LB-19": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-nda-template#3",
+        "legal-nda-template#4",
+        "legal-contract-approval#2"
+      ],
+      "LB-20": [
+        "sales-discount-policy#3",
+        "sales-discount-policy#1",
+        "sales-discount-policy#2",
+        "hr-handbook#14"
+      ],
+      "LB-21": [
+        "legal-contract-approval#3",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2",
+        "sales-discount-policy#1",
+        "sales-discount-policy#3"
+      ],
+      "LB-22": [
+        "sales-discount-policy#3",
+        "legal-contract-approval#2",
+        "sales-discount-policy#1",
+        "hr-handbook#6",
+        "fin-budget-process#2"
+      ],
+      "LB-23": [
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#1",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-24": [
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#2",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1"
+      ],
+      "LB-25": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4",
+        "fin-travel-2024#3"
+      ],
+      "LB-26": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#2",
+        "fin-travel-2024#3"
+      ],
+      "LB-27": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-onboarding#3",
+        "hr-onboarding#1",
+        "hr-handbook#15"
+      ],
+      "LB-28": [
+        "hr-handbook#16",
+        "hr-handbook#12"
+      ],
+      "LB-29": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2"
+      ],
+      "LB-30": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#18"
+      ],
+      "LB-31": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "hr-handbook#18",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1"
+      ],
+      "LB-32": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#1"
+      ],
+      "LB-33": [
+        "eng-oncall-runbook#3",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2"
+      ],
+      "LB-34": [
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-35": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "fin-budget-process#2",
+        "fin-budget-process#1"
+      ],
+      "LB-36": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "legal-nda-template#1"
+      ],
+      "LB-37": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-handbook#10",
+        "hr-handbook#4",
+        "hr-handbook#20"
+      ],
+      "LB-38": [
+        "legal-contract-approval#1",
+        "legal-nda-template#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "legal-nda-template#2"
+      ],
+      "LB-39": [
+        "eng-incident-response#3",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2"
+      ],
+      "LB-40": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "legal-contract-approval#1",
+        "fin-budget-process#2",
+        "sales-discount-policy#2"
+      ],
+      "LB-41": [
+        "hr-handbook#19",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-onboarding#2"
+      ],
+      "LB-42": [
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#9",
+        "sales-discount-policy#2",
+        "fin-travel-2025#3"
+      ],
+      "LB-43": [
+        "hr-onboarding#2",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "hr-handbook#14",
+        "hr-handbook#11"
+      ],
+      "LB-44": [
+        "hr-handbook#9",
+        "legal-contract-approval#2",
+        "hr-handbook#20",
+        "legal-contract-approval#1",
+        "legal-contract-approval#3"
+      ],
+      "LB-45": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-onboarding#4",
+        "hr-handbook#4",
+        "hr-onboarding#1"
+      ],
+      "LB-46": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#5"
+      ],
+      "LB-47": [
+        "sales-discount-policy#2",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3"
+      ],
+      "LB-48": [
+        "hr-handbook#12",
+        "hr-handbook#13",
+        "hr-handbook#16"
+      ],
+      "LB-49": [],
+      "LB-50": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#9",
+        "hr-leave-policy#1"
+      ],
+      "LB-51": [
+        "hr-handbook#16",
+        "hr-handbook#8",
+        "hr-leave-policy#3",
+        "fin-travel-2024#3",
+        "fin-travel-2025#1"
+      ],
+      "LB-52": [
+        "hr-handbook#5"
+      ],
+      "LB-53": [
+        "hr-handbook#5",
+        "hr-handbook#14",
+        "hr-handbook#15",
+        "hr-handbook#10",
+        "hr-handbook#11"
+      ],
+      "LB-54": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3",
+        "sales-discount-policy#2"
+      ],
+      "LB-55": [
+        "hr-handbook#4",
+        "hr-handbook#17",
+        "hr-handbook#5",
+        "hr-handbook#3"
+      ],
+      "LB-56": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#14",
+        "hr-leave-policy#1"
+      ],
+      "LB-57": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#2",
+        "fin-travel-2025#2",
+        "fin-travel-2024#1"
+      ],
+      "LB-58": [
+        "eng-oncall-runbook#1"
+      ],
+      "LB-59": [
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#3",
+        "hr-handbook#3",
+        "eng-incident-response#2",
+        "hr-handbook#13"
+      ],
+      "LB-60": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#3",
+        "legal-contract-approval#1"
+      ],
+      "LB-61": [
+        "sales-discount-policy#2"
+      ],
+      "LB-62": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3"
+      ],
+      "LB-63": [
+        "hr-handbook#17",
+        "hr-handbook#3",
+        "hr-handbook#9",
+        "hr-handbook#6",
+        "hr-handbook#5"
+      ],
+      "LB-64": [
+        "hr-handbook#14",
+        "hr-onboarding#3",
+        "hr-handbook#19",
+        "hr-handbook#16",
+        "hr-onboarding#4"
+      ],
+      "LB-65": [],
+      "LB-66": [
+        "sales-discount-policy#3",
+        "hr-handbook#5",
+        "sales-discount-policy#1",
+        "hr-handbook#11"
+      ],
+      "LB-67": [
+        "legal-nda-template#3",
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#4"
+      ],
+      "LB-68": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-budget-process#2",
+        "fin-travel-2025#1",
+        "fin-budget-process#1"
+      ]
+    },
+    "uniform-256": {
+      "LB-01": [
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#3"
+      ],
+      "LB-02": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4"
+      ],
+      "LB-03": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1"
+      ],
+      "LB-04": [
+        "hr-handbook#3",
+        "hr-handbook#4",
+        "hr-handbook#20",
+        "hr-handbook#6",
+        "hr-onboarding#4"
+      ],
+      "LB-05": [
+        "hr-handbook#4",
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#3",
+        "hr-handbook#5"
+      ],
+      "LB-06": [
+        "hr-handbook#5",
+        "hr-handbook#4",
+        "hr-handbook#14",
+        "hr-handbook#13",
+        "hr-handbook#3"
+      ],
+      "LB-07": [
+        "hr-handbook#8"
+      ],
+      "LB-08": [
+        "hr-handbook#10",
+        "eng-incident-response#3",
+        "hr-handbook#5",
+        "hr-handbook#9",
+        "hr-handbook#7"
+      ],
+      "LB-09": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#4",
+        "hr-leave-policy#1",
+        "hr-leave-policy#3"
+      ],
+      "LB-10": [
+        "hr-handbook#12",
+        "hr-handbook#16",
+        "hr-handbook#13",
+        "hr-onboarding#3",
+        "hr-handbook#19"
+      ],
+      "LB-11": [
+        "hr-handbook#14",
+        "hr-handbook#13"
+      ],
+      "LB-12": [
+        "hr-handbook#7",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#3"
+      ],
+      "LB-13": [
+        "hr-onboarding#4",
+        "hr-handbook#9",
+        "legal-nda-template#3",
+        "hr-handbook#15",
+        "hr-onboarding#3"
+      ],
+      "LB-14": [
+        "hr-onboarding#2",
+        "hr-handbook#5",
+        "hr-onboarding#2",
+        "hr-onboarding#1",
+        "hr-onboarding#4"
+      ],
+      "LB-15": [
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#4",
+        "fin-travel-2024#3",
+        "hr-handbook#13"
+      ],
+      "LB-16": [
+        "fin-budget-process#2",
+        "legal-contract-approval#3",
+        "fin-budget-process#1",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2"
+      ],
+      "LB-17": [
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-18": [
+        "legal-nda-template#3",
+        "legal-nda-template#2",
+        "legal-nda-template#1",
+        "hr-handbook#9",
+        "legal-contract-approval#2"
+      ],
+      "LB-19": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-nda-template#3",
+        "legal-nda-template#4",
+        "legal-contract-approval#2"
+      ],
+      "LB-20": [
+        "sales-discount-policy#3",
+        "sales-discount-policy#1",
+        "sales-discount-policy#2",
+        "hr-handbook#14"
+      ],
+      "LB-21": [
+        "legal-contract-approval#3",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2",
+        "sales-discount-policy#1",
+        "sales-discount-policy#3"
+      ],
+      "LB-22": [
+        "sales-discount-policy#3",
+        "legal-contract-approval#2",
+        "sales-discount-policy#1",
+        "hr-handbook#6",
+        "fin-budget-process#2"
+      ],
+      "LB-23": [
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#1",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-24": [
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#2",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1"
+      ],
+      "LB-25": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4",
+        "fin-travel-2024#3"
+      ],
+      "LB-26": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#2",
+        "fin-travel-2024#3"
+      ],
+      "LB-27": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-onboarding#3",
+        "hr-onboarding#1",
+        "hr-handbook#15"
+      ],
+      "LB-28": [
+        "hr-handbook#16",
+        "hr-handbook#12"
+      ],
+      "LB-29": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2"
+      ],
+      "LB-30": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#18"
+      ],
+      "LB-31": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "hr-handbook#18",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1"
+      ],
+      "LB-32": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#1"
+      ],
+      "LB-33": [
+        "eng-oncall-runbook#3",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2"
+      ],
+      "LB-34": [
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-35": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "fin-budget-process#2",
+        "fin-budget-process#1"
+      ],
+      "LB-36": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "legal-nda-template#1"
+      ],
+      "LB-37": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-handbook#10",
+        "hr-handbook#4",
+        "hr-handbook#20"
+      ],
+      "LB-38": [
+        "legal-contract-approval#1",
+        "legal-nda-template#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "legal-nda-template#2"
+      ],
+      "LB-39": [
+        "eng-incident-response#3",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2"
+      ],
+      "LB-40": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "legal-contract-approval#1",
+        "fin-budget-process#2",
+        "sales-discount-policy#2"
+      ],
+      "LB-41": [
+        "hr-handbook#19",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-onboarding#2"
+      ],
+      "LB-42": [
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#9",
+        "sales-discount-policy#2",
+        "fin-travel-2025#3"
+      ],
+      "LB-43": [
+        "hr-onboarding#2",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "hr-handbook#14",
+        "hr-handbook#11"
+      ],
+      "LB-44": [
+        "hr-handbook#9",
+        "hr-handbook#9",
+        "legal-contract-approval#2",
+        "hr-handbook#20",
+        "legal-contract-approval#1"
+      ],
+      "LB-45": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-onboarding#4",
+        "hr-handbook#4",
+        "hr-onboarding#1"
+      ],
+      "LB-46": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#5"
+      ],
+      "LB-47": [
+        "sales-discount-policy#2",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3"
+      ],
+      "LB-48": [
+        "hr-handbook#12",
+        "hr-handbook#13",
+        "hr-handbook#16"
+      ],
+      "LB-49": [],
+      "LB-50": [
+        "hr-handbook#9",
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#9"
+      ],
+      "LB-51": [
+        "hr-handbook#16",
+        "hr-handbook#8",
+        "hr-leave-policy#3",
+        "fin-travel-2024#3",
+        "fin-travel-2025#1"
+      ],
+      "LB-52": [
+        "hr-handbook#5"
+      ],
+      "LB-53": [
+        "hr-handbook#5",
+        "hr-handbook#14",
+        "hr-handbook#15",
+        "hr-handbook#10",
+        "hr-handbook#11"
+      ],
+      "LB-54": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3",
+        "sales-discount-policy#2"
+      ],
+      "LB-55": [
+        "hr-handbook#4",
+        "hr-handbook#17",
+        "hr-handbook#5",
+        "hr-handbook#3"
+      ],
+      "LB-56": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#14",
+        "hr-leave-policy#1"
+      ],
+      "LB-57": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#2",
+        "fin-travel-2025#2",
+        "fin-travel-2024#1"
+      ],
+      "LB-58": [
+        "eng-oncall-runbook#1"
+      ],
+      "LB-59": [
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#3",
+        "hr-handbook#3",
+        "eng-incident-response#2",
+        "hr-handbook#13"
+      ],
+      "LB-60": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#3",
+        "legal-contract-approval#1"
+      ],
+      "LB-61": [
+        "sales-discount-policy#2"
+      ],
+      "LB-62": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3"
+      ],
+      "LB-63": [
+        "hr-handbook#17",
+        "hr-handbook#3",
+        "hr-handbook#9",
+        "hr-handbook#6",
+        "hr-handbook#5"
+      ],
+      "LB-64": [
+        "hr-handbook#14",
+        "hr-onboarding#3",
+        "hr-handbook#19",
+        "hr-handbook#16",
+        "hr-onboarding#4"
+      ],
+      "LB-65": [],
+      "LB-66": [
+        "sales-discount-policy#3",
+        "hr-handbook#5",
+        "sales-discount-policy#1",
+        "hr-handbook#11"
+      ],
+      "LB-67": [
+        "legal-nda-template#3",
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#4"
+      ],
+      "LB-68": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-budget-process#2",
+        "fin-travel-2025#1",
+        "fin-budget-process#1"
+      ]
+    },
+    "uniform-512": {
+      "LB-01": [
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#3"
+      ],
+      "LB-02": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4"
+      ],
+      "LB-03": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1"
+      ],
+      "LB-04": [
+        "hr-handbook#3",
+        "hr-handbook#4",
+        "hr-handbook#20",
+        "hr-onboarding#2",
+        "hr-handbook#6"
+      ],
+      "LB-05": [
+        "hr-handbook#4",
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#3",
+        "hr-handbook#5"
+      ],
+      "LB-06": [
+        "hr-handbook#5",
+        "hr-handbook#4",
+        "hr-handbook#14",
+        "hr-handbook#13",
+        "hr-handbook#3"
+      ],
+      "LB-07": [
+        "hr-handbook#8"
+      ],
+      "LB-08": [
+        "hr-handbook#10",
+        "eng-incident-response#3",
+        "hr-handbook#5",
+        "hr-handbook#7",
+        "hr-onboarding#2"
+      ],
+      "LB-09": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#4",
+        "hr-leave-policy#1",
+        "hr-leave-policy#3"
+      ],
+      "LB-10": [
+        "hr-handbook#12",
+        "hr-handbook#16",
+        "hr-handbook#13",
+        "hr-onboarding#3",
+        "hr-handbook#19"
+      ],
+      "LB-11": [
+        "hr-handbook#14",
+        "hr-handbook#13"
+      ],
+      "LB-12": [
+        "hr-handbook#7",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#3"
+      ],
+      "LB-13": [
+        "hr-onboarding#4",
+        "legal-nda-template#3",
+        "hr-handbook#15",
+        "hr-onboarding#3",
+        "hr-handbook#10"
+      ],
+      "LB-14": [
+        "hr-onboarding#2",
+        "hr-handbook#5",
+        "hr-onboarding#1",
+        "hr-onboarding#4",
+        "hr-handbook#10"
+      ],
+      "LB-15": [
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#4",
+        "fin-travel-2024#3",
+        "hr-handbook#13"
+      ],
+      "LB-16": [
+        "fin-budget-process#2",
+        "legal-contract-approval#3",
+        "fin-budget-process#1",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2"
+      ],
+      "LB-17": [
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#3",
+        "eng-oncall-runbook#1"
+      ],
+      "LB-18": [
+        "legal-nda-template#3",
+        "legal-nda-template#2",
+        "legal-nda-template#1",
+        "legal-contract-approval#2",
+        "hr-handbook#9"
+      ],
+      "LB-19": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-nda-template#3",
+        "legal-nda-template#4",
+        "legal-contract-approval#2"
+      ],
+      "LB-20": [
+        "sales-discount-policy#3",
+        "sales-discount-policy#1",
+        "sales-discount-policy#2",
+        "hr-handbook#14"
+      ],
+      "LB-21": [
+        "legal-contract-approval#3",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2",
+        "sales-discount-policy#1",
+        "sales-discount-policy#3"
+      ],
+      "LB-22": [
+        "sales-discount-policy#3",
+        "legal-contract-approval#2",
+        "sales-discount-policy#1",
+        "hr-handbook#6",
+        "fin-budget-process#2"
+      ],
+      "LB-23": [
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#1",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-24": [
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-25": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4",
+        "fin-travel-2024#3"
+      ],
+      "LB-26": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#2",
+        "fin-travel-2024#3"
+      ],
+      "LB-27": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-onboarding#3",
+        "hr-onboarding#1",
+        "hr-handbook#15"
+      ],
+      "LB-28": [
+        "hr-handbook#16",
+        "hr-handbook#12"
+      ],
+      "LB-29": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2"
+      ],
+      "LB-30": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#18"
+      ],
+      "LB-31": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "hr-handbook#18",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1"
+      ],
+      "LB-32": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#1"
+      ],
+      "LB-33": [
+        "eng-oncall-runbook#3",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#2"
+      ],
+      "LB-34": [
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#3",
+        "eng-oncall-runbook#1"
+      ],
+      "LB-35": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "fin-budget-process#2",
+        "fin-budget-process#1"
+      ],
+      "LB-36": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "legal-nda-template#1"
+      ],
+      "LB-37": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-handbook#10",
+        "hr-handbook#4",
+        "hr-handbook#20"
+      ],
+      "LB-38": [
+        "legal-contract-approval#1",
+        "legal-nda-template#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "legal-nda-template#2"
+      ],
+      "LB-39": [
+        "eng-incident-response#3",
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-40": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "legal-contract-approval#1",
+        "fin-budget-process#2",
+        "sales-discount-policy#2"
+      ],
+      "LB-41": [
+        "hr-handbook#19",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-onboarding#2"
+      ],
+      "LB-42": [
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#9",
+        "sales-discount-policy#2",
+        "fin-travel-2025#3"
+      ],
+      "LB-43": [
+        "hr-onboarding#2",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "hr-handbook#14",
+        "hr-handbook#11"
+      ],
+      "LB-44": [
+        "hr-handbook#9",
+        "legal-contract-approval#2",
+        "hr-handbook#20",
+        "legal-contract-approval#1",
+        "legal-contract-approval#3"
+      ],
+      "LB-45": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-onboarding#4",
+        "hr-handbook#4",
+        "hr-onboarding#1"
+      ],
+      "LB-46": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#5"
+      ],
+      "LB-47": [
+        "sales-discount-policy#2",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3"
+      ],
+      "LB-48": [
+        "hr-handbook#12",
+        "hr-handbook#13",
+        "hr-handbook#16"
+      ],
+      "LB-49": [],
+      "LB-50": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#9",
+        "hr-leave-policy#1"
+      ],
+      "LB-51": [
+        "hr-handbook#16",
+        "hr-handbook#8",
+        "hr-leave-policy#3",
+        "fin-travel-2024#3",
+        "fin-travel-2025#1"
+      ],
+      "LB-52": [
+        "hr-handbook#5"
+      ],
+      "LB-53": [
+        "hr-handbook#5",
+        "hr-handbook#14",
+        "hr-handbook#15",
+        "hr-handbook#10",
+        "hr-handbook#11"
+      ],
+      "LB-54": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3",
+        "sales-discount-policy#2"
+      ],
+      "LB-55": [
+        "hr-handbook#4",
+        "hr-handbook#17",
+        "hr-handbook#5",
+        "hr-handbook#3"
+      ],
+      "LB-56": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#14",
+        "hr-leave-policy#1"
+      ],
+      "LB-57": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#2",
+        "fin-travel-2025#2",
+        "fin-travel-2024#1"
+      ],
+      "LB-58": [
+        "eng-oncall-runbook#1"
+      ],
+      "LB-59": [
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#3",
+        "hr-handbook#3",
+        "eng-incident-response#2",
+        "hr-handbook#13"
+      ],
+      "LB-60": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#3",
+        "legal-contract-approval#1"
+      ],
+      "LB-61": [
+        "sales-discount-policy#2"
+      ],
+      "LB-62": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3"
+      ],
+      "LB-63": [
+        "hr-handbook#17",
+        "hr-handbook#3",
+        "hr-handbook#9",
+        "hr-handbook#6",
+        "hr-handbook#5"
+      ],
+      "LB-64": [
+        "hr-handbook#14",
+        "hr-onboarding#3",
+        "hr-handbook#19",
+        "hr-handbook#16",
+        "hr-onboarding#4"
+      ],
+      "LB-65": [],
+      "LB-66": [
+        "sales-discount-policy#3",
+        "hr-handbook#5",
+        "sales-discount-policy#1",
+        "hr-handbook#11"
+      ],
+      "LB-67": [
+        "legal-nda-template#3",
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#4"
+      ],
+      "LB-68": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-budget-process#2",
+        "fin-travel-2025#1",
+        "fin-budget-process#1"
+      ]
+    },
+    "uniform-768": {
+      "LB-01": [
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#3"
+      ],
+      "LB-02": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4"
+      ],
+      "LB-03": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1"
+      ],
+      "LB-04": [
+        "hr-handbook#3",
+        "hr-handbook#4",
+        "hr-handbook#20",
+        "hr-onboarding#2",
+        "hr-handbook#6"
+      ],
+      "LB-05": [
+        "hr-handbook#4",
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#3",
+        "hr-handbook#5"
+      ],
+      "LB-06": [
+        "hr-handbook#5",
+        "hr-handbook#4",
+        "hr-handbook#14",
+        "hr-handbook#13",
+        "hr-handbook#3"
+      ],
+      "LB-07": [
+        "hr-handbook#8"
+      ],
+      "LB-08": [
+        "hr-handbook#10",
+        "eng-incident-response#3",
+        "hr-handbook#5",
+        "hr-handbook#7",
+        "hr-onboarding#2"
+      ],
+      "LB-09": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-handbook#4",
+        "hr-leave-policy#1",
+        "hr-leave-policy#3"
+      ],
+      "LB-10": [
+        "hr-handbook#12",
+        "hr-handbook#16",
+        "hr-handbook#13",
+        "hr-onboarding#3",
+        "hr-handbook#19"
+      ],
+      "LB-11": [
+        "hr-handbook#14",
+        "hr-handbook#13"
+      ],
+      "LB-12": [
+        "hr-handbook#7",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#3"
+      ],
+      "LB-13": [
+        "hr-onboarding#4",
+        "legal-nda-template#3",
+        "hr-handbook#15",
+        "hr-onboarding#3",
+        "hr-handbook#10"
+      ],
+      "LB-14": [
+        "hr-onboarding#2",
+        "hr-handbook#5",
+        "hr-onboarding#1",
+        "hr-onboarding#4",
+        "hr-handbook#10"
+      ],
+      "LB-15": [
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#4",
+        "fin-travel-2024#3",
+        "hr-handbook#13"
+      ],
+      "LB-16": [
+        "fin-budget-process#2",
+        "legal-contract-approval#3",
+        "fin-budget-process#1",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2"
+      ],
+      "LB-17": [
+        "eng-oncall-runbook#4",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#3",
+        "eng-oncall-runbook#1"
+      ],
+      "LB-18": [
+        "legal-nda-template#3",
+        "legal-nda-template#2",
+        "legal-nda-template#1",
+        "legal-contract-approval#2",
+        "hr-handbook#9"
+      ],
+      "LB-19": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-nda-template#3",
+        "legal-nda-template#4",
+        "legal-contract-approval#2"
+      ],
+      "LB-20": [
+        "sales-discount-policy#3",
+        "sales-discount-policy#1",
+        "sales-discount-policy#2",
+        "hr-handbook#14"
+      ],
+      "LB-21": [
+        "legal-contract-approval#3",
+        "legal-contract-approval#1",
+        "sales-discount-policy#2",
+        "sales-discount-policy#1",
+        "sales-discount-policy#3"
+      ],
+      "LB-22": [
+        "sales-discount-policy#3",
+        "legal-contract-approval#2",
+        "sales-discount-policy#1",
+        "hr-handbook#6",
+        "fin-budget-process#2"
+      ],
+      "LB-23": [
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#1",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-24": [
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#2",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-25": [
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-leave-policy#2",
+        "hr-handbook#4",
+        "fin-travel-2024#3"
+      ],
+      "LB-26": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3",
+        "fin-budget-process#2",
+        "fin-travel-2024#3"
+      ],
+      "LB-27": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-onboarding#3",
+        "hr-onboarding#1",
+        "hr-handbook#15"
+      ],
+      "LB-28": [
+        "hr-handbook#16",
+        "hr-handbook#12"
+      ],
+      "LB-29": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2"
+      ],
+      "LB-30": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#18"
+      ],
+      "LB-31": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "hr-handbook#18",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1"
+      ],
+      "LB-32": [
+        "fin-travel-2025#2",
+        "fin-travel-2024#2",
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#1"
+      ],
+      "LB-33": [
+        "eng-oncall-runbook#3",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#5",
+        "eng-oncall-runbook#2"
+      ],
+      "LB-34": [
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#3",
+        "eng-oncall-runbook#1"
+      ],
+      "LB-35": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "fin-budget-process#2",
+        "fin-budget-process#1"
+      ],
+      "LB-36": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "legal-nda-template#1"
+      ],
+      "LB-37": [
+        "hr-onboarding#4",
+        "hr-onboarding#2",
+        "hr-handbook#10",
+        "hr-handbook#4",
+        "hr-handbook#20"
+      ],
+      "LB-38": [
+        "legal-contract-approval#1",
+        "legal-nda-template#1",
+        "legal-contract-approval#3",
+        "legal-contract-approval#2",
+        "legal-nda-template#2"
+      ],
+      "LB-39": [
+        "eng-incident-response#3",
+        "eng-oncall-runbook#5",
+        "eng-incident-response#2",
+        "eng-oncall-runbook#4",
+        "eng-oncall-runbook#3"
+      ],
+      "LB-40": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "legal-contract-approval#1",
+        "fin-budget-process#2",
+        "sales-discount-policy#2"
+      ],
+      "LB-41": [
+        "hr-handbook#19",
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-leave-policy#1",
+        "hr-onboarding#2"
+      ],
+      "LB-42": [
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#9",
+        "sales-discount-policy#2",
+        "fin-travel-2025#3"
+      ],
+      "LB-43": [
+        "hr-onboarding#2",
+        "hr-onboarding#4",
+        "hr-onboarding#1",
+        "hr-handbook#14",
+        "hr-handbook#11"
+      ],
+      "LB-44": [
+        "hr-handbook#9",
+        "legal-contract-approval#2",
+        "hr-handbook#20",
+        "legal-contract-approval#1",
+        "legal-contract-approval#3"
+      ],
+      "LB-45": [
+        "hr-handbook#19",
+        "hr-onboarding#3",
+        "hr-onboarding#4",
+        "hr-handbook#4",
+        "hr-onboarding#1"
+      ],
+      "LB-46": [
+        "fin-travel-2025#3",
+        "fin-travel-2024#3",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "hr-handbook#5"
+      ],
+      "LB-47": [
+        "sales-discount-policy#2",
+        "fin-travel-2024#1",
+        "fin-travel-2025#1",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3"
+      ],
+      "LB-48": [
+        "hr-handbook#12",
+        "hr-handbook#13",
+        "hr-handbook#16"
+      ],
+      "LB-49": [],
+      "LB-50": [
+        "legal-contract-approval#2",
+        "sales-discount-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#9",
+        "hr-leave-policy#1"
+      ],
+      "LB-51": [
+        "hr-handbook#16",
+        "hr-handbook#8",
+        "hr-leave-policy#3",
+        "fin-travel-2024#3",
+        "fin-travel-2025#1"
+      ],
+      "LB-52": [
+        "hr-handbook#5"
+      ],
+      "LB-53": [
+        "hr-handbook#5",
+        "hr-handbook#14",
+        "hr-handbook#15",
+        "hr-handbook#10",
+        "hr-handbook#11"
+      ],
+      "LB-54": [
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "sales-discount-policy#3",
+        "sales-discount-policy#2"
+      ],
+      "LB-55": [
+        "hr-handbook#4",
+        "hr-handbook#17",
+        "hr-handbook#5",
+        "hr-handbook#3"
+      ],
+      "LB-56": [
+        "hr-leave-policy#2",
+        "hr-leave-policy#3",
+        "hr-handbook#19",
+        "hr-handbook#14",
+        "hr-leave-policy#1"
+      ],
+      "LB-57": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-travel-2024#2",
+        "fin-travel-2025#2",
+        "fin-travel-2024#1"
+      ],
+      "LB-58": [
+        "eng-oncall-runbook#1"
+      ],
+      "LB-59": [
+        "eng-oncall-runbook#1",
+        "eng-oncall-runbook#3",
+        "hr-handbook#3",
+        "eng-incident-response#2",
+        "hr-handbook#13"
+      ],
+      "LB-60": [
+        "legal-nda-template#1",
+        "legal-nda-template#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#3",
+        "legal-contract-approval#1"
+      ],
+      "LB-61": [
+        "sales-discount-policy#2"
+      ],
+      "LB-62": [
+        "fin-budget-process#4",
+        "fin-budget-process#1",
+        "fin-budget-process#3"
+      ],
+      "LB-63": [
+        "hr-handbook#17",
+        "hr-handbook#3",
+        "hr-handbook#9",
+        "hr-handbook#6",
+        "hr-handbook#5"
+      ],
+      "LB-64": [
+        "hr-handbook#14",
+        "hr-onboarding#3",
+        "hr-handbook#19",
+        "hr-handbook#16",
+        "hr-onboarding#4"
+      ],
+      "LB-65": [],
+      "LB-66": [
+        "sales-discount-policy#3",
+        "hr-handbook#5",
+        "sales-discount-policy#1",
+        "hr-handbook#11"
+      ],
+      "LB-67": [
+        "legal-nda-template#3",
+        "legal-contract-approval#1",
+        "legal-contract-approval#2",
+        "legal-contract-approval#3",
+        "legal-nda-template#4"
+      ],
+      "LB-68": [
+        "fin-travel-2024#3",
+        "fin-travel-2025#3",
+        "fin-budget-process#2",
+        "fin-travel-2025#1",
+        "fin-budget-process#1"
+      ]
+    }
+  },
+  "provenance": {
+    "chunk_plans": {
+      "mixed": {
+        "eng-incident-response": 256,
+        "eng-oncall-runbook": 512,
+        "fin-budget-process": 768,
+        "fin-travel-2024": 256,
+        "fin-travel-2025": 512,
+        "hr-handbook": 768,
+        "hr-leave-policy": 256,
+        "hr-onboarding": 512,
+        "legal-contract-approval": 768,
+        "legal-nda-template": 256,
+        "sales-discount-policy": 512
+      },
+      "uniform-256": {
+        "eng-incident-response": 256,
+        "eng-oncall-runbook": 256,
+        "fin-budget-process": 256,
+        "fin-travel-2024": 256,
+        "fin-travel-2025": 256,
+        "hr-handbook": 256,
+        "hr-leave-policy": 256,
+        "hr-onboarding": 256,
+        "legal-contract-approval": 256,
+        "legal-nda-template": 256,
+        "sales-discount-policy": 256
+      },
+      "uniform-512": {
+        "eng-incident-response": 512,
+        "eng-oncall-runbook": 512,
+        "fin-budget-process": 512,
+        "fin-travel-2024": 512,
+        "fin-travel-2025": 512,
+        "hr-handbook": 512,
+        "hr-leave-policy": 512,
+        "hr-onboarding": 512,
+        "legal-contract-approval": 512,
+        "legal-nda-template": 512,
+        "sales-discount-policy": 512
+      },
+      "uniform-768": {
+        "eng-incident-response": 768,
+        "eng-oncall-runbook": 768,
+        "fin-budget-process": 768,
+        "fin-travel-2024": 768,
+        "fin-travel-2025": 768,
+        "hr-handbook": 768,
+        "hr-leave-policy": 768,
+        "hr-onboarding": 768,
+        "legal-contract-approval": 768,
+        "legal-nda-template": 768,
+        "sales-discount-policy": 768
+      }
+    },
+    "corpus_hash": "70aebdc0a90e3cf2a828b14366b38ccea77aae6edbf72bfc10551c64a8c6bae7",
+    "dataset_hash": "3e896077d618a154ce29f456e515d30c9cdc3367beaeeb0e353a9cc363e94571",
+    "dimensions": 1536,
+    "documents": [
+      "eng-incident-response",
+      "eng-oncall-runbook",
+      "fin-budget-process",
+      "fin-travel-2024",
+      "fin-travel-2025",
+      "hr-handbook",
+      "hr-leave-policy",
+      "hr-onboarding",
+      "legal-contract-approval",
+      "legal-nda-template",
+      "sales-discount-policy"
+    ],
+    "embedder": "openai",
+    "embedding_model": "text-embedding-3-small",
+    "overlap_rule": "chunk size / 8",
+    "reference_threshold": "0.30",
+    "reference_threshold_status": "provisional, not final (plan Q2, ADR 0014)",
+    "retriever": "knowserve_core.retrieval.PostgresRetriever on PostgreSQL + pgvector",
+    "samples": 68,
+    "thresholds": [
+      "0.15",
+      "0.20",
+      "0.25",
+      "0.30",
+      "0.35",
+      "0.40",
+      "0.45",
+      "0.50"
+    ],
+    "top_k": 5,
+    "verification": "step 1 (claude-code) only; independent reviewer and Owner pending"
+  },
+  "schema_version": 1,
+  "status_note": "Real embeddings. Eligible as a baseline candidate once the verification is complete.",
+  "verdict": {
+    "diagnostic": [],
+    "hard_fail": [],
+    "overall": "owner_review_pending",
+    "owner_review": "pending",
+    "regression_review": []
+  }
+}

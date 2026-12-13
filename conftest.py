@@ -83,6 +83,14 @@ async def engine(migrated_database: str) -> AsyncIterator[AsyncEngine]:
                     "rate_limit_counters, ai_usage_daily, documents RESTART IDENTITY CASCADE"
                 )
             )
+            # `operational_settings` references users, so the CASCADE above empties it. Its one
+            # row is seed data from migration 0005 (like `departments`): put the default back.
+            await conn.execute(
+                text(
+                    "INSERT INTO operational_settings (key, value) VALUES ('ai_chat_state', "
+                    "'disabled') ON CONFLICT (key) DO NOTHING"
+                )
+            )
         await eng.dispose()
 
 

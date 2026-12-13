@@ -4,6 +4,7 @@ import { RequireAdmin } from '@/features/admin/guards';
 import { ActionPage } from '@/features/auth/action-page';
 import { GuestOnly, RequireAuth } from '@/features/auth/guards';
 import { LoginPage } from '@/features/auth/login-page';
+import { ChatPage } from '@/features/chat/chat-page';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { LibraryPage } from '@/features/documents/library-page';
 import { ViewerPage } from '@/features/documents/viewer-page';
@@ -20,6 +21,7 @@ export function AppRoutes() {
       </Route>
       <Route element={<RequireAuth />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/chat/:conversationId?" element={<ChatPage />} />
         <Route path="/documents" element={<LibraryPage />} />
         <Route path="/documents/:id" element={<ViewerPage />} />
         <Route element={<RequireAdmin />}>

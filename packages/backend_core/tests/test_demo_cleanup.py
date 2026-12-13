@@ -407,12 +407,17 @@ async def test_auth35_logs_and_audit_carry_counts_only(
     assert len(cleanup_logs) == 1 and cleanup_logs[0].__dict__["deleted_users"] == 1
 
 
+SET_NULL_TABLES = {"audit_events", "ai_usage_events", "operational_settings"}
+
+
 async def test_auth35_every_foreign_key_to_users_cascades_or_nulls_the_audit_trail(
     engine: AsyncEngine,
 ) -> None:
     """Review F3: a dependent without ON DELETE CASCADE would make cleanup fail for its rows.
 
-    Only audit_events may use SET NULL (the trail must outlive a cleaned-up Demo user).
+    Only these may use SET NULL: audit_events (the trail must outlive a cleaned-up Demo user), and
+    from M4 ai_usage_events (cost evidence keeps its numbers, ADR 0011) and
+    operational_settings.updated_by (a setting must survive the Admin row that last changed it).
     """
     async with engine.connect() as conn:
         rows = (
@@ -430,7 +435,7 @@ async def test_auth35_every_foreign_key_to_users_cascades_or_nulls_the_audit_tra
         for table, kind in rows
         if (kind.decode() if isinstance(kind, bytes) else kind) not in allowed
         and not (
-            table == "audit_events" and (kind.decode() if isinstance(kind, bytes) else kind) == "n"
+            table in SET_NULL_TABLES and (kind.decode() if isinstance(kind, bytes) else kind) == "n"
         )
     ]
     assert bad == []

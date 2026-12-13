@@ -1,7 +1,8 @@
 """Schema: M0 jobs, outbox and pgvector probe; M1 identity (users, sessions, departments, audit).
 
 M2 documents, revisions and department access. M3 chunks, the revision-to-job link and Admin
-idempotency. Changes go through Alembic migrations.
+idempotency. M4 conversations, messages, citations, usage events, the operational AI Chat state and
+the stream admission tables. Changes go through Alembic migrations.
 """
 
 from __future__ import annotations
@@ -27,6 +28,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from .chat_contract import (
+    AI_CHAT_STATE_KEY,
+    AI_CHAT_STATES,
+    CONVERSATION_TITLE_MAX_CHARS,
+    MESSAGE_ROLES,
+    MESSAGE_STATUSES,
+    USAGE_OUTCOMES,
+)
 from .ingestion_contract import EMBEDDING_DIMENSIONS
 
 VECTOR_PROBE_DIMENSIONS = 8
@@ -238,6 +247,9 @@ class AiUsageDaily(Base):
 
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     used: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # Reserved plus spent dollars, in millionths (M4, COST-02). A reservation is made at the worst
+    # case and reconciled to the provider's reported cost (ADR 0015).
+    cost_micro_usd: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
 
 
 REVISION_STATUSES = ("queued", "processing", "ready", "failed")
@@ -378,3 +390,204 @@ class ImportBatchEntry(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+# --- M4 chat schema (revision 0005). Owner-written; slices request changes (WF-03). ---------------
+# Conversations reference ``users.id`` with ON DELETE CASCADE (ADR 0005, ADR 0011), so the Demo
+# cleanup and the conversion keep working unchanged. Citation rows hold plain ids with no foreign
+# key to documents or chunks, so a deleted or replaced document never deletes saved answers
+# (OPEN-11).
+
+
+def _in_list(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN (" + ",".join(f"'{value}'" for value in values) + ")"
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint(
+            f"char_length(title) BETWEEN 1 AND {CONVERSATION_TITLE_MAX_CHARS}",
+            name="conversations_title",
+        ),
+        Index("ix_conversations_user_dept_updated", "user_id", "department_id", "updated_at", "id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    department_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("departments.id"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        CheckConstraint(_in_list("role", MESSAGE_ROLES), name="chat_messages_role"),
+        CheckConstraint(_in_list("status", MESSAGE_STATUSES), name="chat_messages_status"),
+        # A user message is complete when it is written; only an answer can stream, fail or abort.
+        CheckConstraint("role = 'assistant' OR status = 'done'", name="chat_messages_user_done"),
+        CheckConstraint("seq >= 1", name="chat_messages_seq"),
+        Index("uq_chat_messages_conversation_seq", "conversation_id", "seq", unique=True),
+        Index(
+            "ix_chat_messages_streaming",
+            "created_at",
+            postgresql_where=text("status = 'streaming'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="done")
+    failure_code: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ChatCitation(Base):
+    """A validated citation of a saved answer. ``ordinal`` is the label number (``S2`` is 2).
+    Plain ids, no foreign key to documents, revisions or chunks (ADR 0011). History re-checks
+    access on read (CHAT-13)."""
+
+    __tablename__ = "chat_citations"
+    __table_args__ = (
+        CheckConstraint("ordinal >= 1", name="chat_citations_ordinal"),
+        CheckConstraint("page >= 1", name="chat_citations_page"),
+        Index("uq_chat_citations_message_ordinal", "message_id", "ordinal", unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=False
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    revision_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    chunk_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    page: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class AiUsageEvent(Base):
+    """One row per chat attempt that got past the AI gate. No text of any kind (MON-02, MON-05).
+    The user is set to null when the user is deleted (ADR 0011, Q4)."""
+
+    __tablename__ = "ai_usage_events"
+    __table_args__ = (
+        CheckConstraint(_in_list("outcome", USAGE_OUTCOMES), name="ai_usage_events_outcome"),
+        CheckConstraint(_in_list("identity_kind", USER_KINDS), name="ai_usage_events_kind"),
+        CheckConstraint(
+            "tokens_in >= 0 AND tokens_out >= 0 AND reasoning_tokens >= 0 AND cost_micro_usd >= 0",
+            name="ai_usage_events_nonnegative",
+        ),
+        Index("ix_ai_usage_events_created_at", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    identity_kind: Mapped[str] = mapped_column(Text, nullable=False)
+    department_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("departments.id")
+    )
+    # No foreign key: deleting a conversation must not delete its cost record.
+    message_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    tokens_in: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    tokens_out: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    reasoning_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    cost_micro_usd: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    outcome: Mapped[str] = mapped_column(Text, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    first_token_ms: Mapped[int | None] = mapped_column(Integer)
+
+
+class OperationalSetting(Base):
+    """Admin-changeable operational values (ADR 0016). Today one row: ``ai_chat_state``. The code
+    allow-lists the key. The check constraint allows only the three states for that key."""
+
+    __tablename__ = "operational_settings"
+    __table_args__ = (
+        CheckConstraint(
+            f"key <> '{AI_CHAT_STATE_KEY}' OR " + _in_list("value", AI_CHAT_STATES),
+            name="operational_settings_ai_chat_state",
+        ),
+    )
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class ChatAdmissionGate(Base):
+    """One seeded row. Admission locks it for the length of one short transaction so that the
+    global count and the insert are atomic (ADR 0015). It holds no data."""
+
+    __tablename__ = "chat_admission_gate"
+    __table_args__ = (CheckConstraint("id = 1", name="chat_admission_gate_single_row"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+class ChatStreamLease(Base):
+    """An admitted stream. Unique per user (one active stream per user). A lease past
+    ``expires_at`` counts for nothing and is removed by the next admission, so a crashed process
+    cannot hold capacity (ADR 0015)."""
+
+    __tablename__ = "chat_stream_leases"
+    __table_args__ = (
+        Index("uq_chat_stream_leases_user", "user_id", unique=True),
+        Index("ix_chat_stream_leases_expires_at", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    acquired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

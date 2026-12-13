@@ -17,6 +17,9 @@ Only one check is required: **`ci-required`** (aggregate job of `ci.yml`). It fa
 | `terraform-validate` | `fmt -check -recursive`, `init -backend=false`, `validate` in `infra/terraform` (skipped cleanly when no `.tf` files exist) |
 | `secret-scan` | gitleaks (pinned image) over the full history |
 
+### Local pre-push secret scan
+`.githooks/pre-push` runs the same gitleaks version as `secret-scan` before every push, on the lines added by the commits being pushed (on stdin, so it also works in git worktrees; deleted lines are not scanned). Enable it once per clone with `git config core.hooksPath .githooks`; worktrees of that clone share the setting. It uses a local `gitleaks` if one is installed, otherwise the pinned Docker image, and it fails closed: with neither, the push is blocked. A finding blocks the push; remove the secret from the unpushed commits (and rotate a real key). A verified false positive gets a `gitleaks:allow` comment on its line. CI's full-history scan stays the required check; verified historical false positives are listed by exact fingerprint in `.gitleaksignore`. `git push --no-verify` skips the hook and is not to be used by agents.
+
 Triggers: pull requests and pushes to `main`. A branch without a pull request gets no CI; open a draft PR to get checks. Permissions: `contents: read`. Superseded runs are cancelled.
 
 ## Deploy gating (INFRA-04)

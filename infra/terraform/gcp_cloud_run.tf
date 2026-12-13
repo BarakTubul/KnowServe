@@ -1,5 +1,44 @@
 locals {
-  api_secret_env = ["database-url", "qstash-token", "proxy-shared-secret", "r2-access-key-id", "r2-secret-access-key", "ip-hash-pepper"]
+  # M4 (M4-09 stage 2): the two chat secrets are bound only when chat_secrets_bound is true, which
+  # must wait until both secret versions exist and are ENABLED (docs/milestones/M4/infra-apply-runbook.md).
+  api_secret_env = concat(
+    ["database-url", "qstash-token", "proxy-shared-secret", "r2-access-key-id", "r2-secret-access-key", "ip-hash-pepper"],
+    var.chat_secrets_bound ? ["openrouter-api-key", "openai-api-key"] : [],
+  )
+
+  # M4 non-secret chat settings (docs/contracts/config-and-deploy.md), applied only with
+  # chat_secrets_bound. The defaults are the contract defaults; api_m4_settings may override the
+  # allow-listed tunables. The two providers are fixed on purpose: the fake providers are refused
+  # in production by the application and must not be selectable through Terraform.
+  api_m4_defaults = {
+    KS_CHAT_MODEL                       = "openai/gpt-6-luna"
+    KS_CHAT_REASONING_EFFORT            = "none"
+    KS_CHAT_MAX_OUTPUT_TOKENS           = "700"
+    KS_CHAT_MAX_QUESTION_CHARS          = "2000"
+    KS_CHAT_HISTORY_MESSAGES            = "6"
+    KS_CHAT_MAX_STREAM_SECONDS          = "90"
+    KS_CHAT_FIRST_TOKEN_TIMEOUT_SECONDS = "20"
+    KS_CHAT_KEEPALIVE_SECONDS           = "15"
+    KS_CHAT_REVALIDATE_SECONDS          = "3"
+    KS_CHAT_MAX_IN_FLIGHT_GLOBAL        = "20"
+    KS_CHAT_LEASE_GRACE_SECONDS         = "30"
+    KS_RETRIEVAL_TOP_K                  = "5"
+    KS_RETRIEVAL_MIN_SIMILARITY         = "0.30"
+    KS_AI_DAILY_BUDGET_USD              = "0.20"
+    KS_CHAT_PRICE_INPUT_USD_PER_MTOK    = "0.10"
+    KS_CHAT_PRICE_OUTPUT_USD_PER_MTOK   = "0.50"
+    KS_EMBEDDING_MODEL                  = "text-embedding-3-small"
+    KS_EMBEDDING_DIMENSIONS             = "1536"
+    KS_EMBEDDING_TIMEOUT_SECONDS        = "30"
+  }
+  api_chat_env = var.chat_secrets_bound ? merge(
+    local.api_m4_defaults,
+    var.api_m4_settings,
+    {
+      KS_LLM_PROVIDER       = "openrouter"
+      KS_EMBEDDING_PROVIDER = "openai"
+    },
+  ) : {}
   # M3: the Worker gets its own read-only R2 token (same KS_R2_* names, different secrets) and the
   # OpenAI key. It never references r2-access-key-id / r2-secret-access-key (the API's read, write
   # and delete token), and the API never references the three M3 Worker secrets.
@@ -21,6 +60,7 @@ locals {
     "r2-worker-access-key-id"     = "KS_R2_ACCESS_KEY_ID"
     "r2-worker-secret-access-key" = "KS_R2_SECRET_ACCESS_KEY"
     "openai-api-key"              = "KS_OPENAI_API_KEY"
+    "openrouter-api-key"          = "KS_OPENROUTER_API_KEY"
   }
 }
 
@@ -105,6 +145,16 @@ resource "google_cloud_run_v2_service" "api" {
       # defaults compiled into the application.
       dynamic "env" {
         for_each = var.api_m3_settings
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+
+      # M4 chat settings (non-secret). Empty unless chat_secrets_bound, so the default plan does
+      # not change the API revision.
+      dynamic "env" {
+        for_each = local.api_chat_env
         content {
           name  = env.key
           value = env.value

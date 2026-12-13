@@ -1,6 +1,6 @@
 # Backend RAG chat and citations
 
-**Status:** Target spec (M4, the first usable MVP). Not implemented: the legacy code is a LlamaIndex FunctionAgent with tools over Chroma, calling `gpt-4o-mini` directly.
+**Status:** Target spec (M4, the first usable MVP). **Implemented on the target tree and tested with fakes** (see "Current implementation (target, M4)", audited for M4-EX5 on 2026-12-08). It has not yet run against the real provider in a recorded check (M4-AC34), or through the Pages proxy and in production (M4-AC20, M4-AC30). The legacy code (a LlamaIndex FunctionAgent over Chroma) is not migrated.
 
 ## Purpose
 Answer questions grounded only in documents the caller's active department may read, with validated page citations, streamed over SSE. Conversations are persisted per identity and department. Quality is measured in `../cross-cutting/evaluation.md`.
@@ -21,10 +21,11 @@ Answer questions grounded only in documents the caller's active department may r
 | CHAT-13 | If access to a retrieved document is revoked during a stream, the backend revalidates (at least before final citations), stops sending further content derived from that document, and omits its citations (SEC-09, OPEN-11). | M4/M5 |
 | CHAT-14 | Conversations and messages are stored per identity **and** department. Users can list, search by title, rename and delete conversations. | M4 |
 | CHAT-15 | Displaying conversation history re-checks each citation's current access. Saved answer text stays visible (approved OPEN-11 tradeoff, see SEC-09). Citations to revoked or deleted documents are returned without a link, page target or quoted/source content, marked unavailable. | M4/M5 |
-| CHAT-16 | LlamaIndex is used as library components. Authorization, lifecycle, orchestration and citations stay in application code. The chat LLM goes through **OpenRouter** (initially an OpenAI-family model; the exact model is OPEN-02). There is no user model selection, automatic fallback or multi-cloud failover. | M4 |
+| CHAT-16 | LlamaIndex is used as library components. Authorization, lifecycle, orchestration and citations stay in application code. The chat LLM goes through **OpenRouter** (`openai/gpt-6-luna` with reasoning effort `none` and a 700-token output cap, ADR 0013; the broader comparison is M6, OPEN-02). There is no user model selection, automatic fallback or multi-cloud failover. | M4 |
 | CHAT-17 | When the budget is exhausted, the kill switch is on (COST-04/05) or the LLM is down, no live generation happens and a clear message is shown. Documents and history stay available, and optional labeled pre-verified samples respect the active department's permissions. | M4 |
 | CHAT-18 | Try Demo visitor conversations are isolated per visitor and department and are purged with the visitor (AUTH-16). | M4 |
 | CHAT-19 | Every LLM call goes through quota checks and budget reservation first (COST-02, COST-03). | M4 |
+| CHAT-20 | **Operational AI Chat state.** Whether chat may run is decided by a three-state setting stored in PostgreSQL (`operational_settings`, key `ai_chat_state`) and an independent emergency override, `KS_AI_KILL_SWITCH`. The states are `disabled` (nobody, the Admin included), `admin_only` (an authenticated Admin only, with the normal active-department and document rules and no bypass, SEC-17) and `enabled` (every eligible identity, still subject to authentication, quotas and budget). Production starts `disabled`. The override outranks all three states. A missing, unreadable or unknown value counts as `disabled` (SEC-13). The state is read on every request and revalidated every `KS_CHAT_REVALIDATE_SECONDS` (3) while streaming, so a more restrictive state cancels the provider call of every stream it no longer permits, ends it with the `error` event `AI_UNAVAILABLE`, saves the partial text as `failed` and releases the slot. A refusal causes no embedding, retrieval, quota use or model call and answers 503 `AI_UNAVAILABLE`. Changing the state needs no deploy. The Admin routes are ADM-19. | M4 |
 
 ### Retired IDs (do not reuse)
 | ID | Was | Reason |
@@ -53,6 +54,10 @@ Answer questions grounded only in documents the caller's active department may r
 | CHAT-18 | integration | Two visitors | no cross-visitor conversations |
 | CHAT-18 | e2e (emulator) | Demo with conversations in two departments converts to a Registered account (M1 AUTH-34 proves identity continuity on fixture records) | same conversations and departments, no merge into an existing account, none deleted by the Demo cleanup |
 | CHAT-19 | integration | Over quota / budget exhausted | refused before any LLM call |
+| CHAT-20 | unit | Gate table: three states, override on and off, Admin, Registered, Demo | runs only with the override off and `enabled`, or `admin_only` with an Admin; the override outranks every state; unknown values count as `disabled` (M4-AC29; gate rule implemented and tested in M4-01) |
+| CHAT-20 | integration | Each state with each identity; fakes' call counts | refused requests give 503 `AI_UNAVAILABLE` with zero embedding, retrieval, quota and model calls; the Admin under `admin_only` still gets no document outside the active department (M4-AC26: the refusals are tested in `test_m4_stream.py` and `test_m4_chat_status.py`; the Admin-outside-the-department case is not tested at stream level, see Known gaps) |
+| CHAT-20 | integration | Streams running, then the state moves to a more restrictive one | within 3 s each stream the new state no longer permits is cancelled, ends with `error` `AI_UNAVAILABLE`, saved `failed`, usage recorded, slot released; the Admin's own stream under `admin_only` continues (M4-AC28, tested in `test_m4_stream.py`) |
+| CHAT-19 | integration | Simultaneous admissions at the stream limit (real PostgreSQL) | exactly the free slots are admitted, a second stream of one user is refused, a released or expired lease frees its slot (M4-AC36; implemented and tested in M4-01) |
 
 ## Current implementation (LEGACY, not migrated)
 - `routers/chat.py` exposes `POST /chat/stream`. The client sends the whole recent history (`pydantic_schemas/chat_schema.py`).
@@ -62,8 +67,38 @@ Answer questions grounded only in documents the caller's active department may r
 - Conversations are not persisted. The `chat_history` table is unused.
 - There is no citation validation, stop/abort handling, quotas or kill switch.
 
+## Current implementation (target, M4)
+Audited against the code on 2026-12-08 (M4-EX5). Paths are under `apps/api/src/knowserve_api/` and `packages/backend_core/src/knowserve_core/`.
+
+- **Routes** (`chat/router.py`, contract `../contracts/chat-api.md`):
+  - `POST /v1/chat/stream`, `GET /v1/chat/status`;
+  - `GET /v1/conversations` (cursor paging and title search), `GET`, `PATCH` (rename) and `DELETE /v1/conversations/{conversation_id}`.
+
+  Every route needs a session and an active department, except status, which needs a session only. The mutations need CSRF and Origin. Another user's conversation id is the same 404 as an unknown id.
+- **Stream** (`chat/stream.py`):
+  - `admit` runs before the response opens, in the F3 order: conversation, gate (`ai_settings.py`, CHAT-20), atomic admission (`stream_admission.py`, ADR 0015), user and global quota, then budget reservation (`ai_budget.py`). It ends by writing the user and assistant messages. A refusal undoes what it took.
+  - `run_stream` embeds the question (`chat/embedder.py`) and retrieves (`retrieval.py`, F10: it wraps `visible_documents` and matches the embedding space exactly, F9). It builds the prompt (`chat/prompt.py`, F11) and streams with coalesced deltas and keepalives, under the 20 s first-token and 90 s total caps measured from admission.
+  - Every `KS_CHAT_REVALIDATE_SECONDS` it re-reads the gate and the visibility of the retrieved documents. A tighter state ends the stream with `AI_UNAVAILABLE`, and a lost document with `SOURCE_ACCESS_CHANGED` (CHAT-13 stops the whole stream, not only that document's content). At the end it validates the citations (`chat/citations.py`, CHAT-11).
+  - Nothing above the threshold gives the fixed, localized "not found" text with no model call and outcome `not_found`.
+- **One terminal path:** `_Run.finalize` saves the message (`done`, `failed` or `aborted`) and settles the budget. Before the first token it refunds the question and the reservation, except that a call the provider reported usage for is charged its reported cost (the question is still refunded); after the first token it reconciles to the provider-reported cost, or keeps the worst case if usage is missing. It then writes the usage event (MON-02) and releases the lease. It runs shielded with its own session, so a closed client still saves its partial text as `aborted` (F15).
+- **History (CHAT-02, CHAT-15):**
+  - The last `KS_CHAT_HISTORY_MESSAGES` messages of the conversation go into the prompt inside delimiters. An assistant message whose citations are no longer all visible is dropped, and so is one with no citation unless it is the fixed not-found text (its source cannot be re-checked). Every turn retrieves anew.
+  - When a conversation is opened, citations to documents no longer visible come back marked unavailable, with no link, page or title. A `streaming` message older than the cap plus the lease grace is repaired as `failed` (`GENERATION_FAILED`).
+  - The in-flight caps use leases that expire on their own, so a stale message never holds a slot.
+- **Model** (`chat_openrouter.py`, F17 resolved): a thin httpx streaming client for OpenRouter, not `llama-index-llms-openrouter`. It sends the model, `reasoning_effort` and the token cap, and no tools and no temperature. It closes the upstream response on cancel, and reads usage, reasoning tokens and the provider-reported cost. Production refuses the fake model and a missing key (M4-AC25).
+- **Storage** (`chat/store.py`, migration `0005`): conversations, messages and citations cascade from `users`. Citations hold plain ids with no foreign keys (F14). Usage events keep their numbers with the user set to null (F13).
+- **Tests:** `apps/api/tests/test_m4_stream.py`, `test_m4_conversations.py`, `test_m4_prompt.py`, `test_m4_citations.py`, `test_m4_chat_status.py`, `test_m4_contract.py`, `test_m4_query_embedder.py`; `packages/backend_core/tests/test_m4_retrieval.py`, `test_m4_chat_openrouter.py`, `test_m4_ai_gate.py`, `test_m4_ai_budget.py`, `test_m4_stream_admission.py`, `test_m4_contracts.py`, `test_m4_schema.py`; evaluation in `tests/eval/` (`../cross-cutting/evaluation.md`).
+
 ## Known gaps
-Every CHAT requirement is unimplemented on the target. The legacy code contradicts CHAT-11 (no validation), CHAT-16 (direct OpenAI, agent tools) and the per-user isolation in CHAT-14 (shared agent memory).
+- **Real provider and production not yet exercised:**
+  - the recorded real run of M4-AC34 (streaming, upstream cancellation, usage and cost, the effort parameter reaching OpenRouter, labels on real output);
+  - the Admin-only deployed check (M4-AC20), the cost measurement (M4-AC21) and the production concurrency check (M4-AC30). The local parts are tested: 20 concurrent fake-model streams (`test_m4_ac30_twenty_concurrent_streams_complete_and_clean_up`), the chat request through the Pages Function (M4-AC24), and the Admin under `admin_only` (`test_m4_sec17_admin_only_admin_gets_nothing_from_another_department`).
+
+  The 21-question layer B answer sample (2026-12-02) used the real model, but through `answer_eval.py`, not the stream route.
+- **Tests that are missing or thinner than the table above:**
+  - CHAT-18 Demo conversion is an integration test (`test_m4_ac12_conversion_keeps_both_departments_and_cleanup_deletes_only_expired_demos`), not the emulator e2e of the table.
+- **Answer quality:** CHAT-08 conflict disclosure missed in LB-29 and LB-46 is accepted for M4 and deferred to M6-06 (OPEN-33).
+- **Optional parts not built:** the pre-verified sample conversations of CHAT-17 (F16). The legacy code still contradicts CHAT-11, CHAT-14 and CHAT-16 and is not migrated.
 
 ## Related docs
 `documents.md`, `ingestion.md`, `../cross-cutting/security-and-permissions.md`, `../cross-cutting/evaluation.md`, `../architecture/infrastructure.md`, `../frontend/chat.md`

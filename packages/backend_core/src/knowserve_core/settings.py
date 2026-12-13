@@ -153,6 +153,40 @@ class Settings(BaseSettings):
     sse_keepalive_seconds: int = Field(default=15, ge=1)
     sse_max_seconds: int = Field(default=120, ge=1)
 
+    # --- M4 chat (docs/contracts/config-and-deploy.md; defaults are OPEN-32, ADR 0013 to 0015) ---
+    # `openrouter` calls the provider (the client is built in M4-03b); `fake` is a scripted model
+    # for tests and local work and is refused in production. No request field selects either
+    # (CHAT-16).
+    llm_provider: Literal["openrouter", "fake"] = "openrouter"
+    openrouter_api_key: SecretStr | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # ADR 0013. Changing the model is a material change under the benchmark policy (TEST-19).
+    chat_model: str = "openai/gpt-6-luna"
+    chat_reasoning_effort: str = Field(default="none", min_length=1)
+    chat_max_output_tokens: int = Field(default=700, ge=1)
+    # The question limit is also fixed in the request schema; this value may only lower it.
+    chat_max_question_chars: int = Field(default=2000, ge=1, le=2000)
+    chat_history_messages: int = Field(default=6, ge=0)
+    chat_max_stream_seconds: int = Field(default=90, ge=1)
+    chat_first_token_timeout_seconds: int = Field(default=20, ge=1)
+    chat_keepalive_seconds: int = Field(default=15, ge=1)
+    # How often a running stream re-checks the operational state and document access (M4-AC28).
+    chat_revalidate_seconds: int = Field(default=3, ge=1)
+    # ADR 0015. The per-user limit is 1, fixed by the schema (one lease per user). The global
+    # limit is an initial value, not a verified capacity. A lease lasts the stream cap plus grace.
+    chat_max_in_flight_global: int = Field(default=20, ge=1)
+    chat_lease_grace_seconds: int = Field(default=30, ge=0)
+    # ADR 0014 (accepted 2026-12-08). 0.30 is the Owner-approved M4 value, not claimed optimal;
+    # the final values are M6 (OPEN-03).
+    retrieval_top_k: int = Field(default=5, ge=1)
+    retrieval_min_similarity: float = Field(default=0.30, ge=-1.0, le=1.0)
+    # Daily dollar ceiling for chat, reserved at the worst case and reconciled (ADR 0015).
+    ai_daily_budget_usd: float = Field(default=0.20, ge=0)
+    # Price keys for the reservation and the fallback cost, in USD per million tokens. Checked
+    # against the OpenRouter listing on the day of the cost measurement (M4-AC21).
+    chat_price_input_usd_per_mtok: float = Field(default=0.10, ge=0)
+    chat_price_output_usd_per_mtok: float = Field(default=0.50, ge=0)
+
     @field_validator("database_url")
     @classmethod
     def _normalize_url(cls, value: str) -> str:
@@ -202,6 +236,18 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _chat_limits(self) -> Settings:
+        if self.chat_first_token_timeout_seconds >= self.chat_max_stream_seconds:
+            raise ValueError(
+                "KS_CHAT_FIRST_TOKEN_TIMEOUT_SECONDS must be below KS_CHAT_MAX_STREAM_SECONDS"
+            )
+        if self.chat_keepalive_seconds >= self.chat_max_stream_seconds:
+            raise ValueError("KS_CHAT_KEEPALIVE_SECONDS must be below KS_CHAT_MAX_STREAM_SECONDS")
+        if self.chat_revalidate_seconds >= self.chat_max_stream_seconds:
+            raise ValueError("KS_CHAT_REVALIDATE_SECONDS must be below KS_CHAT_MAX_STREAM_SECONDS")
+        return self
+
+    @model_validator(mode="after")
     def _production_guards(self) -> Settings:
         if self.env == "production":
             if self.dispatcher_local_token is not None:
@@ -216,6 +262,9 @@ class Settings(BaseSettings):
             # Fake embeddings would index meaningless vectors, so they never run in production.
             if self.embedding_provider == "fake":
                 raise ValueError("KS_EMBEDDING_PROVIDER=fake is not allowed when KS_ENV=production")
+            # A scripted model would answer from a script, so it never runs in production (M4-AC25).
+            if self.llm_provider == "fake":
+                raise ValueError("KS_LLM_PROVIDER=fake is not allowed when KS_ENV=production")
         return self
 
 

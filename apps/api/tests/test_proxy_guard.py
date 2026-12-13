@@ -126,6 +126,19 @@ async def test_open21_empty_secret_setting_means_guard_off_outside_production() 
     assert response.status_code == 503  # reached the route, no guard
 
 
+def test_m4_ex3_r5_production_refuses_to_start_without_a_chat_key() -> None:
+    """A missing key fails the deploy, not every chat request (EX3 finding R5)."""
+    base: dict[str, object] = {
+        "env": "production",
+        "ip_hash_pepper": "pepper-for-tests-0123456789",
+        "firebase_project_id": "knowserve-test",
+    }
+    with pytest.raises(RuntimeError, match="KS_OPENROUTER_API_KEY"):
+        create_app(_settings(**base, openai_api_key="sk-test-openai"))
+    with pytest.raises(RuntimeError, match="KS_OPENAI_API_KEY"):
+        create_app(_settings(**base, openrouter_api_key="sk-or-test"))
+
+
 def test_open21_production_refuses_to_start_without_the_proxy_secret() -> None:
     with pytest.raises(RuntimeError, match="KS_PROXY_SHARED_SECRET"):
         create_app(_settings(env="production", proxy_shared_secret=None))
@@ -140,6 +153,8 @@ async def test_open21_production_starts_and_enforces_with_the_secret() -> None:
             ip_hash_pepper="pepper-for-tests-0123456789",
             enable_spike_endpoints=False,
             firebase_project_id="knowserve-test",
+            openrouter_api_key="sk-or-test",
+            openai_api_key="sk-test-openai",
             object_store="r2",
             r2_endpoint="https://acct.r2.cloudflarestorage.com",
             r2_bucket="b",

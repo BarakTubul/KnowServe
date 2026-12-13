@@ -54,6 +54,9 @@ const failed = makeAdminDocument({
 const adminBase = {
   [ME]: () => jsonResponse(200, makeAdminIdentity({ active_department: null })),
   [DEPARTMENTS_LIST]: departmentsOk,
+  // The AI Chat control (FE-ADM-14) is on this screen; its own tests are in ai-chat/.
+  'GET /v1/admin/ai-chat': () =>
+    jsonResponse(200, { state: 'disabled', emergency_override_active: false, updated_at: null }),
 };
 
 function row(title: string) {

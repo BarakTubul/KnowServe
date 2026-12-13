@@ -150,6 +150,52 @@ test('Demo becomes Registered keeping the same identity (FE-AUTH-13, AUTH-34)', 
   expect(after.email).toBe(email);
 });
 
+test('Demo conversations stay listed after becoming Registered, without a reload (CHAT-18, M4-AC12)', async ({
+  page,
+}) => {
+  // The real conversion with chat rows is backend evidence (the M4-AC12 integration test). This adds
+  // what only the browser shows: after the real emulator linking, the chat list of the same user is
+  // there at once, with no manual refresh.
+  test.skip(REAL_API, 'needs a stored conversation, which only the fake can seed without a paid model');
+  const api = await useApi(page);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Try Demo' }).click();
+  await pickDepartment(page, 'Finance');
+  const before = await me(page);
+  expect(before.kind).toBe('demo');
+  api?.addConversation(before.user_id, '00000000-0000-4000-8000-000000000002', 'Demo hotel question');
+
+  await page.getByTestId('chat-link').click();
+  await expect(page.getByRole('link', { name: 'Demo hotel question' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to dashboard' }).click();
+
+  const email = uniqueEmail('chat18');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account with email' }).click();
+  await expect(page.getByTestId('convert-pending')).toBeVisible();
+  await page.goto(actionPath('verifyEmail', await latestOobCode(email, 'VERIFY_EMAIL')));
+  await expect(page.getByRole('heading', { name: 'Email verified' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to KnowServe' }).click();
+
+  // From here on the page must not reload: a marker on window would be lost.
+  await page.evaluate(() => {
+    (window as unknown as { __chat18?: boolean }).__chat18 = true;
+  });
+  const callsBefore = api?.calls.length ?? 0;
+  await page.getByRole('button', { name: 'I have verified my email' }).click();
+  await expect(page.getByTestId('registered-state')).toBeVisible();
+  await page.getByTestId('chat-link').click();
+  await expect(page.getByRole('link', { name: 'Demo hotel question' })).toBeVisible();
+
+  const after = await me(page);
+  expect(after.user_id).toBe(before.user_id);
+  expect(after.kind).toBe('registered');
+  expect(await page.evaluate(() => (window as unknown as { __chat18?: boolean }).__chat18)).toBe(true);
+  // The list was asked for again after the conversion, so the row shown is not a stale Demo copy.
+  expect(api?.calls.slice(callsBefore)).toContain('GET /v1/conversations');
+});
+
 test('Demo cannot take an email that already has an account (FE-AUTH-13 collision)', async ({
   page,
 }) => {

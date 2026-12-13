@@ -18,6 +18,7 @@
     "e2e:auth": "playwright test --config playwright.auth.config.ts",
     "e2e:library": "playwright test --config playwright.library.config.ts",
     "e2e:admin": "playwright test --config playwright.admin.config.ts",
+    "e2e:chat": "playwright test --config playwright.chat.config.ts",
     "e2e:trial": "playwright test --config playwright.trial.config.ts"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",
+    "react-markdown": "^10.1.0",
     "react-pdf": "11.0.0",
     "react-router-dom": "^7.18.4",
     "tailwind-merge": "^3.7.0",

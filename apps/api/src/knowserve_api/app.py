@@ -34,6 +34,7 @@ from knowserve_core.web import AppError, ErrorEnvelope, install_web
 from .admin.router import router as admin_router
 from .auth.router import router as auth_router
 from .body_limit import AdminBodyLimit
+from .chat.router import router as chat_router
 from .demo.router import router as demo_router
 from .departments.router import router as departments_router
 from .documents.router import router as documents_router
@@ -202,6 +203,14 @@ def create_app(
         raise RuntimeError("API refuses to start in production without KS_PROXY_SHARED_SECRET")
     if settings.env == "production" and not settings.firebase_project_id:
         raise RuntimeError("API refuses to start in production without KS_FIREBASE_PROJECT_ID")
+    # The chat keys are checked here, not in the shared Settings: the Worker loads Settings
+    # without the OpenRouter key. A missing key fails the deploy instead of every chat request
+    # (EX3 finding R5); Cloud Run keeps serving the previous revision.
+    if settings.env == "production":
+        if settings.llm_provider == "openrouter" and not settings.openrouter_api_key:
+            raise RuntimeError("API refuses to start in production without KS_OPENROUTER_API_KEY")
+        if settings.embedding_provider == "openai" and not settings.openai_api_key:
+            raise RuntimeError("API refuses to start in production without KS_OPENAI_API_KEY")
     configure_logging("api", settings.log_level)
     pepper = _ip_hash_pepper(settings)
     store = object_store or _build_object_store(settings)
@@ -249,6 +258,7 @@ def create_app(
         departments_router,
         admin_router,
         documents_router,
+        chat_router,
     ):
         app.include_router(slice_router)
     if settings.enable_spike_job_ops:

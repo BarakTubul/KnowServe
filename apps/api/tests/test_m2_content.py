@@ -515,6 +515,9 @@ def _prod(**over: Any) -> Settings:
         "api_allowed_origins": ["https://app.example.test"],
         "proxy_shared_secret": "s" * 32,
         "firebase_project_id": "knowserve-test",
+        # M4: production also needs both chat keys to start (EX3 finding R5).
+        "openrouter_api_key": "sk-or-test",
+        "openai_api_key": "sk-test-openai",
         "ip_hash_pepper": "pepper-for-tests-0123456789",
     }
     values.update(over)
