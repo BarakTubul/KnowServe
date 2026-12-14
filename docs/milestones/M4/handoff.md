@@ -59,8 +59,10 @@ M4 did **not** do the work below. None of it is marked done. Each item names whe
 | 11 | **Comprehensive evaluation, the baseline report with thresholds applied, and an immutable M6 baseline** | `baseline-v1.json` is the first baseline. It stays as historical regression evidence and is not edited. | M6-02 | Plan section 10, EVAL-07, EVAL-08 |
 | 13 | **Semantic prompt-injection robustness** for injection in earlier history, requests for another department's documents and "act as Admin" | Deterministic boundary tests only (scope, retrieval, prompt structure, citation validation: `LA-16`, `LA-18` and the tests in the M4-AC16 row of `traceability.md`). No paid real-model run for these three cases. | M6-02 (evaluation) | Owner decision of 2026-12-12 |
 | 12 | **Evaluation tooling wording:** the runner and `answer_eval.py` still write "provisional" for 0.30 in new evidence files, and `scoring.PROVISIONAL_THRESHOLD` keeps its name | Left unchanged to avoid changing tool output and its tests in M4. `evaluation.md` says to read it through ADR 0014. | M6-02 (when the tooling is next changed) | This handoff |
+| 14 | **Citations on "not in the sources" answers** | Seen in production on 2026-12-14: an answer saying the sources do not contain the answer still carried citations ("The sources don't say which department you're in. [S1][S3]"). Access control was correct; this is citation discipline. **Fixed in M4 at the Owner's request** (`claude/m4-production-fixes`): prompt rule 1 now asks for the fixed not-found sentence with no citation when the sources do not answer, and rule 4 limits citations to claims taken from the sources; the validator drops every citation from a reply that is only that sentence, whatever the model does (`citations.py`, 4 new tests). Open for M6: a partial answer that cites a source for its "not covered" sentence is not detected (it needs a semantic check). TEST-19 real-model comparison: see the open criteria. | M4 (fixed), M6 (partial answers) | M4-AC20 production run, 2026-12-14 |
+| 15 | **Representative cost per answer** | M4-AC21 was measured on the 2 to 3 page seed documents (about $0.0003 per answer), a lower bound. Measure on real documents. | M6 (evaluation) | M4-AC21 production run, 2026-12-14 |
 
-Items 1 to 11 and 13 come from the Owner's decisions or the approved plan. Item 12 is a small follow-up noted while recording ADR 0014.
+Items 1 to 11 and 13 come from the Owner's decisions or the approved plan. Item 12 is a small follow-up noted while recording ADR 0014. Items 14 and 15 come from the production checks of 2026-12-14.
 
 ### Not assigned to M6
 
@@ -68,21 +70,36 @@ These are not done in M4 either, but no milestone owns them yet. They need the O
 - Hybrid search, a reranker and query rewriting (DEF-02).
 - Pre-verified sample conversations for the disabled state (CHAT-17, optional).
 - A 20-user real-model capacity check. M4-AC30 verifies SSE transport only, and a real check needs test accounts and paid calls (plan section 19 item 4).
+- Owner request (2026-12-14): the user Documents screen should show which departments can read each document, not only the owner department (the Admin screen already shows it).
 
 Lifecycle hardening (hard delete, replace) is M5-04.
 
+## Production deploy and checks (2026-12-13 and 2026-12-14)
+
+Owner-approved, step by step, with the M4 infra runbook. Evidence on the Owner's machine is in the local deploy checklist; the summary is here.
+- **Terraform stage 1** (2026-12-13): plan 3 to add, 0 to change, 0 to destroy, exactly the runbook list (`openrouter-api-key` container, `secretAccessor` for `ks-api-runtime` on it and on `openai-api-key`). Applied. API revision unchanged.
+- **Secret version:** `openrouter-api-key` version 1 added by the Owner without a trailing line break (checked: `trailing_whitespace=False`). `openai-api-key` version 2 unchanged.
+- **Terraform stage 2** (2026-12-13): 1 in-place change to `knowserve-api` (two key references, the two providers, the 19 contract defaults). Applied; new revision `knowserve-api-00013-kxt` on the M3 image, healthy.
+- **Owner checks:** OpenAI project budget, OpenRouter low-balance alert, GCP budget. The GitHub `production` Cloudflare token was replaced with a separate Pages-only token on 2026-12-14.
+- **Deploy** (2026-12-14) from `main` `f5a5354`: `auth-check` run 49217868941, then `deploy` run 49218332002, all steps green. Migration job `knowserve-migrate-776zp` applied `0005`. Live: `knowserve-api-00014-sf2` and `knowserve-worker-00014-jdg`, 100% traffic each. Rollback target: `knowserve-api-00013-kxt`. Chat shipped `disabled`.
+- **`admin_only` checks:** M4-AC20 covered, M4-AC21 covered as a lower bound, M4-AC34 covered except upstream cancellation (local only). Details in `traceability.md`.
+- **M4-AC30 production run 1 failed** (Admin status stream pool deadlock, M3 code). Fixed on `claude/m4-production-fixes`; the burst and held-open runs repeat after that fix is deployed. A one-connection-pool scan of the whole API suite then found the same pattern in more places (sign-in lookup, Admin document list and detail, retry, chat admission); all are fixed on the same branch (see `testing.md`, "Connection pool").
+- **M4-AC34 Stop failed in production:** Stop showed "Stopped" but never reached the API; the model finished, the answer was saved complete and the question counted. Cause: Pages compatibility date 2026-10-31 without `enable_request_signal`. Fixed in `cloudflare.tf` on the same branch.
+- **Seen in passing:** after a quiet period the API starts from zero instances; the first conversation list took 21 s and the chat status 12 s. Keeping one instance warm costs money and is an Owner decision. The chat page scrolled sideways on narrow screens when a conversation title was long (grid column without a minimum); fixed in `chat-page.tsx`.
+
 ## Acceptance criteria that stay open
 
-The current state of every criterion is in `traceability.md` (M4-EX1, updated 2026-12-12): 31 covered locally with CI pending, AC30 covered locally with its production part open, AC34 partial pending the real run, AC35 closed by Owner verification, and AC20 and AC21 open. Nothing has run in CI or on a deployed system. The production-only checks:
-- M4-AC20: deployed `admin_only` check through the proxy (one real question with a validated citation, nothing from another department; includes the deployed edge part of M4-AC24).
-- M4-AC30: 20 simultaneous SSE connections through Pages and Cloud Run. Mandatory before production acceptance; the local test is not evidence of deployed capacity.
-- M4-AC21: at least 10 real questions in `admin_only` for the cost measurement.
-- M4-AC34: the recorded real-model run on the stream route.
-- M4-AC35: read back from Owner screenshots on 2026-12-12: 10 USD prepaid balance, automatic top-up off, one key with a 10 USD total limit. The Owner accepted 10 USD as the provider-side ceiling (the plan said 5 USD). The Owner then confirmed that this is the key in Secret Manager and that they have reviewed OpenRouter's key-limit behavior (2026-12-12), so AC35 is closed. Residual risk: if the application's own controls fail, OpenRouter can charge up to the 10 USD balance.
+The state of every criterion is in `traceability.md` (updated 2026-12-14).
+- M4-AC30: the production runs (burst against a ready document, and held open during a large upload) after the status-stream fix is deployed. The console script and the 300-page synthetic test PDF are kept outside the repository; the test document is deleted after the run.
+- General activation (`enabled`) is a separate Owner approval after the AC30 evidence.
 
 ## Steps only the Owner can approve
 
-To be written in M4-08.
+1. Merge the fix branch (`claude/m4-production-fixes`): PR and CI.
+2. One Terraform plan and apply from merged `main`: the Pages flag `enable_request_signal` (cloudflare.tf), and alerting with `enable_m3_alerts = true`, `enable_m4_chat_alerts = true` and `alert_email` in the git-ignored `terraform.tfvars` (runbook, "Chat alert"). Production has no alert policies today. The Pages flag applies to new deployments, so this apply comes **before** the deploy.
+3. The deploy workflow from `main` (new API image with the status-stream fix and the timeout log line, new Pages deployment with the flag).
+4. Reruns in production: M4-AC30 (burst and held open) and the M4-AC34 Stop test (the server must save `aborted`, and OpenRouter must show a cut-off generation).
+5. Activation of chat for all users (`enabled`), and the M4 milestone PR approval (M4-EX8).
 
 ## Limits and known gaps
 

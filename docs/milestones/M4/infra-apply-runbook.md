@@ -23,12 +23,15 @@ The defaults in `api_m4_defaults` are copied from `docs/contracts/config-and-dep
 
 Not added. The existing `enable_m3_alerts` policy counts ERROR logs of `knowserve-api` for 5 minute windows, and chat runs in that service. **Correction (M4-EX5 audit, 2026-12-08):** the chat code logs provider, embedding and retrieval failures at WARNING (`chat model failed`, `chat retrieval failed`), so **those do not page**. Only internal chat failures log at ERROR and page: `chat runtime unavailable`, and the save, budget-settlement, usage-record and lease-release failures. A provider outage is therefore visible in the logs and in `ai_usage_events` outcomes, but raises no alert. Whether to add a chat failure-rate alert on the now-stable event names is an Owner decision, recorded in `../../backend/monitoring.md` (Known gaps). Budget, daily-quota and cost alerts stay manual (COST-04).
 
+**Update (2026-12-14).** The Owner approved the chat-failure alert. It is added in `infra/terraform/gcp_monitoring_m4.tf` behind `enable_m4_chat_alerts` (default false), sharing the M3 email channel; the rule and its limits are in `../../backend/monitoring.md`. A read-only check on 2026-12-13 found **no alert policies at all** in production, so `enable_m3_alerts` is off as well. Turning both on is one apply with `enable_m3_alerts = true`, `enable_m4_chat_alerts = true` and `alert_email` in the git-ignored `terraform.tfvars`, and needs the Owner's approval of the plan.
+
 ## Preconditions
 
 1. The Owner has reviewed the M4-09 diff and the independent review of secrets and IAM (plan section 11).
 2. Plan section 12.2 steps 1 and 2 are done: the OpenRouter key exists with its limit and the prepaid credit, and the OpenAI project check is done.
 3. `terraform.tfvars` keeps its current values. Both new variables have defaults, so no new required value exists.
-4. The Owner has remote state access (`backend.hcl`) and application default credentials. No JSON key is created.
+4. The Owner has remote state access (`backend.hcl`, prefix `knowserve/spike`) and application default credentials. No JSON key is created.
+5. `CLOUDFLARE_API_TOKEN` is set in the shell (or the Windows user environment) with **Cloudflare Pages: Edit** on the one account. Every plan reads the Pages project; without a valid token the plan stops with a 400 or 401 (seen 2026-12-13 with a token that had expired on 2026-11-30). The GitHub `production` environment has its own token secret, used by the deploy workflow's Pages step. The deploy's `auth-check` mode does not test it, and the Pages step runs after the Cloud Run rollout, so an expired GitHub token gives a partial deploy (new API, old frontend). Check both tokens' expiry before an apply or deploy.
 
 ## Step order (Owner only)
 
@@ -67,10 +70,16 @@ terraform -chdir=infra/terraform show m4-stage1.tfplan
 terraform -chdir=infra/terraform apply m4-stage1.tfplan
 ```
 
-Secret version (step 3). Paste the key on standard input and end the input (PowerShell: Enter, Ctrl+Z, Enter). Never put the key on the command line, in a file in the repository or in shell history:
+Secret version (step 3). Never put the key on the command line, in a file in the repository or in shell history. On Windows, do not paste it on standard input (`--data-file=-` then Enter, Ctrl+Z, Enter): that stores the key with a trailing line break, and the API does not trim keys, so every OpenRouter call would fail. The 2026-12-13 apply used this PowerShell form, which reads the key hidden, writes it without a line break to a temporary file outside the repository, adds the version and deletes the file:
 
+```powershell
+$s = Read-Host -AsSecureString "OpenRouter key"; $f = New-TemporaryFile; [IO.File]::WriteAllText($f.FullName, [System.Net.NetworkCredential]::new('', $s).Password); gcloud secrets versions add openrouter-api-key --project=knowserve-m0-spike --data-file="$($f.FullName)"; Remove-Item $f.FullName; Remove-Variable s
 ```
-gcloud secrets versions add openrouter-api-key --project=knowserve-m0-spike --data-file=-
+
+Check that the stored value has no trailing whitespace. This prints a length and a boolean, never the key:
+
+```powershell
+$v = gcloud secrets versions access 1 --secret=openrouter-api-key --project=knowserve-m0-spike; "length=$($v.Length) trailing_whitespace=$($v -match '\s$')"; Remove-Variable v
 ```
 
 Verify (step 4). These show states, not values:
@@ -82,7 +91,7 @@ gcloud secrets get-iam-policy openrouter-api-key --project=knowserve-m0-spike
 gcloud secrets get-iam-policy openai-api-key --project=knowserve-m0-spike
 ```
 
-Stage 2 (step 5). Add this line to `infra/terraform/terraform.tfvars` first (git-ignored):
+Stage 2 (step 5) must be applied before the M4 deploy. The M4 API refuses to start in production without both chat keys (EX3 finding R5), so deploying the M4 image before stage 2 would leave the new revision failing its startup check while the old one keeps serving. Add this line to `infra/terraform/terraform.tfvars` first (git-ignored):
 
 ```
 chat_secrets_bound = true
@@ -130,7 +139,7 @@ Do not apply stage 2 if step 4 did not show an `ENABLED` version for both secret
 
 - Secret Manager: one more container and one version. Pricing is unverified here; expected to be negligible.
 - Cloud Run: one new API revision at stage 2, no fixed cost. Scale to zero stays.
-- Provider spend starts only when chat is enabled. It is bounded by the 0.20 USD daily budget, the quotas, the prepaid 5 USD OpenRouter credit and the OpenAI project budget (plan section 13).
+- Provider spend starts only when chat is enabled. It is bounded by the 0.20 USD daily budget, the quotas, the prepaid OpenRouter credit (10 USD with automatic top-up off, accepted by the Owner as the provider-side ceiling for M4-AC35 on 2026-12-12) and the OpenAI project budget (plan section 13).
 
 ## Rollback
 
@@ -145,5 +154,5 @@ Terraform changes for M4-09 are reversible by a further plan. Each step needs th
 ## Open points for the Owner
 
 - Whether the 19 plain settings should be pinned in Terraform at all, or left to the application defaults with only the two providers set. They are pinned here so that production values are visible in one place and a changed default in code does not silently change production. The cost is that a later change to a default needs a matching Terraform edit.
-- A chat-specific alert needs log event names from the chat code (see above).
+- The chat-specific alert is added (see "Chat alert" above) and is off until the Owner applies it.
 - UNVERIFIED until the first real plan: the exact counts above, and that the provider reports no drift on the API service from unrelated earlier changes.
