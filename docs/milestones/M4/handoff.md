@@ -84,7 +84,7 @@ Owner-approved, step by step, with the M4 infra runbook. Evidence on the Owner's
 - **Deploy** (2026-12-14) from `main` `f5a5354`: `auth-check` run 49217868941, then `deploy` run 49218332002, all steps green. Migration job `knowserve-migrate-776zp` applied `0005`. Live: `knowserve-api-00014-sf2` and `knowserve-worker-00014-jdg`, 100% traffic each. Rollback target: `knowserve-api-00013-kxt`. Chat shipped `disabled`.
 - **`admin_only` checks:** M4-AC20 covered, M4-AC21 covered as a lower bound, M4-AC34 covered except upstream cancellation (local only). Details in `traceability.md`.
 - **M4-AC30 production run 1 failed** (Admin status stream pool deadlock, M3 code). Fixed on `claude/m4-production-fixes`; the burst and held-open runs repeat after that fix is deployed. A one-connection-pool scan of the whole API suite then found the same pattern in more places (sign-in lookup, Admin document list and detail, retry, chat admission); all are fixed on the same branch (see `testing.md`, "Connection pool").
-- **M4-AC34 Stop failed in production:** Stop showed "Stopped" but never reached the API; the model finished, the answer was saved complete and the question counted. Cause: Pages compatibility date 2026-10-31 without `enable_request_signal`. Fixed in `cloudflare.tf` on the same branch.
+- **M4-AC34 Stop failed in production:** Stop showed "Stopped" but never reached the API; the model finished, the answer was saved complete and the question counted. Cause: Pages compatibility date 2026-10-31 without `enable_request_signal`. Fixed in `cloudflare.tf` on the same branch. **After the fix deploy (2026-12-14):** Cloudflare now sees the cancel (`outcome=canceled`), but it still does not reach the container on Cloud Run, so Stop still does not stop generation. The Owner accepted this as a known M4 limitation; the fix is an explicit stop request from the client, in a later change. Other reruns after that deploy: the AC30 burst passed (20 of 20), and a question the documents do not answer returned the fixed not-found text with no citation.
 - **Seen in passing:** after a quiet period the API starts from zero instances; the first conversation list took 21 s and the chat status 12 s. Keeping one instance warm costs money and is an Owner decision. The chat page scrolled sideways on narrow screens when a conversation title was long (grid column without a minimum); fixed in `chat-page.tsx`.
 
 ## Acceptance criteria that stay open
@@ -95,11 +95,10 @@ The state of every criterion is in `traceability.md` (updated 2026-12-14).
 
 ## Steps only the Owner can approve
 
-1. Merge the fix branch (`claude/m4-production-fixes`): PR and CI.
-2. One Terraform plan and apply from merged `main`: the Pages flag `enable_request_signal` (cloudflare.tf), and alerting with `enable_m3_alerts = true`, `enable_m4_chat_alerts = true` and `alert_email` in the git-ignored `terraform.tfvars` (runbook, "Chat alert"). Production has no alert policies today. The Pages flag applies to new deployments, so this apply comes **before** the deploy.
-3. The deploy workflow from `main` (new API image with the status-stream fix and the timeout log line, new Pages deployment with the flag).
-4. Reruns in production: M4-AC30 (burst and held open) and the M4-AC34 Stop test (the server must save `aborted`, and OpenRouter must show a cut-off generation).
-5. Activation of chat for all users (`enabled`), and the M4 milestone PR approval (M4-EX8).
+Done on 2026-12-14: the fix PR (#42) merged as `7d0e199`; the Terraform apply (Pages `enable_request_signal`; email channel, 3 log metrics and 3 alert policies, all enabled); the deploy (run 49252958985: API `knowserve-api-00015-bz6`, Worker `knowserve-worker-00015-75t`, Pages deployment with the flag); the reruns above.
+
+1. M4-AC30 held-open run: upload the 300-page test PDF (Engineering only), run the 20 status streams while it processes, then delete the document.
+2. Activation of chat for all users (`enabled`), and the M4 milestone PR approval (M4-EX8).
 
 ## Limits and known gaps
 
