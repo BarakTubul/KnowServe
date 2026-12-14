@@ -1362,6 +1362,7 @@ async def test_m4_mon02_provider_reported_cost_is_what_is_recorded(
 
 
 async def test_m4_mon_chat_failure_log_contract_one_record_per_failed_answer(
+    engine: AsyncEngine,
     make_rig: Any,
     make_user: MakeUser,
     make_session: Any,
@@ -1418,6 +1419,15 @@ async def test_m4_mon_chat_failure_log_contract_one_record_per_failed_answer(
 
         caplog.clear()
         await ask_with(FakeChatModel(["w "] * 20, delay_seconds=0.2), leave=True)
+        # The server finishes a stream the client left in the background. Wait for its end (the
+        # lease is released last) so the check reads the final state and the teardown does not
+        # race the final save (CI deadlock in the teardown, 2026-12-14).
+        for _ in range(300):  # up to 15 s, polling the database state
+            if not await _count(engine, ChatStreamLease):
+                break
+            await asyncio.sleep(0.05)
+        assert await _count(engine, ChatStreamLease) == 0
+        assert await _no_backends_soon(engine, within=5.0)
         assert failures() == []  # a client that leaves is a cancellation, not a failure
     finally:
         logging.getLogger().removeHandler(caplog.handler)
