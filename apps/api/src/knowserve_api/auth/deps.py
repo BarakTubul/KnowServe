@@ -78,6 +78,13 @@ async def get_identity(
     """The identity of the cookie's session, or 401 UNAUTHENTICATED (AUTH-10)."""
     token = request.cookies.get(settings.session_cookie_name)
     identity = await service.lookup_by_token(db, token) if token else None
+    # The lookup only reads. End its transaction so the request session hands its connection back
+    # to the pool now, instead of holding it for the whole request. Routes that then open a second
+    # session from the same pool (uploads, imports, the AI chat setting, the chat store, the status
+    # stream) would otherwise hold two connections at once, and a burst of pool_size +
+    # max_overflow such requests on one instance deadlocks the pool until its 30 s timeout
+    # (M4-AC30 production run, 2026-12-14). Later use of ``db`` simply takes a fresh connection.
+    await db.commit()
     if identity is None:
         raise unauthenticated()
     return identity

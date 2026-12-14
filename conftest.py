@@ -69,9 +69,23 @@ def migrated_database(database_url: str) -> Iterator[str]:
     yield database_url
 
 
+def _test_engine(url: str) -> AsyncEngine:
+    """NullPool by default. KS_TEST_POOL_SIZE=N runs the suite on a real pool of N connections
+    with no overflow and a short wait, the shape production has. A route that holds one connection
+    while asking the same pool for another then times out instead of passing (M4-AC30 finding)."""
+    size = os.environ.get("KS_TEST_POOL_SIZE")
+    if not size:
+        return create_engine(url, null_pool=True)
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    return create_async_engine(
+        url, pool_size=int(size), max_overflow=0, pool_timeout=3, hide_parameters=True
+    )
+
+
 @pytest_asyncio.fixture
 async def engine(migrated_database: str) -> AsyncIterator[AsyncEngine]:
-    eng = create_engine(migrated_database, null_pool=True)
+    eng = _test_engine(migrated_database)
     try:
         yield eng
     finally:

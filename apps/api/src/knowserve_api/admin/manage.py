@@ -279,6 +279,8 @@ async def retry_document(
     # The latest revision's job is the only one that may be retried. A ready revision is done.
     if revision.status == "ready" or job_id is None:
         raise AppError(*admin_error(AdminErrorCode.DOCUMENT_NOT_RETRYABLE))
+    # Release the request session's connection before retry_job takes its own from the pool.
+    await db.rollback()
     try:
         result = await retry_job(
             factory,

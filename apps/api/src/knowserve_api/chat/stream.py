@@ -72,6 +72,15 @@ from .store import PostgresChatStore
 
 logger = logging.getLogger("knowserve.chat.stream")
 
+
+def _log_model_timeout(limit: str) -> None:
+    """A model-phase ANSWER_TIMEOUT logs exactly like a provider failure, so the chat-failure alert
+    (``knowserve_chat_model_failures``, backend/monitoring.md) also counts a hung provider. The
+    filter matches this logger and the exact message; ``limit`` is ``first_token`` or ``deadline``.
+    """
+    logger.warning("chat model failed", extra={"error_class": "answer_timeout", "limit": limit})
+
+
 # Deltas are sent at least this far apart, or sooner once this many characters are waiting.
 COALESCE_SECONDS = 0.05
 COALESCE_CHARS = 200
@@ -194,6 +203,12 @@ async def admit(
     if not decision.allowed:
         raise ai_unavailable()
 
+    # The history and gate reads are done. End that transaction so ``session`` hands its
+    # connection back before acquire() takes one of its own for the lease: otherwise each chat
+    # start holds two pool connections at once, the pattern that deadlocked the pool in the
+    # M4-AC30 production run (2026-12-14). The quota, budget and message writes that follow take
+    # a fresh connection.
+    await session.commit()
     admission = PostgresStreamAdmission(settings, clock)
     result = await admission.acquire(session, user_id=identity.user_id)
     started = time.monotonic()
@@ -482,6 +497,7 @@ async def run_stream(
                     min_similarity=settings.retrieval_min_similarity,
                 )
         except TimeoutError:
+            logger.warning("chat retrieval failed", extra={"error_class": "answer_timeout"})
             await run.finalize(
                 status="failed",
                 outcome="failed",
@@ -544,6 +560,7 @@ async def run_stream(
         while True:
             current = now()
             if current >= deadline:
+                _log_model_timeout("deadline")
                 failure = ("ANSWER_TIMEOUT", "ANSWER_TIMEOUT")
                 break
             wake = min(deadline, next_check, last_sent + settings.chat_keepalive_seconds)
@@ -577,6 +594,7 @@ async def run_stream(
                 run.usage = item
 
             if run.first_token_at is None and current >= first_token_limit:
+                _log_model_timeout("first_token")
                 failure = ("ANSWER_TIMEOUT", "ANSWER_TIMEOUT")
                 break
             if buffer and (

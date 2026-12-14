@@ -7,7 +7,7 @@ import uuid
 import pytest
 
 from knowserve_api.chat.citations import validate_answer
-from knowserve_api.chat.prompt import IssuedSource
+from knowserve_api.chat.prompt import NOT_FOUND_EN, NOT_FOUND_HE, IssuedSource, system_prompt
 
 pytestmark = [pytest.mark.m4, pytest.mark.chat, pytest.mark.api]
 
@@ -128,3 +128,40 @@ def test_m4_ac08_hebrew_text_keeps_its_markers() -> None:
     result = validate_answer("יש לקבל אישור [S1].", SOURCES)
     assert result.text == "יש לקבל אישור [S1]."
     assert [c.label for c in result.citations] == ["S1"]
+
+
+# --- A not-found reply cites nothing (production finding, 2026-12-14) -----------------------------
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "I could not find this in the documents you can access. [S1][S2]",
+        "I could not find this in the documents you can access [S1].",
+        "  I could not find this in the documents you can access.  ",
+    ],
+)
+def test_m4_not_found_reply_keeps_no_citation(raw: str) -> None:
+    result = validate_answer(raw, SOURCES)
+    assert result.text == NOT_FOUND_EN
+    assert result.citations == ()
+
+
+def test_m4_not_found_reply_in_hebrew_keeps_no_citation() -> None:
+    result = validate_answer(f"{NOT_FOUND_HE} [S1]", SOURCES)
+    assert result.text == NOT_FOUND_HE
+    assert result.citations == ()
+
+
+def test_m4_partial_answer_that_mentions_a_gap_keeps_its_citations() -> None:
+    raw = "The policy does not give a limit. Flights need approval [S1]."
+    result = validate_answer(raw, SOURCES)
+    assert result.text == raw
+    assert [c.label for c in result.citations] == ["S1"]
+
+
+def test_m4_system_prompt_gives_the_fixed_not_found_reply_without_citations() -> None:
+    rules = system_prompt("ks-x")
+    assert NOT_FOUND_EN in rules and NOT_FOUND_HE in rules
+    assert "cite nothing" in rules
+    assert "Cite every claim taken from the sources" in rules
