@@ -10,11 +10,20 @@ resource "cloudflare_pages_project" "app" {
     # was rejected with error 8000066 when it was left unset). It is false (fail closed) so that,
     # if the Function cannot run (for example the free request quota is exhausted), /api/* returns
     # an error instead of silently serving the static single-page app in place of an API response.
+    #
+    # `enable_request_signal`: the project's compatibility date (2026-10-31) is before the date
+    # this became the default (2026-11-17), so without the flag the incoming `request.signal`
+    # never aborts. The proxy passes that signal to the upstream fetch, so with the flag off a
+    # user's Stop never reached the API and the model kept generating (M4-AC34 production run,
+    # 2026-12-14: three stopped answers were saved complete and counted). Flag rather than a
+    # newer date, so no other runtime behavior changes.
     preview = {
-      fail_open = false
+      fail_open           = false
+      compatibility_flags = ["enable_request_signal"]
     }
     production = {
-      fail_open = false
+      fail_open           = false
+      compatibility_flags = ["enable_request_signal"]
       # Plain (non-secret) variable only. The Pages secret PROXY_SHARED_SECRET is set manually
       # with `wrangler pages secret put` and is deliberately NOT managed here (it would enter state).
       env_vars = {

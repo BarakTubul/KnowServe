@@ -374,15 +374,21 @@ variable "enable_m3_alerts" {
   default     = false
 }
 
+variable "enable_m4_chat_alerts" {
+  type        = bool
+  description = "Create the log-based metric knowserve_chat_model_failures and one alert policy that emails when at least 3 chat answers fail in the model phase within 15 minutes (MON-06, M4; see gcp_monitoring_m4.tf and docs/backend/monitoring.md). Default false: nothing is created. Needs alert_email; shares the M3 email channel."
+  default     = false
+}
+
 variable "alert_email" {
   type        = string
-  description = "Address that receives the M3 alerts. Required only when enable_m3_alerts is true. Put it only in the git-ignored terraform.tfvars."
+  description = "Address that receives the M3 alerts and the M4 chat-failure alert. Required when enable_m3_alerts or enable_m4_chat_alerts is true. Put it only in the git-ignored terraform.tfvars."
   default     = null
   sensitive   = true
 
   validation {
-    condition     = !var.enable_m3_alerts || (var.alert_email != null && can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", coalesce(var.alert_email, "x"))))
-    error_message = "alert_email must be a valid address when enable_m3_alerts is true."
+    condition     = !(var.enable_m3_alerts || var.enable_m4_chat_alerts) || (var.alert_email != null && can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", coalesce(var.alert_email, "x"))))
+    error_message = "alert_email must be a valid address when enable_m3_alerts or enable_m4_chat_alerts is true."
   }
 }
 
