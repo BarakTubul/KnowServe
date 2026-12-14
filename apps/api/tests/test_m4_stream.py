@@ -1359,3 +1359,75 @@ async def test_m4_mon02_provider_reported_cost_is_what_is_recorded(
     session = await make_session(await make_user("registered"), department_id=FIN)
     await rig.ask(session)
     assert (await _daily(engine))[1] == 321
+
+
+async def test_m4_mon_chat_failure_log_contract_one_record_per_failed_answer(
+    engine: AsyncEngine,
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The chat-failure alert (backend/monitoring.md, ``knowserve_chat_model_failures``) counts
+    records of logger ``knowserve.chat.stream`` with the exact message ``chat model failed``.
+    This pins what it relies on: exactly one such record per failed answer, a model-phase
+    ANSWER_TIMEOUT included (``error_class="answer_timeout"``), and none for a good answer or a
+    client that leaves (a cancellation is not a failure)."""
+    await _indexed(session_factory, title="Policy")
+    caplog.set_level(logging.DEBUG)
+
+    def failures() -> list[logging.LogRecord]:
+        return [
+            r
+            for r in caplog.records
+            if r.name == "knowserve.chat.stream" and r.getMessage() == "chat model failed"
+        ]
+
+    async def ask_with(model: FakeChatModel, *, leave: bool = False, **settings: Any) -> None:
+        rig = await make_rig(model=model, **settings)
+        # Creating the app configures logging and replaces the root handlers: attach after it.
+        root = logging.getLogger()
+        if caplog.handler not in root.handlers:
+            root.addHandler(caplog.handler)
+        session = await make_session(await make_user("registered"), department_id=FIN)
+        if leave:
+            await _drive(rig.app, session, disconnect_on="delta")
+        else:
+            await rig.ask(session)
+
+    logging.getLogger().addHandler(caplog.handler)
+    try:
+        await ask_with(FakeChatModel(["fine [S1]"]))
+        assert failures() == []  # a good answer logs no failure
+
+        await ask_with(FakeChatModel(["x"], fail_after=0))
+        assert len(failures()) == 1  # a provider error: one record
+
+        caplog.clear()
+        await ask_with(
+            FakeChatModel(["late"], hang_after=0),
+            chat_max_stream_seconds=5,
+            chat_first_token_timeout_seconds=1,
+            chat_keepalive_seconds=1,
+            chat_revalidate_seconds=1,
+        )
+        timeouts = failures()
+        assert len(timeouts) == 1  # a hung provider now counts too
+        assert getattr(timeouts[0], "error_class", None) == "answer_timeout"
+        assert getattr(timeouts[0], "limit", None) == "first_token"
+
+        caplog.clear()
+        await ask_with(FakeChatModel(["w "] * 20, delay_seconds=0.2), leave=True)
+        # The server finishes a stream the client left in the background. Wait for its end (the
+        # lease is released last) so the check reads the final state and the teardown does not
+        # race the final save (CI deadlock in the teardown, 2026-12-14).
+        for _ in range(300):  # up to 15 s, polling the database state
+            if not await _count(engine, ChatStreamLease):
+                break
+            await asyncio.sleep(0.05)
+        assert await _count(engine, ChatStreamLease) == 0
+        assert await _no_backends_soon(engine, within=5.0)
+        assert failures() == []  # a client that leaves is a cancellation, not a failure
+    finally:
+        logging.getLogger().removeHandler(caplog.handler)

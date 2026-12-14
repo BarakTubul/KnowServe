@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
-from .prompt import IssuedSource
+from .prompt import NOT_FOUND_EN, NOT_FOUND_HE, IssuedSource
 
 LABEL_PATTERN = re.compile(r"^S[1-9][0-9]*$")
 # Anything that looks like a citation attempt: [S1], [S 1], [s1], [S01], [S1, S2], [S1a].
@@ -22,6 +22,7 @@ _UUID = re.compile(
     r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
 )
 _REMOVED = "\x00"
+_BARE_MARKERS = re.compile(r"\s*\[S[1-9][0-9]*\]")
 
 
 @dataclass(frozen=True)
@@ -108,4 +109,11 @@ def validate_answer(
         )
         for s in sorted(used.values(), key=lambda s: int(s.label[1:]))
     )
+    # A reply that is only the not-found sentence cites nothing, whatever labels the model added:
+    # a source cannot support "the sources do not say" (production, 2026-12-14). The fixed text
+    # then also passes the history rule for assistant messages without citations.
+    bare = _BARE_MARKERS.sub("", cleaned).strip().rstrip(".").strip()
+    for fixed in (NOT_FOUND_EN, NOT_FOUND_HE):
+        if bare == fixed.rstrip("."):
+            return ValidatedAnswer(text=fixed, citations=())
     return ValidatedAnswer(text=cleaned.strip(), citations=citations)

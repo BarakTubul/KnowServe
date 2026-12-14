@@ -124,11 +124,14 @@ async def document_events(
     settings: Settings = request.app.state.settings
     factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
     windows = JobWindows.from_settings(settings)
+    # Release the connection the session lookup used BEFORE load_status takes one of its own.
+    # Holding it while asking the same pool for a second connection deadlocked the pool once
+    # pool_size + max_overflow requests arrived together (M4-AC30 production run, 2026-12-14).
+    await db.commit()
     # 401, 403 and 404 are real statuses: the snapshot is read before the response starts.
     first = await load_status(factory, document_id, windows)
     if first is None:
         raise document_not_found()
-    await db.commit()  # release the connection the session lookup used
     return StreamingResponse(
         status_events(
             factory,

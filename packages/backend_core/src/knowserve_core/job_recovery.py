@@ -169,12 +169,25 @@ async def get_job_view(
     stuck_after_seconds: int,
 ) -> JobView | None:
     async with session_factory() as session:
-        row = (
-            await session.execute(
-                text(_SELECT + " WHERE j.id = :id"),
-                {"id": job_id, "grace": grace_seconds, "stuck": stuck_after_seconds},
-            )
-        ).first()
+        return await read_job_view(
+            session, job_id, grace_seconds=grace_seconds, stuck_after_seconds=stuck_after_seconds
+        )
+
+
+async def read_job_view(
+    session: AsyncSession,
+    job_id: uuid.UUID,
+    *,
+    grace_seconds: int,
+    stuck_after_seconds: int,
+) -> JobView | None:
+    """``get_job_view`` on a session the caller already holds: no second pool connection."""
+    row = (
+        await session.execute(
+            text(_SELECT + " WHERE j.id = :id"),
+            {"id": job_id, "grace": grace_seconds, "stuck": stuck_after_seconds},
+        )
+    ).first()
     return _view(row) if row else None
 
 

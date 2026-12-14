@@ -1,3 +1,5 @@
 # Copy to backend.hcl (ignored by infra/terraform/.gitignore) and fill in. Placeholders only here.
 bucket = "REPLACE_WITH_STATE_BUCKET_NAME"
-prefix = "knowserve/production"
+# The production state lives under knowserve/spike (the M0 spike project became production).
+# A different prefix starts from empty state and plans to recreate everything: check before init.
+prefix = "knowserve/spike"

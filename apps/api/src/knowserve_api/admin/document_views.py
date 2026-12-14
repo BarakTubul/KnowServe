@@ -21,7 +21,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from knowserve_core.ingestion_contract import FailureCode, failure_message
-from knowserve_core.job_recovery import JobView, get_job_view
+from knowserve_core.job_recovery import JobView, read_job_view
 from knowserve_core.models import (
     Department,
     Document,
@@ -74,13 +74,16 @@ class JobWindows:
 
 
 async def load_job_view(
-    factory: async_sessionmaker[AsyncSession], revision: DocumentRevision, windows: JobWindows
+    session: AsyncSession, revision: DocumentRevision, windows: JobWindows
 ) -> JobView | None:
-    """The delivery view of the revision's job. A ``ready`` revision has nothing to show."""
+    """The delivery view of the revision's job. A ``ready`` revision has nothing to show.
+
+    Read on the caller's session, so an Admin request never holds two pool connections at once
+    (the pool deadlock behind the M4-AC30 production failure, 2026-12-14)."""
     if revision.status == "ready" or revision.job_id is None:
         return None
-    return await get_job_view(
-        factory,
+    return await read_job_view(
+        session,
         revision.job_id,
         grace_seconds=windows.grace_seconds,
         stuck_after_seconds=windows.stuck_after_seconds,
@@ -151,10 +154,10 @@ async def load_status(
     """The current status of one non-deleted document, or None. Used by every stream tick."""
     async with factory() as session:
         row = (await session.execute(admin_documents().where(Document.id == document_id))).first()
-    if row is None:
-        return None
-    document, revision = row
-    job = await load_job_view(factory, revision, windows)
+        if row is None:
+            return None
+        document, revision = row
+        job = await load_job_view(session, revision, windows)
     return processing_status(document, revision, job)
 
 
@@ -188,7 +191,7 @@ async def build_outs(
 
     outs: list[AdminDocumentOut] = []
     for document, revision in rows:
-        job = await load_job_view(factory, revision, windows)
+        job = await load_job_view(session, revision, windows)
         status = processing_status(document, revision, job)
         outs.append(
             AdminDocumentOut(

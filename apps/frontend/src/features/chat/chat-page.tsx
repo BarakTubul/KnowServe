@@ -57,7 +57,10 @@ export function ChatPage() {
       </header>
       <RequireDepartment>
         {departmentId !== null && (
-          <div key={departmentId} className="grid gap-6 md:grid-cols-[18rem_1fr]">
+          <div
+            key={departmentId}
+            className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[18rem_minmax(0,1fr)]"
+          >
             <ConversationList
               activeId={openId}
               departmentId={departmentId}
