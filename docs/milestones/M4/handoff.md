@@ -97,8 +97,9 @@ The state of every criterion is in `traceability.md` (updated 2026-12-14).
 
 Done on 2026-12-14: the fix PR (#42) merged as `7d0e199`; the Terraform apply (Pages `enable_request_signal`; email channel, 3 log metrics and 3 alert policies, all enabled); the deploy (run 49252958985: API `knowserve-api-00015-bz6`, Worker `knowserve-worker-00015-75t`, Pages deployment with the flag); the reruns above.
 
-1. M4-AC30 held-open run: upload the 300-page test PDF (Engineering only), run the 20 status streams while it processes, then delete the document.
-2. Activation of chat for all users (`enabled`), and the M4 milestone PR approval (M4-EX8).
+The M4-AC30 held-open run passed on 2026-12-14 (20 of 20 held 42 to 48 s; the test document was deleted).
+
+1. Activation of chat for all users (`enabled`), and the M4 milestone PR approval (M4-EX8).
 
 ## Limits and known gaps
 
