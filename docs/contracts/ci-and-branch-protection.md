@@ -11,6 +11,7 @@ Only one check is required: **`ci-required`** (aggregate job of `ci.yml`). It fa
 |---|---|
 | `changes` | classifies the pull request as docs-only or not, from `git diff --name-only --no-renames` against the base commit; fails closed |
 | `python` | `uv sync --frozen`, `ruff format --check`, `ruff check`, `pyright`, `pytest -q` against a `pgvector/pgvector:0.8.6-pg18` service container (PostgreSQL 18, as production, ADR 0002) (database `knowserve_test`, `KS_TEST_DATABASE_URL`) |
+| `python-one-connection` | The API tests (`pytest -q apps/api`) with `KS_TEST_POOL_SIZE=1`, the same service container, in parallel with `python`. A route that holds its request connection while asking the pool for another times out instead of passing (M4-AC30 finding, `docs/workflow/testing.md`). Tests marked `needs_two_connections` skip themselves. Skipped on a docs-only pull request; it runs on every other change, not only Python ones, to keep the change classifier unchanged |
 | `openapi-drift` | regenerates the OpenAPI document and fails on any diff against `docs/contracts/openapi.json` |
 | `frontend` | frozen pnpm install, lint, format:check, typecheck, test, build, `check:api` (Node 22) |
 | `docker-build` (api, worker) | builds both images from the repository root, no push |

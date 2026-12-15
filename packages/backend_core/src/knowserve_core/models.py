@@ -469,6 +469,8 @@ class ChatMessage(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set by POST /v1/conversations/{id}/stop on a streaming answer; the stream polls it (0006).
+    stop_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ChatCitation(Base):

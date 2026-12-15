@@ -407,6 +407,48 @@ class PostgresChatStore:
             id=row.id, title=title, created_at=row.created_at, updated_at=row.updated_at
         )
 
+    async def request_stop(
+        self,
+        session: AsyncSession,
+        *,
+        conversation_id: uuid.UUID,
+        user_id: uuid.UUID,
+        department_id: uuid.UUID,
+    ) -> None:
+        """Marks the streaming answer of a conversation as stopped by its owner (0006).
+
+        The stream polls the mark and ends the model call like a disconnect, on whichever instance
+        runs it. Idempotent: nothing streaming (already finished, or a repeated Stop) is still a
+        success. A foreign, other-department or unknown conversation is the uniform 404.
+        """
+        owned = await session.scalar(
+            select(Conversation.id).where(
+                Conversation.id == conversation_id,
+                Conversation.user_id == user_id,
+                Conversation.department_id == department_id,
+            )
+        )
+        if owned is None:
+            raise conversation_not_found()
+        await session.execute(
+            update(ChatMessage)
+            .where(
+                ChatMessage.conversation_id == conversation_id,
+                ChatMessage.role == "assistant",
+                ChatMessage.status == "streaming",
+                ChatMessage.stop_requested_at.is_(None),
+            )
+            .values(stop_requested_at=func.now())
+        )
+        await session.commit()
+
+    async def stop_requested(self, session: AsyncSession, message_id: uuid.UUID) -> bool:
+        """True once a Stop was requested for this answer (0006)."""
+        marked = await session.scalar(
+            select(ChatMessage.stop_requested_at).where(ChatMessage.id == message_id)
+        )
+        return marked is not None
+
     async def delete(
         self,
         session: AsyncSession,

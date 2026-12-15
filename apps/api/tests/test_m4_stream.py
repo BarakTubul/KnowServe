@@ -41,6 +41,7 @@ from knowserve_core.models import (
     ChatCitation,
     ChatMessage,
     ChatStreamLease,
+    Conversation,
     Document,
     DocumentChunk,
     DocumentRevision,
@@ -723,6 +724,7 @@ async def test_m4_chat12_a_failure_after_the_first_token_keeps_the_partial_and_c
     assert (row.status, row.content) == ("failed", "Partial ")
 
 
+@pytest.mark.needs_two_connections
 async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_out(
     make_rig: Any,
     make_user: MakeUser,
@@ -1431,3 +1433,144 @@ async def test_m4_mon_chat_failure_log_contract_one_record_per_failed_answer(
         assert failures() == []  # a client that leaves is a cancellation, not a failure
     finally:
         logging.getLogger().removeHandler(caplog.handler)
+
+
+# --- Stop request (CHAT-12, M4 follow-up 2026-12-15) ---------------------------------------------
+# In production the client's disconnect never reaches the container, so the Stop button also calls
+# POST /v1/conversations/{id}/stop. These tests keep the client connected, as Cloud Run does.
+
+
+async def _stop(rig: Rig, session: Any, conversation_id: str, **headers: str) -> httpx.Response:
+    sent = {"X-CSRF-Token": session.csrf_token, "Origin": "http://localhost:5173", **headers}
+    return await rig.client.post(
+        f"/v1/conversations/{conversation_id}/stop", cookies=session.cookies, headers=sent
+    )
+
+
+async def test_m4_chat12_a_stop_request_ends_a_connected_stream_and_saves_the_partial_as_aborted(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["w "] * 40, delay_seconds=0.2)
+    rig = await make_rig(model=model, chat_stop_poll_seconds=0.2, chat_max_stream_seconds=30)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    task = asyncio.ensure_future(rig.ask(session))
+    await _until(lambda: model.calls == 1)  # generating
+    await asyncio.sleep(0.5)  # a few tokens are out
+    async with engine.connect() as conn:
+        conversation_id = (await conn.execute(select(Conversation.id))).scalar_one()
+
+    stopped = await _stop(rig, session, str(conversation_id))
+    assert stopped.status_code == 204
+
+    body = (await asyncio.wait_for(task, 10)).text
+    names = _names(body)
+    assert "done" not in names and "error" not in names  # ended like a disconnect
+    assert model.cancelled == 1
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                select(
+                    ChatMessage.status, ChatMessage.content, ChatMessage.stop_requested_at
+                ).where(ChatMessage.role == "assistant")
+            )
+        ).one()
+        assert row.status == "aborted"
+        assert row.stop_requested_at is not None
+        assert 0 < len(row.content) < len("w " * 40)  # the partial text, not the full answer
+        assert (await conn.execute(select(AiUsageEvent.outcome))).scalar_one() == "aborted"
+    assert await _count(engine, ChatStreamLease) == 0
+
+
+async def test_m4_chat12_a_stop_before_the_model_call_makes_no_provider_request(
+    make_rig: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    engine: AsyncEngine,
+    clock: FakeClock,
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    model = FakeChatModel(["never sent"])
+    cfg = _settings()
+    rig = await make_rig(model=model)
+    user = await make_user("registered")
+    identity_session = await make_session(user, department_id=FIN)
+    store = PostgresChatStore.from_settings(cfg, clock, session_factory)
+    from datetime import timedelta
+
+    from knowserve_core.identity import Identity
+
+    identity = Identity(
+        kind="registered",
+        user_id=user.id,
+        firebase_uid="x",
+        session_id=uuid.uuid4(),
+        sign_in_provider="password",
+        email=None,
+        display_name=None,
+        active_department_id=FIN,
+        expires_at=clock.now() + timedelta(hours=1),
+        csrf_token=identity_session.csrf_token,
+    )
+    async with session_factory() as db:
+        admitted = await admit(
+            session=db,
+            settings=cfg,
+            clock=clock,
+            store=store,
+            identity=identity,
+            question="Q?",
+            conversation_id=None,
+        )
+    async with session_factory() as db:
+        await store.request_stop(
+            db,
+            conversation_id=admitted.conversation_id,
+            user_id=user.id,
+            department_id=FIN,
+        )
+    stream = run_stream(
+        admitted,
+        settings=cfg,
+        clock=clock,
+        factory=session_factory,
+        store=store,
+        runtime=rig.app.state.chat_runtime,
+    )
+    events = [e async for e in stream]
+    await store.wait_idle()
+    assert [e.split("\n", 1)[0] for e in events] == ["event: searching"]
+    assert model.calls == 0
+    async with engine.connect() as conn:
+        status = (
+            await conn.execute(select(ChatMessage.status).where(ChatMessage.role == "assistant"))
+        ).scalar_one()
+    assert status == "aborted"
+    assert await _count(engine, ChatStreamLease) == 0
+
+
+async def test_m4_chat12_stop_is_idempotent_and_the_uniform_404_for_a_foreign_conversation(
+    make_rig: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Policy")
+    rig = await make_rig()
+    owner = await make_session(await make_user("registered"), department_id=FIN)
+    other = await make_session(await make_user("registered"), department_id=FIN)
+    started = _events((await rig.ask(owner)).text)
+    conversation_id = started[0][1]["conversation_id"]
+
+    # Nothing streaming any more: still a success, twice.
+    assert (await _stop(rig, owner, conversation_id)).status_code == 204
+    assert (await _stop(rig, owner, conversation_id)).status_code == 204
+
+    foreign = await _stop(rig, other, conversation_id)
+    assert (foreign.status_code, foreign.json()["error"]["code"]) == (404, "CONVERSATION_NOT_FOUND")
+    unknown = await _stop(rig, owner, "not-a-uuid")
+    assert (unknown.status_code, unknown.json()["error"]["code"]) == (404, "CONVERSATION_NOT_FOUND")
+    no_csrf = await _stop(rig, owner, conversation_id, **{"X-CSRF-Token": "wrong"})
+    assert no_csrf.status_code == 403

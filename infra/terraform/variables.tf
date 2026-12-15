@@ -380,15 +380,21 @@ variable "enable_m4_chat_alerts" {
   default     = false
 }
 
+variable "enable_api_uptime_check" {
+  type        = bool
+  description = "Create a Cloud Monitoring uptime check on the API's /health/live (every 5 minutes, 3 regions) and an alert policy that emails when it fails in more than one region (M4 follow-up, see gcp_monitoring_uptime.tf). Default false: nothing is created. Needs alert_email; shares the M3 email channel."
+  default     = false
+}
+
 variable "alert_email" {
   type        = string
-  description = "Address that receives the M3 alerts and the M4 chat-failure alert. Required when enable_m3_alerts or enable_m4_chat_alerts is true. Put it only in the git-ignored terraform.tfvars."
+  description = "Address that receives the M3 alerts, the M4 chat-failure alert and the API uptime alert. Required when enable_m3_alerts, enable_m4_chat_alerts or enable_api_uptime_check is true. Put it only in the git-ignored terraform.tfvars."
   default     = null
   sensitive   = true
 
   validation {
-    condition     = !(var.enable_m3_alerts || var.enable_m4_chat_alerts) || (var.alert_email != null && can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", coalesce(var.alert_email, "x"))))
-    error_message = "alert_email must be a valid address when enable_m3_alerts or enable_m4_chat_alerts is true."
+    condition     = !(var.enable_m3_alerts || var.enable_m4_chat_alerts || var.enable_api_uptime_check) || (var.alert_email != null && can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", coalesce(var.alert_email, "x"))))
+    error_message = "alert_email must be a valid address when enable_m3_alerts, enable_m4_chat_alerts or enable_api_uptime_check is true."
   }
 }
 

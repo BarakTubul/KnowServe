@@ -67,6 +67,21 @@ export function deleteConversation(
   );
 }
 
+/**
+ * `POST /v1/conversations/{id}/stop` (CHAT-12): ends the answer streaming in this conversation on the
+ * server. In production closing the stream alone does not reach the API, so Stop sends both.
+ * Idempotent: 204 also when nothing is streaming.
+ */
+export function stopAnswer(id: string, client: ApiClient = createApiClient()): Promise<void> {
+  return call<void>(
+    () =>
+      client.POST('/v1/conversations/{conversation_id}/stop', {
+        params: { path: { conversation_id: id } },
+      }),
+    { empty: true },
+  );
+}
+
 /** `GET /v1/chat/status` (CHAT-17): reads only and consumes nothing. */
 export function getChatStatus(client: ApiClient = createApiClient()): Promise<ChatStatus> {
   return call<ChatStatus>(() => client.GET('/v1/chat/status'));

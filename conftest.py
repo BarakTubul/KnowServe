@@ -69,6 +69,23 @@ def migrated_database(database_url: str) -> Iterator[str]:
     yield database_url
 
 
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Skip ``needs_two_connections`` tests on a pool smaller than 2 (KS_TEST_POOL_SIZE).
+
+    They hold one connection on purpose while the code under test takes another, so on a
+    one-connection pool they time out by design rather than finding a defect.
+    """
+    size = os.environ.get("KS_TEST_POOL_SIZE")
+    if not size or int(size) >= 2:
+        return
+    skip = pytest.mark.skip(
+        reason=f"needs two pool connections by design; KS_TEST_POOL_SIZE={size}"
+    )
+    for item in items:
+        if item.get_closest_marker("needs_two_connections"):
+            item.add_marker(skip)
+
+
 def _test_engine(url: str) -> AsyncEngine:
     """NullPool by default. KS_TEST_POOL_SIZE=N runs the suite on a real pool of N connections
     with no overflow and a short wait, the shape production has. A route that holds one connection

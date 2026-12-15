@@ -141,6 +141,10 @@ The Owner went through the known gaps above on 2026-12-15. These five go into on
 4. **Chat in the deployed smoke:** chat status, conversation list, chat page and one not-found question as a Demo user.
 5. **One-connection scan in CI:** the two two-connection tests skip themselves on a smaller pool, and a parallel CI job runs the API suite with `KS_TEST_POOL_SIZE=1` on Python changes.
 
+Implemented on branch `claude/m4-follow-ups` (2026-12-15). Differences from the decision: the one-connection job runs on every change that is not docs-only, not only Python ones, so the change classifier stays as it is. The Stop route adds migration `0006` (one nullable column, additive), which the deploy runs through the migration job. After merge: Terraform apply (`enable_api_uptime_check = true` and the probe and CPU boost), deploy, then remeasure a cold start, rerun the Stop test in production and check the billing one week after enabling the uptime check.
+
+**Incident found by the new chat smoke (2026-12-15).** The OpenAI embedding key (`knowserve-worker`, project Knowserve) expired on 2026-12-14 after its 6-month lifetime, so every chat question failed with `RETRIEVAL_FAILED` and document uploads could not be embedded. The alerts did not catch it: embedding failures are not counted by the chat-failure alert, and nobody asked a question overnight. The Owner created a new key (`knowserve-prod`, 178 days, so it expires around **2027-06-11**, hard limit $5 a month) and added it as version 3 of `openai-api-key`. Rotate it before then; a reminder two weeks ahead is advised.
+
 ## Notes for the next milestones
 - M5 (lifecycle) should keep the rule this milestone fixed in four places: a request must not hold a pool connection while it waits for another. Run new routes with `KS_TEST_POOL_SIZE=1`.
 - M6 starts from `baseline-v1.json`, the M6 table above and `real-model-review-results.md`.
