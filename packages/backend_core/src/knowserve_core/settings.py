@@ -172,6 +172,8 @@ class Settings(BaseSettings):
     chat_keepalive_seconds: int = Field(default=15, ge=1)
     # How often a running stream re-checks the operational state and document access (M4-AC28).
     chat_revalidate_seconds: int = Field(default=3, ge=1)
+    # How often a running stream checks for a Stop request (POST /v1/conversations/{id}/stop).
+    chat_stop_poll_seconds: float = Field(default=1.0, gt=0)
     # ADR 0015. The per-user limit is 1, fixed by the schema (one lease per user). The global
     # limit is an initial value, not a verified capacity. A lease lasts the stream cap plus grace.
     chat_max_in_flight_global: int = Field(default=20, ge=1)

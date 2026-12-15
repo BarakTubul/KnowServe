@@ -48,6 +48,7 @@ ROUTES: tuple[tuple[str, str, bool, bool, bool], ...] = (
     ("GET", "/v1/conversations/{conversation_id}", False, True, False),
     ("PATCH", "/v1/conversations/{conversation_id}", True, True, False),
     ("DELETE", "/v1/conversations/{conversation_id}", True, True, False),
+    ("POST", "/v1/conversations/{conversation_id}/stop", True, True, False),
     ("GET", "/v1/admin/ai-chat", False, False, True),
     ("PUT", "/v1/admin/ai-chat", True, False, True),
 )

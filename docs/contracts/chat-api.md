@@ -16,6 +16,7 @@ All routes are under `/v1`. Mutations need the CSRF token and a matching Origin 
 | `GET /v1/conversations/{conversation_id}` | any signed-in identity | session, active department | none | `ConversationDetail` |
 | `PATCH /v1/conversations/{conversation_id}` | any signed-in identity | session, CSRF, active department | `ConversationRenameRequest` | `ConversationOut` |
 | `DELETE /v1/conversations/{conversation_id}` | any signed-in identity | session, CSRF, active department | none | `204` |
+| `POST /v1/conversations/{conversation_id}/stop` | any signed-in identity | session, CSRF, active department | none | `204`. Stops the answer streaming in that conversation (CHAT-12, added 2026-12-15). Idempotent: `204` also when nothing is streaming. A foreign, other-department, unknown or malformed id is the uniform `404 CONVERSATION_NOT_FOUND` |
 | `GET /v1/admin/ai-chat` | Admin | session, Admin | none | `AiChatSettingResponse` |
 | `PUT /v1/admin/ai-chat` | Admin | session, Admin, CSRF | `AiChatSettingRequest` | `AiChatSettingResponse` (idempotent) |
 
@@ -51,7 +52,7 @@ Refusals before the stream opens (401, 403, 409, 422, 429, 503) use the normal e
 | `done` | `{message_id, text, citations: [{label, document_id, page, title}], usage_available}`. `text` is the stored, citation-cleaned answer |
 | `error` | `{code, message}` with `code` one of `GENERATION_FAILED`, `ANSWER_TIMEOUT`, `SOURCE_ACCESS_CHANGED`, `AI_UNAVAILABLE`, `RETRIEVAL_FAILED` |
 
-Exactly one terminal event (`done` or `error`) ends every stream. A keepalive is the comment line `: keepalive` and never an event. The data line is compact JSON with newlines escaped, so an answer with line breaks stays one line. The models are in `knowserve_core/chat_contract.py` (`SSE_EVENT_MODELS`, `format_sse_event`). A "not found" answer (nothing above the similarity threshold) is a normal `searching` then `done` with no citations and no model call.
+Exactly one terminal event (`done` or `error`) ends every stream the client still reads. Two endings send none, because the client has already closed the stream: a disconnect, and a Stop request (`POST /v1/conversations/{id}/stop`). In production the client's disconnect never reaches the container, so the Stop button calls that route as well as aborting the request. The stream checks for a Stop every `KS_CHAT_STOP_POLL_SECONDS` (1) during generation and once before the model call; it then cancels the provider request and saves the partial text as `aborted`, exactly like a disconnect. A keepalive is the comment line `: keepalive` and never an event. The data line is compact JSON with newlines escaped, so an answer with line breaks stays one line. The models are in `knowserve_core/chat_contract.py` (`SSE_EVENT_MODELS`, `format_sse_event`). A "not found" answer (nothing above the similarity threshold) is a normal `searching` then `done` with no citations and no model call.
 
 Time limits: the stream ends at `KS_CHAT_MAX_STREAM_SECONDS` (90), counted from the instant stream admission returns (it includes quota, writes, embedding and retrieval, so the lease, which lasts 120 s, outlives every running stream), a provider that sends no token within `KS_CHAT_FIRST_TOKEN_TIMEOUT_SECONDS` (20) ends with `ANSWER_TIMEOUT`, and a keepalive goes out every 15 s. The proxy side is in `proxy.md`.
 
@@ -113,6 +114,8 @@ Additive only. M3 code never touches the new tables.
 - `chat_admission_gate` (one row, `id = 1`) and `chat_stream_leases` (unique `user_id`, index on `expires_at`).
 
 No vector index (ADR 0012). Downgrade drops the new tables and the new column.
+
+Migration `0006` (2026-12-15, additive): `chat_messages.stop_requested_at`, a nullable timestamp written by the Stop route on the streaming answer and polled by the stream. Downgrade drops the column.
 
 ## Configuration
 

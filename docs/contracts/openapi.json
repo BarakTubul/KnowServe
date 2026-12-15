@@ -3328,6 +3328,82 @@
         ]
       }
     },
+    "/v1/conversations/{conversation_id}/stop": {
+      "post": {
+        "description": "Stops the answer streaming in this conversation (CHAT-12, M4 follow-up).\n\nThe client's disconnect does not reach the container in production, so the Stop button calls\nthis as well as closing the stream. The running stream sees the mark within\n``chat_stop_poll_seconds``, ends the model call and saves the partial answer as ``aborted``,\nexactly like a disconnect. 204 also when nothing is streaming (idempotent).",
+        "operationId": "stop_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Answer",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/v1/demo/start": {
       "post": {
         "description": "Start a Demo session from a fresh Firebase anonymous ID token (AUTH-16).\n\n401 ``DEMO_EXPIRED`` when this Demo identity is past its 24 hours.",

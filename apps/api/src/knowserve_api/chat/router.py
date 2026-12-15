@@ -14,6 +14,8 @@ Checks run in this order, and the first failure wins:
   uniform 404, body 422
 - DELETE /v1/conversations/{id} (M4-04a): session 401, Origin and CSRF 403, department 409,
   uniform 404
+- POST /v1/conversations/{id}/stop (M4 follow-up): session 401, Origin and CSRF 403,
+  department 409, uniform 404
 
 The Admin setting routes are in ``admin/ai_chat.py``.
 """
@@ -246,6 +248,33 @@ async def delete_conversation(
     """Deletes the conversation, its messages and its citations (CHAT-14)."""
     assert identity.active_department_id is not None
     await store.delete(
+        db,
+        conversation_id=conversation_id,
+        user_id=identity.user_id,
+        department_id=identity.active_department_id,
+    )
+
+
+@router.post(
+    "/v1/conversations/{conversation_id}/stop",
+    status_code=204,
+    responses=error_responses(401, 403, 404, 409),
+)
+async def stop_answer(
+    identity: Annotated[Identity, Depends(_department_checked_csrf)],
+    conversation_id: ConversationId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    store: ChatStoreDep,
+) -> None:
+    """Stops the answer streaming in this conversation (CHAT-12, M4 follow-up).
+
+    The client's disconnect does not reach the container in production, so the Stop button calls
+    this as well as closing the stream. The running stream sees the mark within
+    ``chat_stop_poll_seconds``, ends the model call and saves the partial answer as ``aborted``,
+    exactly like a disconnect. 204 also when nothing is streaming (idempotent).
+    """
+    assert identity.active_department_id is not None
+    await store.request_stop(
         db,
         conversation_id=conversation_id,
         user_id=identity.user_id,

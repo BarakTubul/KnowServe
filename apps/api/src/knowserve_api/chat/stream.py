@@ -542,6 +542,10 @@ async def run_stream(
         )
         run.sources = built.sources
         retrieved_docs = {s.document_id for s in built.sources}
+        if await _stop_requested(factory, store, a.message_id):
+            # Stop before the model call: no provider request at all (CHAT-12).
+            await run.finalize(status="aborted", outcome="aborted", content="", failure_code=None)
+            return
         yield _event("generating", GeneratingEvent(sources=len(built.sources)))
 
         queue: asyncio.Queue[Any] = asyncio.Queue()
@@ -555,6 +559,8 @@ async def run_stream(
         last_flush = now()
         last_sent = now()
         next_check = now() + settings.chat_revalidate_seconds
+        next_stop_check = now() + settings.chat_stop_poll_seconds
+        stopped = False
         failure: tuple[StreamErrorCode, str] | None = None
 
         while True:
@@ -563,7 +569,12 @@ async def run_stream(
                 _log_model_timeout("deadline")
                 failure = ("ANSWER_TIMEOUT", "ANSWER_TIMEOUT")
                 break
-            wake = min(deadline, next_check, last_sent + settings.chat_keepalive_seconds)
+            wake = min(
+                deadline,
+                next_check,
+                next_stop_check,
+                last_sent + settings.chat_keepalive_seconds,
+            )
             if run.first_token_at is None:
                 wake = min(wake, first_token_limit)
             elif buffer:
@@ -605,6 +616,11 @@ async def run_stream(
             elif item is None and current - last_sent >= settings.chat_keepalive_seconds:
                 yield SSE_KEEPALIVE
                 last_sent = current
+            if current >= next_stop_check:
+                next_stop_check = current + settings.chat_stop_poll_seconds
+                if await _stop_requested(factory, store, a.message_id):
+                    stopped = True
+                    break
             if current >= next_check:
                 next_check = current + settings.chat_revalidate_seconds
                 async with factory() as session:
@@ -616,6 +632,17 @@ async def run_stream(
                 if still != retrieved_docs:
                     failure = ("SOURCE_ACCESS_CHANGED", "SOURCE_ACCESS_CHANGED")
                     break
+
+        if stopped:
+            # The owner pressed Stop (POST /v1/conversations/{id}/stop). In production the client's
+            # disconnect never reaches this instance, so this is how the model call ends. Same
+            # result as a disconnect: the provider request is cancelled and the partial text is
+            # saved as ``aborted``. No terminal event: the client has already closed the stream.
+            await _stop(pump)
+            await run.finalize(
+                status="aborted", outcome="aborted", content=run.text, failure_code=None
+            )
+            return
 
         if failure is None and not run.text.strip():
             failure = ("GENERATION_FAILED", "GENERATION_FAILED")
@@ -709,6 +736,13 @@ async def run_stream(
                 content=run.text,
                 failure_code=None,
             )
+
+
+async def _stop_requested(
+    factory: async_sessionmaker[AsyncSession], store: PostgresChatStore, message_id: uuid.UUID
+) -> bool:
+    async with factory() as session:
+        return await store.stop_requested(session, message_id)
 
 
 async def _wait(task: asyncio.Task[Any]) -> None:

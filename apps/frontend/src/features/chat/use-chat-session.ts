@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { ApiError } from '@/lib/api/errors';
 import { INITIAL_STATE, chatReducer, type ChatState } from './chat-state';
+import { stopAnswer } from './chat-api';
 import { streamChat, type ChatStreamEvent } from './chat-stream';
 
 interface Options {
@@ -127,11 +128,18 @@ export function useChatSession({ routeConversationId, onConversationCreated, onS
     return true;
   }, []);
 
-  /** Stop (FE-CHAT-10, CHAT-12): abort the request and keep the partial text, marked as stopped. */
+  /**
+   * Stop (FE-CHAT-10, CHAT-12): tell the server to stop the answer, abort the request and keep the
+   * partial text, marked as stopped. The server call is needed because in production the closed
+   * request never reaches the API; before the `searching` event there is no conversation id yet
+   * and only the abort is sent. A failed stop call changes nothing on screen.
+   */
   const stop = useCallback(() => {
     const current = controller.current;
     if (!current) return;
     controller.current = null;
+    const conversationId = stateRef.current.conversationId;
+    if (conversationId) void stopAnswer(conversationId).catch(() => undefined);
     current.abort();
     dispatch({ type: 'stop' });
     callbacks.current.onSettled({ errorCode: null });

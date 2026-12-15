@@ -18,7 +18,7 @@ Answer questions grounded only in documents the caller's active department may r
 | CHAT-10 | Failures during streaming produce an `error` event and close the stream. The stream never hangs, and a partial response is recorded honestly. | M4 |
 | CHAT-11 | **Citations are validated by the backend**: they map only to chunks actually retrieved and authorized in this turn (document, revision, page). Invented or unknown source ids are rejected. Final citations are emitted only after validation. | M4 |
 | CHAT-11a | A reply that is only the fixed not-found sentence carries no citation, whatever labels the model added; the validator enforces it (added 2026-12-14). | M4 |
-| CHAT-12 | **Stop**: the client aborts with AbortController. The backend cancels downstream token generation where possible and records the response as aborted/partial. | M4 |
+| CHAT-12 | **Stop**: the client aborts with AbortController **and** calls `POST /v1/conversations/{id}/stop` (added 2026-12-15, because in production the client's disconnect never reaches the Cloud Run container). The backend cancels downstream token generation and records the response as aborted/partial, whether it learns of the Stop from the disconnect or from the stored stop request (`chat_messages.stop_requested_at`, polled every `KS_CHAT_STOP_POLL_SECONDS`). | M4 |
 | CHAT-13 | If access to a retrieved document is revoked during a stream, the backend revalidates (at least before final citations), stops sending further content derived from that document, and omits its citations (SEC-09, OPEN-11). | M4/M5 |
 | CHAT-14 | Conversations and messages are stored per identity **and** department. Users can list, search by title, rename and delete conversations. | M4 |
 | CHAT-15 | Displaying conversation history re-checks each citation's current access. Saved answer text stays visible (approved OPEN-11 tradeoff, see SEC-09). Citations to revoked or deleted documents are returned without a link, page target or quoted/source content, marked unavailable. | M4/M5 |
@@ -47,6 +47,7 @@ Answer questions grounded only in documents the caller's active department may r
 | CHAT-10 | integration | LLM raises mid-stream | `error` event; stream closed; message stored as failed/partial |
 | CHAT-11 | unit + integration | Model emits a citation to an unretrieved id and to a forbidden doc | both dropped/rejected; only valid ones in `done` |
 | CHAT-12 | integration | Client aborts mid-stream | upstream call cancelled (fake records it); message marked aborted |
+| CHAT-12 | integration | Stop request while the client stays connected (as on Cloud Run), and a Stop before the model call | upstream call cancelled or never made; message `aborted` with the partial text; no terminal event; the route is idempotent and the uniform 404 for a foreign conversation |
 | CHAT-13 | integration | Revoke during the stream | no further deltas derived from the doc; its citations not emitted; stream stops or ends cleanly |
 | CHAT-14 | integration | Conversations in dept A and B; rename / search / delete | each department sees only its own; operations work; another user's id returns 404 |
 | CHAT-15 | integration | History citing a revoked document | answer text returned unchanged; citation marked unavailable with no link, page or content; following the old link returns 404 |

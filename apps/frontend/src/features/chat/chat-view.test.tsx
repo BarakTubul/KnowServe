@@ -330,7 +330,12 @@ describe('FE-CHAT-06 failures and FE-CHAT-10 Stop', () => {
 
   it('fe_chat_10_stop_aborts_the_request_and_keeps_the_partial_text_marked_stopped', async () => {
     const live = controlledSse();
-    mockApi({ ...base, [STREAM]: () => live.response });
+    const STOP = `POST /v1/conversations/${CONV}/stop`;
+    const api = mockApi({
+      ...base,
+      [STREAM]: () => live.response,
+      [STOP]: () => new Response(null, { status: 204 }),
+    });
     const { user } = renderApp('/chat');
     await screen.findByTestId('chat-composer');
     await user.type(box(), 'Question{Enter}');
@@ -340,6 +345,9 @@ describe('FE-CHAT-06 failures and FE-CHAT-10 Stop', () => {
     await screen.findByText(/Half an ans/);
     await user.click(screen.getByRole('button', { name: 'Stop' }));
     await waitFor(() => expect(live.state.cancelled).toBe(true));
+    // CHAT-12: the server is told too, because in production the closed request never reaches it.
+    await waitFor(() => expect(api.count(STOP)).toBe(1));
+    expect(api.last(STOP)?.headers.get('X-CSRF-Token')).toBeTruthy();
     expect(screen.getByTestId('chat-answer')).toHaveTextContent('Half an ans');
     expect(screen.getByTestId('chat-stopped')).toHaveTextContent('Stopped');
     expect(screen.queryByTestId('chat-message-failed')).toBeNull();
