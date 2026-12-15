@@ -1,6 +1,6 @@
 # M4 handoff (WF-12)
 
-Status: **complete, awaiting the Owner's milestone approval (M4-EX8).** M4 is merged into `main` and live in production with chat `enabled` (2026-12-14). Merged commits: `f5a5354` (milestone, PR #41), `7d0e199` (production fixes, PR #42), `fe1f9d7` (acceptance record, PR #43).
+Status: **approved by the Owner on 2026-12-15 (M4-EX8, "I approve M4"). M4 is closed.** M4 is merged into `main` and live in production with chat `enabled` (2026-12-14). Merged commits: `f5a5354` (milestone, PR #41), `7d0e199` (production fixes, PR #42), `fe1f9d7` (acceptance record, PR #43).
 
 ## What the milestone adds
 
@@ -116,7 +116,7 @@ The M4-AC30 held-open run passed on 2026-12-14 (20 of 20 held 42 to 48 s; the te
 
 Chat was switched to `enabled` for all users by the Owner on 2026-12-14 and checked with a Demo user (the daily limit showed 20 questions, as configured for Demo).
 
-1. The M4 milestone approval (M4-EX8).
+The Owner approved M4 on 2026-12-15 (M4-EX8). No Owner step remains for M4; the follow-up PR below comes next.
 
 ## Limits and known gaps
 
