@@ -210,9 +210,12 @@ resource "google_cloud_run_v2_service" "api" {
       # the instance starts (billed only for the startup seconds).
       resources {
         limits = {
-          cpu    = "1"
+          cpu    = "1000m"
           memory = "512Mi"
         }
+        # Keep request-based billing (CPU only while a request runs). Once a
+        # resources block is set, the provider no longer defaults this to true.
+        cpu_idle          = true
         startup_cpu_boost = true
       }
     }
