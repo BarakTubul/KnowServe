@@ -55,7 +55,7 @@ resource "google_logging_metric" "app_errors" {
 
 resource "google_monitoring_notification_channel" "m3_email" {
   # Shared with the M4 chat-failure alert (gcp_monitoring_m4.tf).
-  count        = var.enable_m3_alerts || var.enable_m4_chat_alerts ? 1 : 0
+  count        = var.enable_m3_alerts || var.enable_m4_chat_alerts || var.enable_api_uptime_check ? 1 : 0
   project      = var.project_id
   display_name = "KnowServe alerts (email)"
   type         = "email"

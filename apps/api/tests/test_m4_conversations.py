@@ -488,6 +488,7 @@ async def test_m4_ac12_conversion_keeps_both_departments_and_cleanup_deletes_onl
     assert orphaned == 1  # the deleted Demo's event keeps its numbers, the user is null
 
 
+@pytest.mark.needs_two_connections
 async def test_m4_ac12_a_conversion_holding_the_row_lock_wins_against_the_cleanup(
     store: PostgresChatStore,
     session_factory: Factory,

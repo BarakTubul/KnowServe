@@ -52,6 +52,12 @@ Paths are under `packages/backend_core/src/knowserve_core/` unless stated.
   - **Not counted.** Embedding and retrieval failures (`chat retrieval failed`, OpenAI; a retrieval-phase timeout now logs there with `error_class="answer_timeout"`).
   - **Limits.** With no chat traffic there is nothing to count, so an outage with no users is silent (a synthetic probe would mean paid calls).
   - **Production state (read-only check, 2026-12-13).** Production has **no alert policies at all**: `enable_m3_alerts` is off too, so neither the MON-06 ERROR alerts nor this one exist yet. Enabling both is one Owner-approved apply (`docs/milestones/M4/infra-apply-runbook.md`, "Chat alert").
+- **API uptime check (M4 follow-up, Owner decision 2026-12-15; off until applied).** The alerts above only see failing requests, so an outage with no traffic was silent. `infra/terraform/gcp_monitoring_uptime.tf` adds, behind `enable_api_uptime_check` (default false):
+  - **Check:** `GET /health/live` on the API's Cloud Run URL every **5 minutes** from **3 regions** (Europe, US Virginia, Asia Pacific), HTTPS, 2xx expected, 30 s timeout to cover a cold start. `/health/live` needs no proxy secret and does not touch the database, so it never wakes Neon Free (`/health/ready` would, around the clock).
+  - **Policy:** fires when more than one region fails (`check_passed`, `ALIGN_NEXT_OLDER` and `REDUCE_COUNT_FALSE` over 1200 s, `COMPARISON_GT 1`, duration 60 s) and closes after 30 quiet minutes. It uses the M3 email channel and needs `alert_email`.
+  - **Cost:** about 25,920 runs a month against the 1 million free uptime-check runs per project; alerting on uptime metrics is not charged. One week after enabling, compare the Cloud Monitoring and Cloud Run billing with the week before; lower the frequency or turn it off above $1 a month.
+  - **Side effect:** the pings usually keep an API instance warm, which shortens cold starts for users. Google may still stop an idle instance, so this is not a guarantee.
+  - **Limits:** it shows the API answers. OpenRouter, embedding and database failures stay with the chat-failure alert, which needs traffic.
 - MON-06 has no alert for stuck outbox rows or stuck jobs. Those states are derived when the Admin list is read and nothing is logged for them (M3 handoff). The ERROR filter also counts retried transient failures.
 - `audit_events.ip` stays as an always-NULL column until a later contract migration drops it.
 

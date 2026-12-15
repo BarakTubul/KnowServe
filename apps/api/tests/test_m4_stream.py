@@ -723,6 +723,7 @@ async def test_m4_chat12_a_failure_after_the_first_token_keeps_the_partial_and_c
     assert (row.status, row.content) == ("failed", "Partial ")
 
 
+@pytest.mark.needs_two_connections
 async def test_m4_ac06_the_cap_runs_from_admission_so_slow_work_after_it_times_out(
     make_rig: Any,
     make_user: MakeUser,

@@ -194,10 +194,26 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
 
+      # Cold starts (M4 follow-up, Owner decision 2026-12-15): the default probe checks every 10 s,
+      # so a ready instance waited up to 10 s for traffic (a logged start: 6.6 s of startup, then
+      # 3.7 s until the next check). Check every second; 30 failures keep the same 30 s window.
       startup_probe {
+        period_seconds    = 1
+        timeout_seconds   = 1
+        failure_threshold = 30
         http_get {
           path = "/health/live"
         }
+      }
+
+      # Same 1 vCPU / 512 MiB as the Cloud Run default this service ran on, plus extra CPU while
+      # the instance starts (billed only for the startup seconds).
+      resources {
+        limits = {
+          cpu    = "1"
+          memory = "512Mi"
+        }
+        startup_cpu_boost = true
       }
     }
   }

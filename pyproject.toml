@@ -61,4 +61,5 @@ markers = [
     "api: API service tests",
     "worker: Worker service tests",
     "integration: needs the local PostgreSQL+pgvector database (compose db service)",
+    "needs_two_connections: opens a second pool connection on purpose; skipped when KS_TEST_POOL_SIZE is below 2",
 ]
