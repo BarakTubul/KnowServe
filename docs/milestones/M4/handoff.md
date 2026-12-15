@@ -1,28 +1,44 @@
 # M4 handoff (WF-12)
 
-Status: **draft, started on 2026-12-08 ahead of M4-08.** Two sections are complete:
-- the work deferred to M6, which is part of M4-EX7;
-- the baseline record, which M4-AC33 requires.
-
-The other sections are written in M4-08, after M4-07 and M4-07b (integration, model checks, deployed checks), so they are only placeholders here. This draft does not mean that M4 is complete or that M4-08 has started.
+Status: **approved by the Owner on 2026-12-15 (M4-EX8, "I approve M4"). M4 is closed.** M4 is merged into `main` and live in production with chat `enabled` (2026-12-14). Merged commits: `f5a5354` (milestone, PR #41), `7d0e199` (production fixes, PR #42), `fe1f9d7` (acceptance record, PR #43).
 
 ## What the milestone adds
 
-To be written in M4-08.
+Grounded document chat with citations, for every identity kind, inside the department boundary. The specs are the source of truth; this is the map.
+
+| Area | What exists now | Spec |
+|---|---|---|
+| Chat API | `POST /v1/chat/stream` (SSE: `searching`, `generating`, `delta`, `done`, `error`, keepalive), the conversation list (with title search), a conversation with its messages, rename, delete, and chat status. Code in `apps/api/src/knowserve_api/chat/` | `docs/backend/chat.md` |
+| Retrieval and answers | Question embedding (`text-embedding-3-small`), pgvector search limited to the active department's readable documents, `top_k` 5, minimum similarity 0.30, a fixed not-found reply, citation validation (`citations.py`) so only issued sources can be cited | `docs/backend/chat.md`, ADR 0014 |
+| Model | OpenRouter `openai/gpt-6-luna`, reasoning effort `none`, 700 output tokens, usage and cost read from the provider | ADR 0013 |
+| Spend and load controls | Question quotas (Demo 20, Registered 100, Admin 100, global 100 per UTC day), a 0.20 USD daily budget reserved before each call and reconciled after it, atomic stream admission (20 in flight), a 90 s stream cap | ADR 0015, `docs/backend/chat.md` |
+| AI Chat state | `disabled`, `admin_only` or `enabled` in `operational_settings`, set by the Admin; `KS_AI_KILL_SWITCH` outranks it; every refusal is 503 `AI_UNAVAILABLE` | ADR 0016 |
+| Data | Migration `0005_m4_chat`: `conversations`, `chat_messages`, `chat_citations`, `ai_usage_events`, `chat_admission_gate`, `chat_stream_leases` and `operational_settings` (chat state `disabled` at first) | `docs/backend/chat.md` |
+| Frontend | Chat page with conversation list, streaming answer, citations that open the cited page, Stop, the daily limit, Hebrew and English, narrow-screen layout. Code in `apps/frontend/src/features/chat/` | `docs/frontend/chat.md` |
+| Monitoring | Structured chat logs (`chat model failed` with an error class, including `answer_timeout`), 3 alert policies by email: API errors, Worker errors, repeated chat model failures | `docs/backend/monitoring.md` |
+| Evaluation | Layer B retrieval benchmark, threshold sweep, first verified baseline `baseline-v1.json`, real-model review of a 21-question sample | `docs/cross-cutting/evaluation.md`, ADR 0014 |
+| Infrastructure | OpenRouter key in Secret Manager, chat settings on the API service (Terraform stage 2), Pages flag `enable_request_signal`, alerting resources | `docs/architecture/infrastructure.md`, `infra-apply-runbook.md` |
+| Tooling | A pre-push gitleaks hook (`.githooks/pre-push`) and a `.gitleaksignore` for verified false positives; a one-connection-pool test mode (`KS_TEST_POOL_SIZE`) | `docs/contracts/ci-and-branch-protection.md`, `docs/workflow/testing.md` |
 
 ## Decisions taken during implementation
 
-To be written in M4-08. Recorded so far:
+ADRs and Owner decisions, in order:
 - ADR 0013 (chat model);
 - ADR 0014 (retrieval values and the benchmark, accepted 2026-12-08);
 - ADR 0015 (budget reservation and stream admission);
 - ADR 0016 (AI Chat state);
 - OPEN-33 (real-model review);
-- OPEN-34 (ground truth, baseline and ADR 0014).
+- OPEN-34 (ground truth, baseline and ADR 0014);
+- M4-AC35 (2026-12-12): the provider-side ceiling is the 10 USD prepaid OpenRouter balance with automatic top-up off, and a 10 USD limit on the key, replacing the planned 5 USD. The Owner verified the key in Secret Manager is that key;
+- five local gaps decided on 2026-12-12 (AC06 lease wording, AC30 local test sessions, AC19 smoke deferral, AC16 deterministic coverage with M6 for semantic robustness, CHAT-18 coverage); details in `traceability.md`;
+- alerting turned on (2026-12-14): the M3 alerts and the new chat-failure alert, to the Owner's email;
+- the not-found citation rule (2026-12-14): a reply that the sources do not answer is the fixed sentence with no citation (prompt rule 1, enforced in `citations.py`, CHAT-11a);
+- Stop accepted as a known M4 limitation (2026-12-14), see "Limits and known gaps";
+- no always-warm API instance (about 9.72 USD a month); cold starts stay.
 
 ## Evidence
 
-To be completed in M4-08. The evaluation evidence already recorded:
+Per criterion: `traceability.md`. Production evidence: the section "Production deploy and checks" below. CI was green on every merged commit. Evaluation evidence:
 
 | Item | Record |
 |---|---|
@@ -59,11 +75,11 @@ M4 did **not** do the work below. None of it is marked done. Each item names whe
 | 11 | **Comprehensive evaluation, the baseline report with thresholds applied, and an immutable M6 baseline** | `baseline-v1.json` is the first baseline. It stays as historical regression evidence and is not edited. | M6-02 | Plan section 10, EVAL-07, EVAL-08 |
 | 13 | **Semantic prompt-injection robustness** for injection in earlier history, requests for another department's documents and "act as Admin" | Deterministic boundary tests only (scope, retrieval, prompt structure, citation validation: `LA-16`, `LA-18` and the tests in the M4-AC16 row of `traceability.md`). No paid real-model run for these three cases. | M6-02 (evaluation) | Owner decision of 2026-12-12 |
 | 12 | **Evaluation tooling wording:** the runner and `answer_eval.py` still write "provisional" for 0.30 in new evidence files, and `scoring.PROVISIONAL_THRESHOLD` keeps its name | Left unchanged to avoid changing tool output and its tests in M4. `evaluation.md` says to read it through ADR 0014. | M6-02 (when the tooling is next changed) | This handoff |
-| 14 | **Citations on "not in the sources" answers** | Seen in production on 2026-12-14: an answer saying the sources do not contain the answer still carried citations ("The sources don't say which department you're in. [S1][S3]"). Access control was correct; this is citation discipline. **Fixed in M4 at the Owner's request** (`claude/m4-production-fixes`): prompt rule 1 now asks for the fixed not-found sentence with no citation when the sources do not answer, and rule 4 limits citations to claims taken from the sources; the validator drops every citation from a reply that is only that sentence, whatever the model does (`citations.py`, 4 new tests). Open for M6: a partial answer that cites a source for its "not covered" sentence is not detected (it needs a semantic check). TEST-19 real-model comparison: see the open criteria. | M4 (fixed), M6 (partial answers) | M4-AC20 production run, 2026-12-14 |
-| 15 | **Representative cost per answer** | M4-AC21 was measured on the 2 to 3 page seed documents (about $0.0003 per answer), a lower bound. Measure on real documents. | M6 (evaluation) | M4-AC21 production run, 2026-12-14 |
-| 16 | **Conversational replies** (greetings, small talk, questions about the assistant itself) | Seen by the Owner on 2026-12-14 after activation, as a Demo user: "Hi!" and "How are you today?" both got the fixed not-found sentence. Retrieval and access control behave as specified; the assistant answers only from documents, and since the 2026-12-14 citation change (rule 1) it replies with the fixed sentence whenever the sources do not answer. M6 should decide how to handle messages that are not document questions (for example a short fixed greeting or a conversational reply without citations) and measure it. | M6 (answer quality) | Owner check after activation, 2026-12-14 |
+| 14 | **Citations on "not in the sources" answers** | Seen in production on 2026-12-14: an answer saying the sources do not contain the answer still carried citations ("The sources don't say which department you're in. [S1][S3]"). Access control was correct; this is citation discipline. **Fixed in M4 at the Owner's request** (`claude/m4-production-fixes`): prompt rule 1 now asks for the fixed not-found sentence with no citation when the sources do not answer, and rule 4 limits citations to claims taken from the sources; the validator drops every citation from a reply that is only that sentence, whatever the model does (`citations.py`, 4 new tests). Open for M6: a partial answer that cites a source for its "not covered" sentence is not detected (it needs a semantic check). **Owner decision (2026-12-15):** solved in M6 within the model-driven chat design (item 16), with an evaluation measure for whether each citation supports its sentence; no phrase-based rule in M4. The TEST-19 real-model sample for the rule 1 change also moves to M6, to measure the final prompt. | M4 (fixed), M6 (partial answers) | M4-AC20 production run, 2026-12-14 |
+| 15 | **Representative cost per answer** | M4-AC21 was measured on the 2 to 3 page seed documents (about $0.0003 per answer), a lower bound. The worst case from the fixed limits (5 chunks of 512 tokens, 6 history messages, 700 output tokens) is about $0.001, reserved before every call; the global limit of 100 questions a day caps spend at about $0.10 even then. **Owner decision (2026-12-15):** accept the lower bound for M4; every answer's real cost is already recorded, and M6 measures it on real documents with the model-driven chat design (item 16), not the current pipeline. | M6 (evaluation) | M4-AC21 production run, 2026-12-14 |
+| 16 | **Conversational chat: move to a model-driven design with a search tool** | Seen by the Owner on 2026-12-14 after activation, as a Demo user: "Hi!" and "How are you today?" both got the fixed not-found sentence. The gap is broader than small talk: each message is matched against the documents on its own, without the conversation, and a message with no match gets the fixed sentence without a model call (and uses a daily question). So follow-ups ("And for Finance?"), requests about an earlier answer ("explain that more simply", "summarize"), thanks and questions about the assistant all fail. **Owner decision (2026-12-15):** replace the fixed pipeline with a model-driven chat: the model always sees the conversation and calls a `search_documents` tool when and how it decides. Guardrails stay on the server: the department filter is applied inside the tool whatever the model asks, at most 2 searches per answer, the budget is reserved per model call, and factual answers must cite tool results. Before switching, compare it side by side with the current pipeline on the evaluation set (correct answers, unsupported claims, cost, time to first token), keep the current pipeline behind a setting as a fallback, and record the outcome in a new ADR revising ADR 0013 and ADR 0014. Expected cost about 1.5 to 2 times per answer (estimate). | M6 (chat design and evaluation) | Owner, 2026-12-14 and 2026-12-15 |
 
-Items 1 to 11 and 13 come from the Owner's decisions or the approved plan. Item 12 is a small follow-up noted while recording ADR 0014. Items 14 and 15 come from the production checks of 2026-12-14.
+Items 1 to 11 and 13 come from the Owner's decisions or the approved plan. Item 12 is a small follow-up noted while recording ADR 0014. Items 14 and 15 come from the production checks of 2026-12-14; item 16 from the Owner's check after activation. The Owner decided items 14 to 16 on 2026-12-15.
 
 ### Not assigned to M6
 
@@ -73,7 +89,7 @@ These are not done in M4 either, but no milestone owns them yet. They need the O
 - A 20-user real-model capacity check. M4-AC30 verifies SSE transport only, and a real check needs test accounts and paid calls (plan section 19 item 4).
 - Owner request (2026-12-14): the user Documents screen should show which departments can read each document, not only the owner department (the Admin screen already shows it).
 
-Lifecycle hardening (hard delete, replace) is M5-04.
+Lifecycle hardening is M5: replace in M5-01, hard delete and cleanup in M5-02, the chat revocation re-check in M5-04.
 
 ## Production deploy and checks (2026-12-13 and 2026-12-14)
 
@@ -90,9 +106,7 @@ Owner-approved, step by step, with the M4 infra runbook. Evidence on the Owner's
 
 ## Acceptance criteria that stay open
 
-The state of every criterion is in `traceability.md` (updated 2026-12-14).
-- M4-AC30: the production runs (burst against a ready document, and held open during a large upload) after the status-stream fix is deployed. The console script and the 300-page synthetic test PDF are kept outside the repository; the test document is deleted after the run.
-- General activation (`enabled`) is a separate Owner approval after the AC30 evidence.
+None. Every criterion is covered, two of them with a recorded limit (`traceability.md`, updated 2026-12-14): M4-AC21 (cost measured on the seed documents, a lower bound) and M4-AC34 (Stop does not cancel the model call, accepted by the Owner).
 
 ## Steps only the Owner can approve
 
@@ -102,8 +116,32 @@ The M4-AC30 held-open run passed on 2026-12-14 (20 of 20 held 42 to 48 s; the te
 
 Chat was switched to `enabled` for all users by the Owner on 2026-12-14 and checked with a Demo user (the daily limit showed 20 questions, as configured for Demo).
 
-1. The M4 milestone approval (M4-EX8).
+The Owner approved M4 on 2026-12-15 (M4-EX8). No Owner step remains for M4; the follow-up PR below comes next.
 
 ## Limits and known gaps
 
-To be written in M4-08. The evaluation limits are in ADR 0014 and in the table above.
+What M4 leaves as it is. Quality and evaluation work is in the M6 table above; this list is what a user or operator meets today.
+- **Stop does not stop generation in production.** Cloudflare sees the cancel, the Cloud Run container does not. A stopped answer is still generated, saved complete, charged (at most about 0.0005 USD) and counted. Accepted by the Owner on 2026-12-14. On 2026-12-15 the Owner decided the fix (an explicit stop request from the client, stored in the database) goes in the M4 follow-up PR before M5 feature work.
+- **Not a conversational assistant.** Each message is matched on its own, so greetings, follow-ups and requests about an earlier answer get the fixed not-found sentence. The Owner decided on 2026-12-15 to move to a model-driven chat with a search tool in M6 (M6 item 16).
+- **Partial answers** may still carry citations on the sentence that says what the sources do not cover. Accepted by the Owner on 2026-12-15; solved in M6 with the new chat design (M6 item 14).
+- **Cost per answer is a lower bound** (about 0.0003 USD, at most 0.000514 USD observed) because production holds only the short seed documents (M6 item 15). Long prompts add a small provider cache-write fee, which the app records because it uses the provider's reported cost. Accepted by the Owner on 2026-12-15; measured in M6 on the new chat design.
+- **Cold starts.** The API scales to zero. After a quiet period the first request waits for a new instance and for the Neon Free database to wake: about 21 s for the first conversation list was seen. A cold start logged on 2026-12-14 took about 10 s: 6.6 s of app startup, then 3.7 s until Cloud Run's next readiness check (the default startup probe checks every 10 s, so this wait is 0 to 10 s per start). **Owner decision (2026-12-15):** in the M4 follow-up PR, set the API startup probe to check every second and turn on startup CPU boost, then remeasure in production; the uptime check added for the alerting gap (below) usually keeps an instance warm too, and an always-on instance (about $9.72 a month) only if it is still too slow.
+- **Retrieval limits** from ADR 0014: 0.30 is a safe value, not an optimal one; the LB-39 miss; no Hebrew retrieval measurement; chunk size not measured meaningfully (M6 items 2, 3, 9, 10). **Owner decision (2026-12-15):** all four stay in M6 and are measured on the model-driven chat design (item 16), whose own search queries may change the LB-39 result; no Hebrew check before M6.
+- **Alerting only sees failures when chat is used.** An outage with no traffic sends no email; the first users meet it before the alert fires. **Owner decision (2026-12-15):** in the M4 follow-up PR, add a Cloud Monitoring uptime check on the API's `/health/live` every 5 minutes from 3 regions with an email alert. Expected cost $0: about 25,920 runs a month against Cloud Monitoring's 1 million free uptime runs per project, alerting on uptime metrics is not charged, and the pings are a small share of Cloud Run's free tier. Before applying, confirm the free allowance in the billing console; one week after enabling, compare the Cloud Monitoring and Cloud Run billing with the week before, and lower the frequency or turn the check off if it adds more than $1 a month. It does not use `/health/ready`, so it does not keep the Neon Free database awake. A side effect is that it usually keeps an API instance warm (the cold-start gap above). Provider and database failures stay covered by the chat-failure alert.
+- **The deployed smoke suite does not exercise chat** (M4-AC19 deferral, decided 2026-12-12, until chat is enabled; it was enabled on 2026-12-14); chat was checked by the production runs recorded above. **Owner decision (2026-12-15):** in the M4 follow-up PR, add to the deployed smoke, as a Demo user through the proxy: the chat status shows `enabled`, the conversation list and chat page load, and one question the documents do not answer returns the not-found reply. That covers the embedding key binding, search and the question write path without a model call, so provider slowness cannot fail a deploy; provider failures stay with the chat-failure alert. Revisit after the M6 chat redesign, where that question reaches the model.
+- **Two tests need two pool connections by design** and fail on a one-connection pool (listed in `docs/workflow/testing.md`), and the one-connection scan that guards against the AC30 deadlock pattern is run by hand only. **Owner decision (2026-12-15):** in the M4 follow-up PR, skip those two tests automatically when the pool has fewer than 2 connections (with the reason shown), and add a CI job that runs the API suite with `KS_TEST_POOL_SIZE=1` on PRs that change Python code, in parallel with the normal Python job.
+- **Admin document delete is soft** (`deleted_at` only). A deleted document leaves the library and chat search at once, but its file stays in R2, its chunks and vectors stay in the database, and answers that quoted it stay in conversation history. **Owner decision (2026-12-15):** kept in M5 as planned: retention and cleanup cadence (M5-00), durable cleanup of objects, chunks and vectors (M5-02), the frontend delete flow (M5-03) and the chat history re-check (M5-04). No purge script before M5.
+
+## M4 follow-up PR (decided 2026-12-15)
+
+The Owner went through the known gaps above on 2026-12-15. These five go into one PR before M5 feature work starts; the rest are in M5 or the M6 table.
+1. **Stop:** an explicit stop request from the client, stored in the database so it works on any instance (the Stop gap).
+2. **Cold starts:** API startup probe checked every second and startup CPU boost, then remeasure in production.
+3. **Uptime check:** `/health/live` every 5 minutes from 3 regions with an email alert; billing compared one week after enabling, turned down or off above $1 a month.
+4. **Chat in the deployed smoke:** chat status, conversation list, chat page and one not-found question as a Demo user.
+5. **One-connection scan in CI:** the two two-connection tests skip themselves on a smaller pool, and a parallel CI job runs the API suite with `KS_TEST_POOL_SIZE=1` on Python changes.
+
+## Notes for the next milestones
+- M5 (lifecycle) should keep the rule this milestone fixed in four places: a request must not hold a pool connection while it waits for another. Run new routes with `KS_TEST_POOL_SIZE=1`.
+- M6 starts from `baseline-v1.json`, the M6 table above and `real-model-review-results.md`.
+- Production chat settings live in Terraform (`chat_secrets_bound`); a change to them is a Terraform plan and apply, not a console edit.
