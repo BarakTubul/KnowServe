@@ -32,6 +32,9 @@ Before routing traffic back:
 ## Database rollback (separate decision)
 Dropping `0003` (`alembic downgrade 0002`) deletes the three tables and everything in them, including seeded documents and, after M3, uploaded documents. It is not part of an application rollback. Decide it only if the tables themselves are the problem, take a Neon branch or backup first, and run it through the migration job under the `production` approval. The downgrade is tested on a disposable database (`test_m2_downgrade_0003_removes_document_tables_and_upgrades_again`).
 
+## `0007` (M5) and an M4 revision
+`0007` adds `document_revisions.superseded_at` (nullable), two partial indexes, and the `users_display_name_length` check (at most 80 characters, existing longer names shortened first). An M4 revision runs against it, with one exception: M4 writes the identity provider's display name without a cap, so a sign-in whose provider name is longer than 80 characters fails with a 500 while M4 code serves. This is rare and ends when M5 code is back. M4 code also ignores `superseded_at`, which is safe: a superseded revision is never the current one, and the lifecycle sweep runs only in the M5 Worker. If an M4 rollback must last, `alembic downgrade 0006` drops the check, the column and the indexes without losing documents (shortened names stay short).
+
 ## Not covered
 - A migration that is not backward compatible. Each such migration says so in its PR (INFRA-05) and gets its own note.
 - Object storage. Rolling the application back leaves R2 objects in place; they are unreferenced by the old revision.

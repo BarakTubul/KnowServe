@@ -1,9 +1,9 @@
 """M5-01 tests: the lifecycle contract on the API (docs/contracts/admin-api.md, chat-api.md).
 
 The authorization matrix for the new routes is in ``test_m3_admin_contract.py`` with every other
-Admin route. This file holds what is specific to M5-01: the rollback stub answers 501 after its
-checks (until M5-02; restore and the deleted list are M5-03, ``test_m5_lifecycle_restore.py``),
-``/documents/deleted`` is not read as a document id, the rollback body is strict, the new citation
+Admin route. This file holds what is specific to the M5-01 contract (the routes' behaviour is in
+``test_m5_replace_rollback.py`` and ``test_m5_lifecycle_restore.py``): ``/documents/deleted`` is not
+read as a document id, the rollback body is strict, the new citation
 field defaults to false, and the provider display name is capped on write.
 """
 

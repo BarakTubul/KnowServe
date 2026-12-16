@@ -87,7 +87,7 @@ Added by the M5-00 decisions:
 ### 7.1 Schema (migration `0007`, backward-compatible)
 
 - `document_revisions.superseded_at timestamptz NULL`: set when a revision stops being current through a replace; cleared when a rollback makes it current again.
-- No new status value and no column drop, so the M4 code still runs against `0007` during the deploy (rollback note in `docs/architecture/rollback.md`).
+- No new status value and no column drop, so the M4 code still runs against `0007` during the deploy (rollback note in `docs/architecture/rollback.md`). One exception (M5-07 review): the new `users.display_name` check refuses a provider name over 80 characters, which M4 code still writes uncapped, so such a rare sign-in fails with a 500 while M4 code runs.
 - Index to support the sweep: `documents(deleted_at) WHERE deleted_at IS NOT NULL` and `document_revisions(superseded_at) WHERE superseded_at IS NOT NULL`.
 - A deleted document is removed row and all by the sweep. Saved citations keep plain ids (ADR 0011), so history copes with the missing row; audit rows keep the id as text.
 
@@ -230,7 +230,7 @@ No new paid AI calls. The sweep is one Worker request a night. Storage kept for 
 
 ## 15. Rollback
 
-- Code: Cloud Run revision rollback. Migration `0007` only adds a nullable column and partial indexes, so M4 code runs against it.
+- Code: Cloud Run revision rollback. Migration `0007` adds a nullable column, partial indexes and the `display_name` check; M4 code runs against it, except that a sign-in with a provider name over 80 characters fails (500) until M5 code is back (`docs/architecture/rollback.md`).
 - If the sweep misbehaves: delete or pause its QStash schedule (Owner), which stops all removals at once.
 
 ## 16. Risks

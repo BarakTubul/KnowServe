@@ -78,7 +78,10 @@ export function deleteAdminDocument(
 export function listDeletedDocuments(
   client: ApiClient = createApiClient(),
 ): Promise<DeletedDocumentList> {
-  return call<DeletedDocumentList>(() => client.GET('/v1/admin/documents/deleted'));
+  // The server's maximum page; more than 100 documents deleted within 7 days is not expected.
+  return call<DeletedDocumentList>(() =>
+    client.GET('/v1/admin/documents/deleted', { params: { query: { limit: 100 } } }),
+  );
 }
 
 /** `POST .../restore` (M5-03): undo a delete within the grace period; same id, access and revision. */

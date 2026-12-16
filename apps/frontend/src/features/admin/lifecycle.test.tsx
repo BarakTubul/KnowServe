@@ -397,20 +397,27 @@ describe('FE-ADM-08 delete with the restore window and Recently deleted (M5-AC16
 
   it('fe_adm_08_a_restore_after_the_sweep_shows_the_catalog_message', async () => {
     const travel = makeDeletedDocument();
+    let swept = false;
     base({
       [ADMIN_LIST]: () => adminPage([]),
-      [ADMIN_DELETED]: () => deletedPage([travel]),
-      [adminDocKey('POST', travel.document_id, '/restore')]: () =>
-        errorResponse(404, 'DOCUMENT_NOT_FOUND', 'raw'),
+      // After the failed restore the refetch no longer lists it: the sweep removed it.
+      [ADMIN_DELETED]: () => deletedPage(swept ? [] : [travel]),
+      [adminDocKey('POST', travel.document_id, '/restore')]: () => {
+        swept = true;
+        return errorResponse(404, 'DOCUMENT_NOT_FOUND', 'raw');
+      },
     });
     const { user } = renderApp('/admin/documents');
     const section = within(await screen.findByTestId('recently-deleted'));
     await user.click(
       await section.findByRole('button', { name: en.deleted.restoreLabel('Travel policy') }),
     );
-    expect(await section.findByRole('alert')).toHaveTextContent(
+    // The message stays visible although the row is gone.
+    expect(await section.findByTestId('restore-error')).toHaveTextContent(
       ADMIN_ERROR_CATALOGS.en.DOCUMENT_NOT_FOUND,
     );
+    expect(await section.findByTestId('deleted-empty')).toBeInTheDocument();
+    expect(section.getByTestId('restore-error')).toBeInTheDocument();
   });
 
   it('fe_adm_08_a_deleted_list_error_shows_the_catalog_message_and_can_be_retried', async () => {

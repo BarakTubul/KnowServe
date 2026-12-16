@@ -12,9 +12,11 @@ import { GRACE_DAYS, formatDay, lifecycleCatalog } from './lifecycle-messages';
 function DeletedRow({
   document,
   onRestored,
+  onFailed,
 }: {
   document: DeletedDocument;
   onRestored: (title: string) => void;
+  onFailed: (message: string) => void;
 }) {
   const { identity } = useAuth();
   const { language } = useLanguage();
@@ -26,8 +28,12 @@ function DeletedRow({
       onRestored(document.title);
       await refreshAfterLifecycleChange(queryClient, identity);
     },
-    // Restored elsewhere or removed by the sweep: the list shows the truth again.
-    onError: () => void refreshAfterLifecycleChange(queryClient, identity),
+    // Restored elsewhere or removed by the sweep: the list shows the truth again. The message is
+    // shown by the section, because the refetch can remove this row (M5-07 review).
+    onError: (error) => {
+      onFailed(describeAdminError(error, language));
+      void refreshAfterLifecycleChange(queryClient, identity);
+    },
   });
   return (
     <li
@@ -46,9 +52,6 @@ function DeletedRow({
       <p className="text-sm" data-testid="deleted-removed-on">
         {text.removedOn(formatDay(document.purge_after, language))}
       </p>
-      {restore.isError && (
-        <Alert variant="error">{describeAdminError(restore.error, language)}</Alert>
-      )}
       <div>
         <Button
           size="sm"
@@ -73,6 +76,7 @@ export function RecentlyDeleted() {
   const { language } = useLanguage();
   const text = lifecycleCatalog(language).deleted;
   const [restored, setRestored] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const deleted = useQuery({
     queryKey: deletedDocumentsKey(identity),
     queryFn: () => listDeletedDocuments(),
@@ -95,6 +99,11 @@ export function RecentlyDeleted() {
           {text.restored(restored)}
         </Alert>
       )}
+      {restoreError && (
+        <Alert variant="error" data-testid="restore-error">
+          {restoreError}
+        </Alert>
+      )}
       {deleted.isPending && <p role="status">{text.loading}</p>}
       {deleted.isError && (
         <Alert variant="error" data-testid="deleted-list-error">
@@ -112,7 +121,18 @@ export function RecentlyDeleted() {
       {items.length > 0 && (
         <ul className="flex flex-col gap-2">
           {items.map((item) => (
-            <DeletedRow key={item.document_id} document={item} onRestored={setRestored} />
+            <DeletedRow
+              key={item.document_id}
+              document={item}
+              onRestored={(title) => {
+                setRestoreError(null);
+                setRestored(title);
+              }}
+              onFailed={(message) => {
+                setRestored(null);
+                setRestoreError(message);
+              }}
+            />
           ))}
         </ul>
       )}

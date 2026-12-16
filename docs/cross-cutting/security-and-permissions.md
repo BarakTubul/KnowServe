@@ -108,6 +108,15 @@ Audited for M4-EX5 on 2026-12-08. This list gives where each requirement is enfo
 - **SEC-17:** the Admin uses the same department-scoped routes as everyone (`test_m3_admin_contract.py`, `test_m4_sec17_the_admin_setting_routes_need_no_active_department`). The retriever takes no role. Under `admin_only`, the Admin with active department A gets the "not found" answer for a document shared only with B. No chunk of it reaches the prompt (`test_m4_sec17_admin_only_admin_gets_nothing_from_another_department`).
 - **SEC-18:** no client IP in audit events, rate-limit counters or logs (`test_m2_priv_no_ip.py`). No key or prompt text in the chat model's logs (`test_sec18_*` in `test_m4_chat_openrouter.py`).
 
+
+### M5 additions (document lifecycle; local, not yet in production)
+- **SEC-09 (deleted and replaced documents):** a soft-deleted document is absent from library, bytes, viewer, retrieval and citations on the next request, and a running answer ends with `SOURCE_ACCESS_CHANGED` (`test_m5_ac12_deleting_the_document_mid_answer_ends_with_source_access_changed`; M3 `test_adm08_soft_delete_blocks_every_path_and_removes_nothing`). A citation of a replaced revision comes back as an earlier version with no page and no text, and its answer is not sent back to the model (`test_m5_ac13_*`, `test_m5_ac14_*` in `apps/api/tests/test_m5_chat.py`).
+- **ADM-05 (access never widens):** replace, promotion, rollback and restore never write `document_department_access` (`test_m5_adm05_replace_promotion_and_rollback_never_change_access_rows`; restore: `test_m5_ac07_restore_within_grace_brings_back_the_same_document`).
+- **SEC-17 (Admin-only lifecycle routes):** restore, rollback and the deleted list need the Admin role, writes need CSRF and Origin, and unknown, malformed, deleted or swept ids get the uniform 404 (`test_m5_sec17_*`, `test_m5_ac07_restore_needs_csrf_and_the_admin_role`, the authorization matrix in `test_m3_admin_contract.py`).
+- **ING-20 sweep hard gates:** never a current revision, a revision or document in the grace period, or another document's object; deliveries need the sweep's own QStash signature (`apps/worker/tests/test_m5_lifecycle_sweep.py`, `test_m5_ing20_sec09_hard_gate_never_a_current_revision_or_another_documents_object`, `test_m5_ing20_a_cleanup_signature_does_not_open_the_lifecycle_sweep`).
+- **SEC-18 (audit without IP):** `admin.document.rolled_back`, `admin.document.restored` and `lifecycle.sweep.run` carry ids and counts only, no client IP (`test_m5_ac15_sec18_*`).
+- **Error text (M5-AC18):** job and revision errors carry codes and fixed text only (`apps/api/tests/test_m5_ac18_error_text.py`).
+
 ## Known gaps
 - **SEC-10 e2e:** a department switch mid-chat is covered by component tests and the department-scoped store tests, not by a Playwright flow.
 - **Real-system evidence:** the M4 security behaviour is tested with fakes and a local database. The deployed checks (M4-AC20, M4-AC30) and the independent reviews of plan section 11 (M4-EX3) are still to come.

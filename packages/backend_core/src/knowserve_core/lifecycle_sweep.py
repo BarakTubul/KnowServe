@@ -169,6 +169,9 @@ class _Counts:
     objects: int = 0
     chunks: int = 0
     failed: int = 0
+    # Which ids were removed for good, for the run's audit row (M5-AC15: every removal is audited).
+    document_ids: list[str] = field(default_factory=list)
+    revision_ids: list[str] = field(default_factory=list)
 
 
 class _ItemGone(Exception):
@@ -264,6 +267,7 @@ class _Sweep:
             if revision.job_id is not None:
                 await session.execute(_DELETE_JOB, {"id": revision.job_id})
             self.counts.revisions += 1
+            self.counts.revision_ids.append(str(revision_id))
         return True
 
     async def _owns_object(self, session: AsyncSession, item: Item, revision: Any) -> bool:
@@ -306,6 +310,8 @@ class _Sweep:
                 _DELETE_DOCUMENT, {"id": item.document_id, "cutoff": self.cutoff}
             )
             self.counts.documents += result.rowcount  # type: ignore[attr-defined]
+            if result.rowcount:  # type: ignore[attr-defined]
+                self.counts.document_ids.append(str(item.document_id))
 
     async def process(self, item: Item) -> None:
         try:
@@ -348,6 +354,13 @@ async def _candidates(factory: Factory, cutoff: datetime, batch: int) -> tuple[l
     return items[:batch], len(items) > batch
 
 
+# Restore and rollback refuse from ``grace`` on, measured on the API's clock (restore) or the
+# database clock (rollback); the sweep runs on the Worker's clock. The sweep therefore only takes
+# items older than ``grace`` plus this margin, so a clock difference of less than an hour can never
+# let a restore or rollback land after a removal step has started (M5-07 review, finding L1).
+SWEEP_SAFETY_MARGIN = timedelta(hours=1)
+
+
 async def run(
     session_factory: Factory,
     store: Callable[[], ObjectStore],
@@ -356,8 +369,9 @@ async def run(
     *,
     hook: StepHook | None = None,
 ) -> SweepResult:
-    """One bounded sweep run. Safe to repeat; writes one ``lifecycle.sweep.run`` audit row."""
-    cutoff = clock.now() - timedelta(days=settings.lifecycle_grace_days)
+    """One bounded sweep run. Safe to repeat; writes one ``lifecycle.sweep.run`` audit row with the
+    counts and the ids of every document and revision removed for good."""
+    cutoff = clock.now() - timedelta(days=settings.lifecycle_grace_days) - SWEEP_SAFETY_MARGIN
     sweep = _Sweep(session_factory, store, cutoff, hook)
     more_pending = False
     try:
@@ -382,7 +396,13 @@ async def run(
     )
     try:
         async with session_factory() as session, session.begin():
-            details: dict[str, Any] = result.as_dict()
+            # Counts plus the ids removed for good (ids only: no titles, file names or storage
+            # keys; bounded by the batch size). M5-AC15, M5-07 review.
+            details: dict[str, Any] = {
+                **result.as_dict(),
+                "removed_document_ids": counts.document_ids,
+                "removed_revision_ids": counts.revision_ids,
+            }
             await audit.record(session, AUDIT_SWEEP_RUN, **details)
     except Exception as exc:
         # The run must not look clean when its audit row is missing: report it as failed.

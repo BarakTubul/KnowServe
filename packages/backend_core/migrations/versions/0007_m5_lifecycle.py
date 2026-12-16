@@ -3,7 +3,10 @@
 Revision ID: 0007
 Revises: 0006
 
-Additive and backward-compatible (INFRA-05): the M4 API and Worker run against it unchanged.
+Backward-compatible except for one rare case (INFRA-05): the M4 API and Worker run against it
+unchanged, but the new ``users.display_name`` check refuses a provider name over 80 characters,
+which M4 code still writes uncapped (a 500 on that sign-in while M4 code runs; see
+``docs/architecture/rollback.md``).
 
 - ``document_revisions.superseded_at``: set when a replacement takes over a ready revision, cleared
   when a rollback makes it current again (ADM-15, M5 decision 3). The status values do not change.

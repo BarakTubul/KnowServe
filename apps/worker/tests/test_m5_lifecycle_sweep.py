@@ -32,6 +32,8 @@ pytestmark = [pytest.mark.m5, pytest.mark.worker, pytest.mark.integration]
 
 Factory = async_sessionmaker[AsyncSession]
 GRACE = timedelta(days=7)
+# What the sweep waits for: the grace period plus its safety margin (M5-07 finding L1).
+SWEEPABLE = GRACE + lifecycle_sweep.SWEEP_SAFETY_MARGIN
 VECTOR = "[" + ",".join(["0"] * EMBEDDING_DIMENSIONS) + "]"
 FIN = uuid.UUID(DEPARTMENT_IDS["finance"])
 HR = uuid.UUID(DEPARTMENT_IDS["human-resources"])
@@ -192,7 +194,7 @@ def world(session_factory: Factory, clock: FakeClock, database_url: str) -> Worl
 async def test_m5_ing20_ac08_a_document_deleted_past_grace_is_removed_completely(
     world: World,
 ) -> None:
-    doc = await world.document(deleted_at=world.ago(days=7, seconds=1))
+    doc = await world.document(deleted_at=world.ago(days=7, hours=1, seconds=1))
     old = await world.revision(doc, superseded_at=world.ago(days=9), created_at=world.ago(days=20))
     cur = await world.revision(doc, current=True, created_at=world.ago(days=9))
     # Kept: a live document and one deleted inside the grace period.
@@ -228,11 +230,13 @@ async def test_m5_ing20_ac08_a_document_deleted_past_grace_is_removed_completely
 
 
 async def test_m5_ing20_the_grace_boundary_is_exact(world: World) -> None:
-    """Restorable while ``now < deleted_at + grace``; sweepable from that moment on."""
-    at_boundary = await world.document(deleted_at=world.clock.now() - GRACE)
-    inside = await world.document(deleted_at=world.clock.now() - GRACE + timedelta(seconds=1))
+    """Restorable while ``now < deleted_at + grace``; sweepable from grace plus the safety margin
+    on, so a restore at the end of the grace period never meets a half-removed document."""
+    at_boundary = await world.document(deleted_at=world.clock.now() - SWEEPABLE)
+    inside = await world.document(deleted_at=world.clock.now() - SWEEPABLE + timedelta(seconds=1))
+    just_past_grace = await world.document(deleted_at=world.clock.now() - GRACE)
     await world.run()
-    assert await world.documents() == {inside}
+    assert await world.documents() == {inside, just_past_grace}
     assert at_boundary not in await world.documents()
 
 
@@ -531,18 +535,27 @@ async def test_m5_ing20_a_failed_item_answers_500_and_the_other_items_still_run(
     assert audit.details["items_failed"] == 1 and audit.details["documents_removed"] == 1
 
 
-async def test_m5_ac15_sec18_one_audit_row_per_run_with_counts_only_and_no_ip(
+async def test_m5_ac15_sec18_one_audit_row_per_run_with_counts_and_removed_ids_and_no_ip(
     world: World,
 ) -> None:
+    """Every removal is audited (M5-AC15): the run row lists the removed document and revision
+    ids next to the counts. Ids only: no storage key, title or file name, and no IP."""
     doc = await world.document(deleted_at=world.ago(days=8))
-    await world.revision(doc, current=True)
+    rev = await world.revision(doc, current=True)
     await world.run()
     await world.run()  # an empty run is recorded too, so "the sweep ran" is observable
     first, second = await world.sweep_audits()
+    keys = set(SweepResult().as_dict()) | {"removed_document_ids", "removed_revision_ids"}
     for row in (first, second):
         assert row.user_id is None and row.ip is None
-        assert set(row.details) == set(SweepResult().as_dict())
+        assert set(row.details) == keys
     assert first.details["documents_removed"] == 1
-    assert second.details == SweepResult().as_dict()
+    assert first.details["removed_document_ids"] == [str(doc)]
+    assert first.details["removed_revision_ids"] == [str(rev)]
+    assert second.details == {
+        **SweepResult().as_dict(),
+        "removed_document_ids": [],
+        "removed_revision_ids": [],
+    }
     text_of_rows = str(first.details) + str(second.details)
-    assert str(doc) not in text_of_rows and "documents/" not in text_of_rows
+    assert "documents/" not in text_of_rows and ".pdf" not in text_of_rows

@@ -237,7 +237,7 @@ async def test_m5_ing20_a_cleanup_signature_does_not_open_the_lifecycle_sweep(
     assert replayed.json()["error"]["code"] == "UNAUTHENTICATED"
 
 
-async def test_m5_ing20_a_signed_sweep_delivery_reaches_the_stub(
+async def test_m5_ing20_a_signed_sweep_delivery_runs_the_sweep(
     engine: AsyncEngine, database_url: str, clock: FakeClock
 ) -> None:
     """A correctly signed delivery runs the sweep (M5-03); with nothing to remove it answers the

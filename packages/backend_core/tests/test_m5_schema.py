@@ -74,3 +74,63 @@ def test_m5_lifecycle_settings_have_safe_defaults_and_bounds() -> None:
     for field, bad in (("lifecycle_grace_days", 0), ("lifecycle_sweep_batch", 501)):
         with pytest.raises(ValidationError):
             Settings(**base, **{field: bad})  # type: ignore[arg-type]
+
+
+def test_m5_ac19_migration_0007_shortens_existing_long_names_and_downgrades(
+    database_url: str,
+) -> None:
+    """``0007`` shortens a display name longer than the cap before adding the check, so it applies
+    to existing data; the downgrade drops the check again. Runs on its own disposable database."""
+    import asyncio
+    import os
+
+    from alembic import command
+    from alembic.config import Config
+
+    from conftest import ALEMBIC_INI
+    from knowserve_core.db import create_engine
+
+    name = f"knowserve_test_m5_{uuid.uuid4().hex[:8]}"
+    admin_url = database_url.rsplit("/", 1)[0] + "/postgres"
+    url = database_url.rsplit("/", 1)[0] + f"/{name}"
+
+    async def run(target: str, sql: str, **params: object) -> list[object]:
+        eng = create_engine(target, null_pool=True)
+        try:
+            async with eng.connect() as conn:
+                if target == admin_url:
+                    await conn.execution_options(isolation_level="AUTOCOMMIT")
+                result = await conn.execute(text(sql), params)
+                rows = list(result.scalars()) if result.returns_rows else []
+                await conn.commit()
+                return rows
+        finally:
+            await eng.dispose()
+
+    previous = os.environ.get("KS_DATABASE_URL")
+    asyncio.run(run(admin_url, f'CREATE DATABASE "{name}"'))
+    try:
+        os.environ["KS_DATABASE_URL"] = url
+        cfg = Config(str(ALEMBIC_INI))
+        command.upgrade(cfg, "0006")
+        long_name = "L" * (DISPLAY_NAME_MAX_CHARS + 40)
+        asyncio.run(
+            run(
+                url,
+                "INSERT INTO users (firebase_uid, kind, email, display_name) "
+                "VALUES ('uid-long', 'registered', 'long@example.test', :n)",
+                n=long_name,
+            )
+        )
+        command.upgrade(cfg, "0007")
+        stored = asyncio.run(run(url, "SELECT display_name FROM users"))
+        assert stored == ["L" * DISPLAY_NAME_MAX_CHARS]
+        command.downgrade(cfg, "0006")
+        asyncio.run(run(url, "UPDATE users SET display_name = :n", n=long_name))  # no check now
+        command.upgrade(cfg, "head")
+    finally:
+        if previous is None:
+            os.environ.pop("KS_DATABASE_URL", None)
+        else:
+            os.environ["KS_DATABASE_URL"] = previous
+        asyncio.run(run(admin_url, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
