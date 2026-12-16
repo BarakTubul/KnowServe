@@ -106,6 +106,25 @@ async def visible_ids(
     return set((await session.scalars(statement)).all())
 
 
+async def visible_current_revisions(
+    session: AsyncSession, department_id: uuid.UUID, candidates: set[uuid.UUID]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """For each of ``candidates`` the department can still see, its current revision id (the same
+    predicate as retrieval). Used for the history filter (M5-AC14)."""
+    if not candidates:
+        return {}
+    statement = (
+        visible_documents(department_id)
+        .with_only_columns(Document.id, Document.current_revision_id, maintain_column_froms=True)
+        .where(Document.id.in_(candidates))
+    )
+    return {
+        document_id: revision_id
+        for document_id, revision_id in (await session.execute(statement)).all()
+        if revision_id is not None
+    }
+
+
 async def load_history(
     session: AsyncSession,
     *,
@@ -137,18 +156,25 @@ async def load_history(
     ).all()
     rows = list(reversed(rows))
     cited: dict[uuid.UUID, list[uuid.UUID]] = {}
+    cited_revisions: dict[uuid.UUID, list[uuid.UUID]] = {}
     ids = [r[0] for r in rows if r[1] == "assistant"]
     if ids:
-        for message_id, document_id in (
+        for message_id, document_id, revision_id in (
             await session.execute(
-                select(ChatCitation.message_id, ChatCitation.document_id).where(
-                    ChatCitation.message_id.in_(ids)
-                )
+                select(
+                    ChatCitation.message_id, ChatCitation.document_id, ChatCitation.revision_id
+                ).where(ChatCitation.message_id.in_(ids))
             )
         ).all():
             cited.setdefault(message_id, []).append(document_id)
+            cited_revisions.setdefault(message_id, []).append(revision_id)
     return [
-        HistoryMessage(role=role, content=content, cited_document_ids=tuple(cited.get(mid, ())))
+        HistoryMessage(
+            role=role,
+            content=content,
+            cited_document_ids=tuple(cited.get(mid, ())),
+            cited_revision_ids=tuple(cited_revisions.get(mid, ())),
+        )
         for mid, role, content in rows
     ]
 
@@ -532,12 +558,15 @@ async def run_stream(
         # --- prompt and generation (step 9) ----------------------------------------------------
         cited_ids = {d for m in a.history for d in m.cited_document_ids}
         async with factory() as session:
-            visible_for_history = await visible_ids(session, a.department_id, cited_ids)
+            current_for_history = await visible_current_revisions(
+                session, a.department_id, cited_ids
+            )
         built = build_prompt(
             question=a.question,
             chunks=chunks,
             history=a.history,
-            visible_document_ids=visible_for_history,
+            visible_document_ids=set(current_for_history),
+            current_revision_ids=set(current_for_history.values()),
             history_messages=settings.chat_history_messages,
         )
         run.sources = built.sources

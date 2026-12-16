@@ -327,10 +327,17 @@ class PostgresChatStore:
         )
         # One query re-checks every citation against the department's current access (F12). A
         # citation whose document is gone, deleted, not ready or no longer shared has no match in
-        # ``visible_documents`` and comes back with every detail null.
+        # ``visible_documents`` and comes back with every detail null. A citation of a revision
+        # that is no longer the document's current one (replaced or rolled back) comes back as
+        # ``earlier_version``: the current document's link and title, no page (M5-AC13, CHAT-15).
         visible_sq = (
             visible_documents(department_id)
-            .with_only_columns(Document.id, Document.title, maintain_column_froms=True)
+            .with_only_columns(
+                Document.id,
+                Document.title,
+                Document.current_revision_id,
+                maintain_column_froms=True,
+            )
             .subquery()
         )
         citation_rows = (
@@ -339,8 +346,10 @@ class PostgresChatStore:
                     ChatCitation.message_id,
                     ChatCitation.ordinal,
                     ChatCitation.page,
+                    ChatCitation.revision_id,
                     visible_sq.c.id,
                     visible_sq.c.title,
+                    visible_sq.c.current_revision_id,
                 )
                 .join(ChatMessage, ChatMessage.id == ChatCitation.message_id)
                 .outerjoin(visible_sq, visible_sq.c.id == ChatCitation.document_id)
@@ -349,9 +358,17 @@ class PostgresChatStore:
             )
         ).all()
         by_message: dict[uuid.UUID, list[ConversationCitationOut]] = {}
-        for message_id, ordinal, page, document_id, title in citation_rows:
+        for message_id, ordinal, page, cited_revision, document_id, title, current in citation_rows:
             if document_id is None:
                 item = ConversationCitationOut(label=f"S{ordinal}", available=False)
+            elif cited_revision != current:
+                item = ConversationCitationOut(
+                    label=f"S{ordinal}",
+                    available=True,
+                    earlier_version=True,
+                    document_id=document_id,
+                    title=title,
+                )
             else:
                 item = ConversationCitationOut(
                     label=f"S{ordinal}",

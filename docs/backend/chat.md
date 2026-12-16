@@ -91,6 +91,14 @@ Audited against the code on 2026-12-08 (M4-EX5). Paths are under `apps/api/src/k
 - **Storage** (`chat/store.py`, migration `0005`): conversations, messages and citations cascade from `users`. Citations hold plain ids with no foreign keys (F14). Usage events keep their numbers with the user set to null (F13).
 - **Tests:** `apps/api/tests/test_m4_stream.py`, `test_m4_conversations.py`, `test_m4_prompt.py`, `test_m4_citations.py`, `test_m4_chat_status.py`, `test_m4_contract.py`, `test_m4_query_embedder.py`; `packages/backend_core/tests/test_m4_retrieval.py`, `test_m4_chat_openrouter.py`, `test_m4_ai_gate.py`, `test_m4_ai_budget.py`, `test_m4_stream_admission.py`, `test_m4_contracts.py`, `test_m4_schema.py`; evaluation in `tests/eval/` (`../cross-cutting/evaluation.md`).
 
+
+## Current implementation (target, M5-05: documents that change under a conversation)
+Local, on the M5 branch; not yet run in production.
+- **Earlier versions in history (CHAT-15, M5-AC13, F6):** `chat/store.py` also reads the visible document's `current_revision_id`. A citation whose saved `revision_id` is not it (the document was replaced, or rolled back past it) comes back with `available: true`, `earlier_version: true`, the current document's id and title, and `page: null`. A deleted or no longer shared document stays unavailable as before. The answer text never changes.
+- **History prompt rule (M5-AC14):** `load_history` keeps each citation's revision id, and `visible_current_revisions` in `chat/stream.py` returns the current revision of every still-visible cited document. `select_history` drops an assistant message if any cited revision is not current, the same way it drops one whose document is no longer visible. The user's questions stay.
+- **Mid-answer changes (CHAT-13, M5-AC12):** the periodic revalidation checks document visibility, not the revision. A document deleted while an answer is running ends it with `SOURCE_ACCESS_CHANGED`. A replacement promoted while an answer is running does not stop it: the retrieved chunks belong to the superseded revision, which is kept for the grace period, and the citations are saved against that revision (so they read back as an earlier version).
+- **Tests:** `apps/api/tests/test_m5_chat.py` (4 tests; 3 of them fail without the change).
+
 ## Known gaps
 - **Real provider and production not yet exercised:**
   - the recorded real run of M4-AC34 (streaming, upstream cancellation, usage and cost, the effort parameter reaching OpenRouter, labels on real output);

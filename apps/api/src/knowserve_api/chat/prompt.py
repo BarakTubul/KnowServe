@@ -60,11 +60,13 @@ class IssuedSource:
 class HistoryMessage:
     """One stored message of this conversation, oldest first when passed in a sequence.
 
-    ``cited_document_ids`` holds the document id of every citation of an assistant message."""
+    ``cited_document_ids`` holds the document id of every citation of an assistant message, and
+    ``cited_revision_ids`` the revision id of each (M5-05, M5-AC14)."""
 
     role: str  # "user" or "assistant"
     content: str
     cited_document_ids: tuple[uuid.UUID, ...] = ()
+    cited_revision_ids: tuple[uuid.UUID, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -116,15 +118,19 @@ def select_history(
     *,
     limit: int,
     visible_document_ids: Collection[uuid.UUID],
+    current_revision_ids: Collection[uuid.UUID] | None = None,
 ) -> list[HistoryMessage]:
     """The last ``limit`` messages. An assistant message stays only if every document it cited
-    is still visible. A user message always stays (M4-AC10). An assistant message with no
+    is still visible and, when ``current_revision_ids`` is given, every revision it cited is still
+    its document's current one: an answer based on a replaced version is not passed back to the
+    model (M5-AC14). A user message always stays (M4-AC10). An assistant message with no
     citation stays only if it is the fixed not-found text: an answer whose labels were all
     invalid may still come from a document that is now revoked, and nothing records which
     (CHAT-02, SEC-09; EX3 finding R3)."""
     if limit <= 0:
         return []
     visible = set(visible_document_ids)
+    current = None if current_revision_ids is None else set(current_revision_ids)
     kept: list[HistoryMessage] = []
     for message in history[-limit:]:
         if message.role == "user":
@@ -133,7 +139,9 @@ def select_history(
             if not message.cited_document_ids:
                 if message.content.strip() in (NOT_FOUND_EN, NOT_FOUND_HE):
                     kept.append(message)
-            elif all(d in visible for d in message.cited_document_ids):
+            elif all(d in visible for d in message.cited_document_ids) and (
+                current is None or all(r in current for r in message.cited_revision_ids)
+            ):
                 kept.append(message)
     return kept
 
@@ -144,13 +152,15 @@ def build_prompt(
     chunks: Sequence[RetrievedChunk],
     history: Sequence[HistoryMessage] = (),
     visible_document_ids: Collection[uuid.UUID] = (),
+    current_revision_ids: Collection[uuid.UUID] | None = None,
     history_messages: int = 6,
     boundary: str | None = None,
 ) -> BuiltPrompt:
     """Build the request. ``chunks`` are this turn's authorized chunks, best first, and get the
     labels ``S1`` to ``S5`` in that order. ``visible_document_ids`` is the set of documents the
-    caller still sees (used only to filter assistant history). The caller passes only stored
-    ``done`` messages as history."""
+    caller still sees and ``current_revision_ids`` the current revisions of those documents (both
+    used only to filter assistant history). The caller passes only stored ``done`` messages as
+    history."""
     if not chunks:
         raise ValueError("build_prompt needs at least one source; the not-found path has no model")
     marker = boundary or new_boundary()
@@ -174,7 +184,10 @@ def build_prompt(
 
     messages: list[PromptMessage] = [PromptMessage("system", system_prompt(marker))]
     for old in select_history(
-        history, limit=history_messages, visible_document_ids=visible_document_ids
+        history,
+        limit=history_messages,
+        visible_document_ids=visible_document_ids,
+        current_revision_ids=current_revision_ids,
     ):
         if old.role == "user":
             messages.append(PromptMessage("user", _block("earlier-question", old.content, marker)))
