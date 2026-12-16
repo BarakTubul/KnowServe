@@ -4,6 +4,9 @@ The state lives in one row of ``operational_settings`` (key ``ai_chat_state``). 
 chat request and every ``KS_CHAT_REVALIDATE_SECONDS`` while streaming, so a change needs no deploy.
 Reads fail closed: a missing row, an unknown value or a database error all count as ``disabled``.
 The pure rule is ``chat_contract.decide_gate``; this module only supplies its inputs.
+
+Since M6 the same table holds the chat mode (key ``ai_chat_mode``): which design answers, read once
+per message. Anything unreadable counts as ``pipeline``, the design M4 and M5 tested.
 """
 
 from __future__ import annotations
@@ -19,11 +22,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .chat_contract import (
+    AI_CHAT_MODE_DEFAULT,
+    AI_CHAT_MODE_KEY,
     AI_CHAT_STATE_DEFAULT,
     AI_CHAT_STATE_KEY,
+    AiChatMode,
     AiChatState,
     GateDecision,
     decide_gate,
+    parse_ai_chat_mode,
     parse_ai_chat_state,
 )
 from .identity import Identity
@@ -99,3 +106,54 @@ class PostgresAiGate:
             return decide_gate("disabled", override_active=True, identity_kind=identity.kind)
         setting = await read_ai_chat_setting(session)
         return decide_gate(setting.state, override_active=False, identity_kind=identity.kind)
+
+
+@dataclass(frozen=True)
+class AiChatModeSetting:
+    mode: AiChatMode
+    updated_at: datetime | None
+
+
+async def read_ai_chat_mode(session: AsyncSession) -> AiChatModeSetting:
+    """One primary-key read. Never raises: anything unreadable is ``pipeline`` (M6-AC01)."""
+    try:
+        row = (
+            await session.execute(
+                select(OperationalSetting.value, OperationalSetting.updated_at).where(
+                    OperationalSetting.key == AI_CHAT_MODE_KEY
+                )
+            )
+        ).one_or_none()
+    except SQLAlchemyError:
+        logger.error("ai chat mode unreadable, treating as pipeline")
+        return AiChatModeSetting(AI_CHAT_MODE_DEFAULT, None)
+    if row is None:
+        return AiChatModeSetting(AI_CHAT_MODE_DEFAULT, None)
+    return AiChatModeSetting(parse_ai_chat_mode(row[0]), row[1])
+
+
+async def write_ai_chat_mode(
+    session: AsyncSession, mode: AiChatMode, *, updated_by: uuid.UUID | None
+) -> AiChatMode:
+    """Set the mode inside the caller's transaction and return the previous one (same locking as
+    ``write_ai_chat_state``)."""
+    current = (
+        await session.execute(
+            select(OperationalSetting.value)
+            .where(OperationalSetting.key == AI_CHAT_MODE_KEY)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    previous = parse_ai_chat_mode(current)
+    if current == mode:
+        return previous
+    statement = pg_insert(OperationalSetting).values(
+        key=AI_CHAT_MODE_KEY, value=mode, updated_by=updated_by
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["key"],
+            set_={"value": mode, "updated_at": func.now(), "updated_by": updated_by},
+        )
+    )
+    return previous

@@ -18,6 +18,7 @@ from .chat_interfaces import (
     ChatStreamItem,
     ChatUsage,
     PromptMessage,
+    ToolSpec,
 )
 from .settings import Settings
 
@@ -48,17 +49,23 @@ class FakeChatModel:
         self.delay_seconds = delay_seconds
         self.prompts: list[tuple[PromptMessage, ...]] = []
         self.max_tokens_seen: list[int] = []
+        self.tools_seen: list[tuple[ToolSpec, ...]] = []
         self.calls = 0
         self.completed = 0
         self.cancelled = 0
         self.failed = 0
 
     def stream(
-        self, messages: Sequence[PromptMessage], *, max_tokens: int
+        self,
+        messages: Sequence[PromptMessage],
+        *,
+        max_tokens: int,
+        tools: Sequence[ToolSpec] = (),
     ) -> AsyncIterator[ChatStreamItem]:
         self.calls += 1
         self.prompts.append(tuple(messages))
         self.max_tokens_seen.append(max_tokens)
+        self.tools_seen.append(tuple(tools))
         return self._run()
 
     async def _run(self) -> AsyncIterator[ChatStreamItem]:

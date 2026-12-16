@@ -345,29 +345,72 @@
       },
       "AiChatSettingRequest": {
         "additionalProperties": false,
+        "description": "``state``, ``mode`` or both. Each one given is set and audited on its own; at least one is\nrequired (422 otherwise).",
         "properties": {
-          "state": {
-            "enum": [
-              "disabled",
-              "admin_only",
-              "enabled"
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pipeline",
+                  "conversational_admins",
+                  "conversational_all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "State",
-            "type": "string"
+            "title": "Mode"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "disabled",
+                  "admin_only",
+                  "enabled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
           }
         },
-        "required": [
-          "state"
-        ],
         "title": "AiChatSettingRequest",
         "type": "object"
       },
       "AiChatSettingResponse": {
-        "description": "The three-state operational setting and the emergency override beside it (ADM-19).",
+        "description": "The three-state operational setting and the emergency override beside it (ADM-19), and\nsince M6 the chat mode (``mode``, ``mode_updated_at``).",
         "properties": {
           "emergency_override_active": {
             "title": "Emergency Override Active",
             "type": "boolean"
+          },
+          "mode": {
+            "default": "pipeline",
+            "enum": [
+              "pipeline",
+              "conversational_admins",
+              "conversational_all"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "mode_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode Updated At"
           },
           "state": {
             "enum": [
@@ -481,8 +524,21 @@
         "type": "object"
       },
       "ChatStatusResponse": {
-        "description": "Read only and consumes nothing (CHAT-17). ``remaining_today`` and ``limit`` are the caller's\nown daily question counts.",
+        "description": "Read only and consumes nothing (CHAT-17). ``remaining_today`` and ``limit`` are the caller's\nown daily question counts, which the pipeline design uses.\n\nSince M6, ``mode`` says which design answers the caller's next message. In the conversational\ndesign the limits are the daily cost allowance and the message cap (M6 decision 9):\n``allowance_percent_left`` (0 to 100, rounded down) and ``messages_left``. Both are ``null`` in\nthe pipeline design.",
         "properties": {
+          "allowance_percent_left": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance Percent Left"
+          },
           "available": {
             "title": "Available",
             "type": "boolean"
@@ -492,6 +548,27 @@
             "title": "Limit",
             "type": "integer"
           },
+          "messages_left": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messages Left"
+          },
+          "mode": {
+            "default": "pipeline",
+            "enum": [
+              "pipeline",
+              "conversational"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "reason": {
             "enum": [
               "ok",
@@ -500,7 +577,9 @@
               "emergency_override",
               "global_quota",
               "user_quota",
-              "budget"
+              "budget",
+              "user_allowance",
+              "message_cap"
             ],
             "title": "Reason",
             "type": "string"

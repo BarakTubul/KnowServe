@@ -111,6 +111,10 @@ const en: ChatCatalog = {
       'You have used all your questions for today. Please try again tomorrow. Your documents and earlier conversations stay available.',
     budget:
       'AI chat has reached its daily budget. Please try again tomorrow. Your documents and earlier conversations stay available.',
+    user_allowance:
+      'You have used your chat allowance for today. Please try again tomorrow. Your documents and earlier conversations stay available.',
+    message_cap:
+      'You have sent the most messages allowed for today. Please try again tomorrow. Your documents and earlier conversations stay available.',
   },
   errors: {
     generic: 'Something went wrong. Please try again.',
@@ -190,6 +194,10 @@ const he: ChatCatalog = {
     user_quota:
       'השתמשתם בכל השאלות של היום. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
     budget: 'הצ׳אט הגיע לתקציב היומי. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
+    user_allowance:
+      'ניצלתם את מכסת הצ׳אט של היום. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
+    message_cap:
+      'שלחתם את מספר ההודעות המרבי להיום. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
   },
   errors: {
     generic: 'משהו השתבש. כדאי לנסות שוב.',

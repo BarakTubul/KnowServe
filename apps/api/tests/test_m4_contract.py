@@ -357,11 +357,14 @@ async def test_m4_chat09_the_stream_request_has_no_department_user_or_model_fiel
 
 async def test_m4_openapi_lists_the_states_and_the_status_reasons(app: FastAPI) -> None:
     schemas = app.openapi()["components"]["schemas"]
-    assert schemas["AiChatSettingRequest"]["properties"]["state"]["enum"] == [
+    assert schemas["AiChatSettingResponse"]["properties"]["state"]["enum"] == [
         "disabled",
         "admin_only",
         "enabled",
     ]
+    # Since M6 the request may set the state, the mode or both, so ``state`` is optional.
+    request_state = schemas["AiChatSettingRequest"]["properties"]["state"]["anyOf"]
+    assert {"enum": ["disabled", "admin_only", "enabled"], "type": "string"} in request_state
     assert set(schemas["ChatStatusResponse"]["properties"]["reason"]["enum"]) == {
         "ok",
         "ai_disabled",
@@ -370,6 +373,9 @@ async def test_m4_openapi_lists_the_states_and_the_status_reasons(app: FastAPI) 
         "global_quota",
         "user_quota",
         "budget",
+        # M6 decision 9: the conversational design's allowance and message cap.
+        "user_allowance",
+        "message_cap",
     }
     citation = schemas["ConversationCitationOut"]["properties"]
     assert {"label", "available", "earlier_version", "document_id", "page", "title"} == set(

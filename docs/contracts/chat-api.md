@@ -30,12 +30,13 @@ All request models forbid extra fields (422). Definitions are in `apps/api/src/k
 
 - `ChatStreamRequest`: `conversation_id` (uuid, optional) and `message` (1 to 2,000 characters, not blank). Nothing else. The department comes from the session and the model from server configuration (CHAT-09, CHAT-16).
 - `ChatStatusResponse`: `available`, `reason` (`ok`, `ai_disabled`, `admin_only`, `emergency_override`, `global_quota`, `user_quota`, `budget`), `remaining_today`, `limit`. Under `admin_only` the Admin gets `ok` and everyone else gets `admin_only`.
+  - **M6 (decisions 9 and 11):** `mode` (`pipeline` or `conversational`): the design that answers the caller's next message, from the chat mode and the caller's role. `allowance_percent_left` (0 to 100, rounded down) and `messages_left`: the conversational design's daily cost allowance and message cap; `null` in the pipeline design (and until M6-04 builds the allowance). Two more `reason` values for the conversational design: `user_allowance` and `message_cap`. The pipeline keeps `remaining_today` and `limit` until M7.
 - `ConversationOut`: `id`, `title`, `created_at`, `updated_at`. `ConversationListResponse`: `items`, `next_cursor`, `has_more`.
 - `ConversationDetail`: a `ConversationOut` plus `messages`. Each message has `id`, `role`, `content`, `status` (`done`, `streaming`, `failed`, `aborted`), `failure_code`, `created_at`, `completed_at` and `citations`.
 - `ConversationCitationOut`: `label` (`S1`, `S2`, ...), `available`, and `document_id`, `page`, `title`. When access was lost, `available` is false and the other three are null: no link, page, title or content (M4-AC15).
   - **M5 (CHAT-15, decision 3):** `earlier_version` (bool, default false). True when the document is still visible but the cited revision is no longer its current one (it was replaced): `available` stays true, `document_id` and `title` point at the current document, and `page` is null, because the old page may say something else now. The frontend shows "from an earlier version" and links to the document without a page target. Such answers are also left out of the prompt history, like answers with unavailable citations.
 - `ConversationRenameRequest`: `title`, 1 to 120 characters, not blank, trimmed.
-- `AiChatSettingResponse`: `state` (`disabled`, `admin_only`, `enabled`), `emergency_override_active`, `updated_at`. `AiChatSettingRequest`: `state` only.
+- `AiChatSettingResponse`: `state` (`disabled`, `admin_only`, `enabled`), `emergency_override_active`, `updated_at`, and since M6 `mode` (`pipeline`, `conversational_admins`, `conversational_all`) and `mode_updated_at`. `AiChatSettingRequest`: `state`, `mode` or both (at least one, 422 otherwise). Each one given is set and audited on its own: `admin.ai_chat.set` for the state, `admin.ai_chat_mode.set` (old mode, new mode, result, request id) for the mode.
 
 ### Error codes
 
@@ -47,8 +48,8 @@ Refusals before the stream opens (401, 403, 409, 422, 429, 503) use the normal e
 
 | Event | Data (JSON, one `data:` line, fields fixed, no extras) |
 |---|---|
-| `searching` | `{conversation_id, message_id}`. First event. A new conversation learns its id here |
-| `generating` | `{sources}` with `sources >= 1` |
+| `searching` | `{conversation_id, message_id}`. First event. A new conversation learns its id here. **Conversational design (M6):** the first event is still `searching` with the same data, sent before the first model call; the model may then search 0 to `KS_CHAT_MAX_SEARCHES_PER_ANSWER` (2) times, and no further event marks each search (the payload is fixed) |
+| `generating` | `{sources}` with `sources >= 1` in the pipeline. **Conversational design:** sent once, when the final answer starts streaming; `sources` is the number of chunks the turn's searches returned and may be 0 (small talk, reworking an earlier answer, or a search that found nothing) |
 | `delta` | `{text}` |
 | `done` | `{message_id, text, citations: [{label, document_id, page, title}], usage_available}`. `text` is the stored, citation-cleaned answer |
 | `error` | `{code, message}` with `code` one of `GENERATION_FAILED`, `ANSWER_TIMEOUT`, `SOURCE_ACCESS_CHANGED`, `AI_UNAVAILABLE`, `RETRIEVAL_FAILED` |
@@ -75,6 +76,30 @@ The override outranks every state. The whole rule is the pure function `decide_g
 
 "Allowed" only means the gate lets the request on. Department and document rules (SEC-07, SEC-17), the quotas and the budget still apply, and the Admin has no bypass. Every refusal returns the same friendly `AI_UNAVAILABLE` and the status route reports the reason. The state is read on every request and every 3 s during a stream, so a more restrictive state stops a running stream within the revalidation interval.
 
+## The chat mode (M6, decisions 2 and 11)
+
+Next to the state that says who may chat, the chat mode says how chat answers. It is stored in `operational_settings` under the key `ai_chat_mode` and changed by an Admin through `PUT /v1/admin/ai-chat`. A missing, unreadable or unknown value counts as `pipeline`. Migration `0008` seeds `pipeline`, so a deploy changes nothing users see.
+
+| Mode | Admin | Registered | Demo |
+|---|---|---|---|
+| `pipeline` | pipeline | pipeline | pipeline |
+| `conversational_admins` | conversational | pipeline | pipeline |
+| `conversational_all` | conversational | conversational | conversational |
+
+The rule is the pure function `effective_chat_mode` in `knowserve_core/chat_contract.py`. The mode is read once per message: a running answer keeps its design. The gate (who may chat) still decides first.
+
+**The conversational design** (built in M6-03; `docs/milestones/M6/plan.md` section 7.2):
+- The model receives the system prompt, the last `KS_CHAT_CONVERSATIONAL_HISTORY_MESSAGES` (10) messages of the conversation (answers only, never earlier search results; answers excluded today stay excluded) and the new message, and is offered one tool, `search_documents`.
+- `search_documents` takes only `query` (1 to 500 characters, JSON schema `SEARCH_DOCUMENTS_PARAMETERS`). Department, permissions, `top_k` and the threshold come from the session and settings; extra arguments are ignored; malformed arguments count as no search.
+- At most `KS_CHAT_MAX_SEARCHES_PER_ANSWER` (2) searches per answer; a further call is refused and the model is told to answer with what it has.
+- Every model call of the loop reserves its worst case first (`KS_CHAT_CONVERSATIONAL_WORST_CASE_INPUT_TOKENS`, 9,000 input tokens plus the output cap) against the user's allowance and the global ceiling, and settles after.
+- Citations map only to chunks this turn's searches returned and that are still authorized (CHAT-11). An answer with no search carries no citations.
+- Stop, revalidation, the time limits and the error events are the same as in the pipeline.
+
+## Daily cost allowance (M6 decision 9, AUTH-36 revised)
+
+Applies to the conversational design only; the pipeline keeps the question counts until M7. Per user and UTC day, in `usage_counters`: the metric `ai_message` counts messages against `KS_CHAT_DAILY_MESSAGE_CAP` (200), and `ai_cost_micro_usd` holds reserved plus spent millionths of a dollar against the role's allowance (`KS_ALLOWANCE_DEMO_DAILY_USD` 0.01, `KS_ALLOWANCE_REGISTERED_DAILY_USD` 0.05, `KS_ALLOWANCE_ADMIN_DAILY_USD` 0.10; example values, final values from M6-07). The global `KS_AI_DAILY_BUDGET_USD` ceiling (0.20) still applies to every call. Refusals: the message cap and the allowance give `429 QUOTA_EXCEEDED` with the retry time; the global ceiling gives `503 AI_UNAVAILABLE`, as today. Interface: `CostAllowanceService` (`admit_message`, `reserve_call`, `settle_call`, `snapshot`), built in M6-04.
+
 ## Stream admission (correction A, ADR 0015)
 
 At most one active stream per user and `KS_CHAT_MAX_IN_FLIGHT_GLOBAL` (20) in total. Counting active messages and then inserting is racy, so admission is one short PostgreSQL transaction (`PostgresStreamAdmission` in `knowserve_core/stream_admission.py`):
@@ -95,11 +120,12 @@ Protocols with fakes. Slices implement them. Changing a signature needs Owner ap
 
 | Interface | Content | Implemented by |
 |---|---|---|
-| `ChatModel` | `stream(messages, *, max_tokens)` yields `ChatDelta` pieces and then one `ChatUsage` (prompt, completion and reasoning tokens, optional cost in micro-dollars). Cancellable. Raises `ChatModelError` | `FakeChatModel` (M4-01), `OpenRouterChatModel` (M4-03b). `build_chat_model` refuses the fake in production |
+| `ChatModel` | `stream(messages, *, max_tokens, tools=())` yields `ChatDelta` pieces and then one `ChatUsage` (prompt, completion and reasoning tokens, optional cost in micro-dollars). With tools (M6) it may end with one `ChatToolCalls` instead of text. Messages may carry `tool_calls` (assistant) or `tool_call_id` (role `tool`). Cancellable. Raises `ChatModelError` | `FakeChatModel` (M4-01), `OpenRouterChatModel` (M4-03b). `build_chat_model` refuses the fake in production |
 | `Retriever` | `retrieve(...)` returning `RetrievedChunk` rows, with the access filter in the same `WHERE` as the ordering | M4-02a |
 | `AiGate` | `check(session, identity)` returning a `GateDecision`, reading the state and the override | M4-04c |
 | `AiBudgetService` | `reserve_budget`, `reconcile_budget`, `refund_ai_question` | M4-04b |
 | `ChatStore` | `create_exchange`, `finish_message` for conversations, messages and citations, each write with its own short session | M4-04a |
+| `CostAllowanceService` | `admit_message`, `reserve_call`, `settle_call`, `snapshot` returning `AllowanceDecision` and `AllowanceSnapshot` (M6) | M6-04 |
 | `StreamAdmission` | `acquire(session, *, user_id)` returning an `AdmissionResult` (`lease_id` or a `refusal` of `user_busy` or `global_busy`), and `release(session, *, lease_id)` | `PostgresStreamAdmission` (M4-01) |
 
 ## Schema (migration `0005`)
@@ -127,3 +153,5 @@ The keys are in `config-and-deploy.md` and `.env.example`. Production refuses `K
 Done and tested: the schema, the models, the route stubs with guards, the OpenAPI shapes, the SSE schemas, the gate rule, the interfaces, the fakes, the settings with their validators, and the atomic admission.
 
 Implemented since: the chat stream route (M4-03c; `chat/stream.py`, tested in `apps/api/tests/test_m4_stream.py` with the scripted model and a controlled embedder: order of events, citation cleaning, not found, gate, busy, quota, budget, refunds, the 90 s cap from admission, first-token timeout, revalidation, Stop saved as aborted), the conversation store and the list, open, rename and delete routes with the one-query citation re-check (M4-04a; `chat/store.py`), the AI gate and the Admin setting routes (M4-04c), and the dollar budget, refund, usage events and `GET /v1/chat/status` (M4-04b; `knowserve_core/ai_budget.py`, `chat/status.py`), and the authorized retriever with the exact embedding-space match and the API query embedder (M4-02a; `knowserve_core/retrieval.py`, `chat/embedder.py`). The prompt builder, the citation parser and validator and the fixed localized not-found text (M4-03a; `chat/prompt.py`, `chat/citations.py`), and the OpenRouter chat model, a thin httpx streaming client behind `ChatModel` that `build_chat_model` builds when `KS_LLM_PROVIDER=openrouter` (M4-03b; `knowserve_core/chat_openrouter.py`, tested against a mock transport only, with no real provider call). Pending in later slices, each with its own test (not skipped or expected to fail, they do not exist yet): the real stream behavior and its security gates (M4-AC01, 02, 04, 08, 10 to 15, 26 to 29), the production-key start-up checks, the frontend catalog entries for the new codes, and the proxy test for the chat POST.
+
+Migration `0008` (M6, additive): a check constraint for `operational_settings` key `ai_chat_mode` (`pipeline`, `conversational_admins`, `conversational_all`) and the row seeded with `pipeline`. The allowance uses new `metric` values in `usage_counters`, so no table changes. Downgrade deletes the mode row and the new counter rows and drops the check.

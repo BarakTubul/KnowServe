@@ -10,12 +10,14 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from knowserve_core.chat_contract import (
     CONVERSATION_TITLE_MAX_CHARS,
     QUESTION_MAX_CHARS,
+    AiChatMode,
     AiChatState,
+    EffectiveChatMode,
     MessageRole,
     MessageStatus,
     StatusReason,
@@ -41,12 +43,20 @@ class ChatStreamRequest(BaseModel):
 
 class ChatStatusResponse(BaseModel):
     """Read only and consumes nothing (CHAT-17). ``remaining_today`` and ``limit`` are the caller's
-    own daily question counts."""
+    own daily question counts, which the pipeline design uses.
+
+    Since M6, ``mode`` says which design answers the caller's next message. In the conversational
+    design the limits are the daily cost allowance and the message cap (M6 decision 9):
+    ``allowance_percent_left`` (0 to 100, rounded down) and ``messages_left``. Both are ``null`` in
+    the pipeline design."""
 
     available: bool
     reason: StatusReason
     remaining_today: int = Field(ge=0)
     limit: int = Field(ge=0)
+    mode: EffectiveChatMode = "pipeline"
+    allowance_percent_left: int | None = Field(default=None, ge=0, le=100)
+    messages_left: int | None = Field(default=None, ge=0)
 
 
 class ConversationOut(BaseModel):
@@ -110,14 +120,27 @@ class ConversationRenameRequest(BaseModel):
 
 
 class AiChatSettingResponse(BaseModel):
-    """The three-state operational setting and the emergency override beside it (ADM-19)."""
+    """The three-state operational setting and the emergency override beside it (ADM-19), and
+    since M6 the chat mode (``mode``, ``mode_updated_at``)."""
 
     state: AiChatState
     emergency_override_active: bool
     updated_at: datetime | None = None
+    mode: AiChatMode = "pipeline"
+    mode_updated_at: datetime | None = None
 
 
 class AiChatSettingRequest(BaseModel):
+    """``state``, ``mode`` or both. Each one given is set and audited on its own; at least one is
+    required (422 otherwise)."""
+
     model_config = ConfigDict(extra="forbid")
 
-    state: AiChatState
+    state: AiChatState | None = None
+    mode: AiChatMode | None = None
+
+    @model_validator(mode="after")
+    def _something_to_set(self) -> AiChatSettingRequest:
+        if self.state is None and self.mode is None:
+            raise ValueError("give state, mode or both")
+        return self

@@ -17,7 +17,14 @@ from typing import Any
 
 import httpx
 
-from .chat_interfaces import ChatDelta, ChatModelError, ChatStreamItem, ChatUsage, PromptMessage
+from .chat_interfaces import (
+    ChatDelta,
+    ChatModelError,
+    ChatStreamItem,
+    ChatUsage,
+    PromptMessage,
+    ToolSpec,
+)
 
 logger = logging.getLogger("knowserve.chat_openrouter")
 
@@ -91,8 +98,16 @@ class OpenRouterChatModel:
         }
 
     def stream(
-        self, messages: Sequence[PromptMessage], *, max_tokens: int
+        self,
+        messages: Sequence[PromptMessage],
+        *,
+        max_tokens: int,
+        tools: Sequence[ToolSpec] = (),
     ) -> AsyncIterator[ChatStreamItem]:
+        if tools:
+            # The tool-calling request and the ChatToolCalls parsing are M6-03. The pipeline never
+            # passes tools, so this is unreachable until the conversational design is built.
+            raise NotImplementedError("tool calls are built in M6-03")
         return self._run(self.request_body(messages, max_tokens))
 
     async def _run(self, body: dict[str, Any]) -> AsyncIterator[ChatStreamItem]:

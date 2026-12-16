@@ -37,6 +37,78 @@ def parse_ai_chat_state(value: object) -> AiChatState:
     return "disabled"
 
 
+# --- Chat mode (M6, decisions 2 and 11; CHAT-20) ----------------------------------------------
+# How chat answers, next to the state that says who may chat. ``pipeline`` is the M4 design (one
+# search per message on the message text). ``conversational_admins`` gives Admins the model-driven
+# design with the ``search_documents`` tool and everyone else the pipeline; ``conversational_all``
+# gives it to everyone. Stored in ``operational_settings`` under ``ai_chat_mode``.
+AiChatMode = Literal["pipeline", "conversational_admins", "conversational_all"]
+AI_CHAT_MODES: tuple[AiChatMode, ...] = ("pipeline", "conversational_admins", "conversational_all")
+AI_CHAT_MODE_KEY = "ai_chat_mode"
+# A missing, unreadable or unknown value means the design every test of M4 and M5 covers.
+AI_CHAT_MODE_DEFAULT: AiChatMode = "pipeline"
+EffectiveChatMode = Literal["pipeline", "conversational"]
+
+
+def parse_ai_chat_mode(value: object) -> AiChatMode:
+    """The stored value as a mode, or ``pipeline`` for anything that is not exactly one of the
+    three names (no case folding, no trimming)."""
+    if value == "conversational_admins":
+        return "conversational_admins"
+    if value == "conversational_all":
+        return "conversational_all"
+    return "pipeline"
+
+
+def effective_chat_mode(mode: object, *, identity_kind: IdentityKind) -> EffectiveChatMode:
+    """Which design answers this identity's next message (M6-AC01, M6-AC02). No I/O."""
+    parsed = parse_ai_chat_mode(mode)
+    if parsed == "conversational_all":
+        return "conversational"
+    if parsed == "conversational_admins" and identity_kind == "admin":
+        return "conversational"
+    return "pipeline"
+
+
+# --- The search tool (M6 plan 7.2; CHAT-02, CHAT-04, CHAT-06 revised) --------------------------
+# The one tool the model may call. It takes only a query text: the department, the permissions, the
+# threshold and top_k come from the server session and settings, never from the model (CHAT-09).
+SEARCH_DOCUMENTS_TOOL = "search_documents"
+SEARCH_QUERY_MAX_CHARS = 500
+SEARCH_DOCUMENTS_PARAMETERS: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "query": {
+            "type": "string",
+            "description": "What to look for in the company documents, as a question or phrase.",
+            "minLength": 1,
+            "maxLength": SEARCH_QUERY_MAX_CHARS,
+        }
+    },
+    "required": ["query"],
+    "additionalProperties": False,
+}
+
+
+def parse_search_query(arguments: object) -> str | None:
+    """The query from a tool call's JSON arguments, or ``None`` when they are malformed (treated
+    as no search, plan section 8). Extra keys are ignored, never used: scope is server-side."""
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return None
+    if not isinstance(arguments, dict):
+        return None
+    query = arguments.get("query")
+    if not isinstance(query, str):
+        return None
+    query = query.strip()
+    if not query:
+        return None
+    return query[:SEARCH_QUERY_MAX_CHARS]
+
+
 # Why chat is or is not available, as the status route reports it (CHAT-17, CHAT-20).
 GateReason = Literal["ok", "ai_disabled", "admin_only", "emergency_override"]
 StatusReason = Literal[
@@ -47,6 +119,10 @@ StatusReason = Literal[
     "global_quota",
     "user_quota",
     "budget",
+    # The conversational design (M6 decision 9): the caller's daily cost allowance or the daily
+    # message cap is used up.
+    "user_allowance",
+    "message_cap",
 ]
 
 

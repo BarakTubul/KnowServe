@@ -4,6 +4,9 @@ Reads only and consumes nothing: no question is counted, no budget is reserved a
 taken. The reason follows the order the stream route checks things in (plan 7.1): the emergency
 override and the operational state first, then the global question quota, the user's quota and the
 dollar budget. ``remaining_today`` and ``limit`` are the caller's own daily question counts.
+
+Since M6 it also reports ``mode``, the design that answers the caller's next message. The allowance
+fields of the conversational design stay ``null`` until M6-04 fills them.
 """
 
 from __future__ import annotations
@@ -15,7 +18,8 @@ from knowserve_core.ai_budget import (
     ceiling_micro_usd,
     worst_case_micro_usd,
 )
-from knowserve_core.ai_settings import PostgresAiGate
+from knowserve_core.ai_settings import PostgresAiGate, read_ai_chat_mode
+from knowserve_core.chat_contract import effective_chat_mode
 from knowserve_core.clock import Clock
 from knowserve_core.identity import Identity
 from knowserve_core.quotas_pg import PostgresQuotaService
@@ -30,11 +34,16 @@ async def compute_chat_status(
     limit = PostgresQuotaService(settings, clock).user_limit(identity.kind)
     usage = await PostgresAiBudget(settings, clock).snapshot(session, user_id=identity.user_id)
     remaining = max(0, limit - usage.user_used)
+    mode = effective_chat_mode((await read_ai_chat_mode(session)).mode, identity_kind=identity.kind)
 
     decision = await PostgresAiGate(settings).check(session, identity)
     if not decision.allowed:
         return ChatStatusResponse(
-            available=False, reason=decision.reason, remaining_today=remaining, limit=limit
+            available=False,
+            reason=decision.reason,
+            remaining_today=remaining,
+            limit=limit,
+            mode=mode,
         )
     if usage.global_used >= settings.ai_global_daily_quota:
         reason = "global_quota"
@@ -44,11 +53,12 @@ async def compute_chat_status(
         reason = "budget"
     else:
         return ChatStatusResponse(
-            available=True, reason="ok", remaining_today=remaining, limit=limit
+            available=True, reason="ok", remaining_today=remaining, limit=limit, mode=mode
         )
     return ChatStatusResponse(
         available=False,
         reason=reason,  # type: ignore[arg-type]
         remaining_today=remaining,
         limit=limit,
+        mode=mode,
     )

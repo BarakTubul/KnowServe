@@ -29,6 +29,8 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .chat_contract import (
+    AI_CHAT_MODE_KEY,
+    AI_CHAT_MODES,
     AI_CHAT_STATE_KEY,
     AI_CHAT_STATES,
     CONVERSATION_TITLE_MAX_CHARS,
@@ -568,14 +570,19 @@ class AiUsageEvent(Base):
 
 
 class OperationalSetting(Base):
-    """Admin-changeable operational values (ADR 0016). Today one row: ``ai_chat_state``. The code
-    allow-lists the key. The check constraint allows only the three states for that key."""
+    """Admin-changeable operational values (ADR 0016). Two rows: ``ai_chat_state`` (who may chat)
+    and, since M6, ``ai_chat_mode`` (which design answers). The code allow-lists the keys; one
+    check constraint per key allows only its values."""
 
     __tablename__ = "operational_settings"
     __table_args__ = (
         CheckConstraint(
             f"key <> '{AI_CHAT_STATE_KEY}' OR " + _in_list("value", AI_CHAT_STATES),
             name="operational_settings_ai_chat_state",
+        ),
+        CheckConstraint(
+            f"key <> '{AI_CHAT_MODE_KEY}' OR " + _in_list("value", AI_CHAT_MODES),
+            name="operational_settings_ai_chat_mode",
         ),
     )
 

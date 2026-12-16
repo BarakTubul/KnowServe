@@ -179,6 +179,21 @@ class Settings(BaseSettings):
     chat_max_in_flight_global: int = Field(default=20, ge=1)
     chat_lease_grace_seconds: int = Field(default=30, ge=0)
 
+    # M6 conversational chat (docs/milestones/M6/plan.md, decisions 2, 9 and 10). Used only when
+    # the chat mode gives the caller the conversational design; the pipeline keeps the M4 values.
+    chat_conversational_history_messages: int = Field(default=10, ge=0)
+    chat_max_searches_per_answer: int = Field(default=2, ge=0, le=5)
+    # Worst-case prompt of one conversational model call: system prompt, 10 earlier answers and up
+    # to two searches of five chunks. Reserved before every call of the tool loop (M6-AC09).
+    chat_conversational_worst_case_input_tokens: int = Field(default=9000, ge=1)
+    # Daily cost allowance per user by role, in USD (decision 9, AUTH-36 revised). Example values,
+    # set from measured costs in M6-07. The global ceiling ai_daily_budget_usd still applies.
+    allowance_demo_daily_usd: float = Field(default=0.01, ge=0)
+    allowance_registered_daily_usd: float = Field(default=0.05, ge=0)
+    allowance_admin_daily_usd: float = Field(default=0.10, ge=0)
+    # Messages per user per UTC day in the conversational design: a spam guard, not a budget.
+    chat_daily_message_cap: int = Field(default=200, ge=1)
+
     # M5 lifecycle (docs/milestones/M5/plan.md, decisions 1 to 3). A deleted document can be
     # restored and a replaced revision rolled back for this many days; the nightly sweep then
     # removes them.

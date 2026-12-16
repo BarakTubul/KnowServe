@@ -1,6 +1,6 @@
 # M6 Conversational Chat: plan
 
-Status: **draft, waiting for Owner approval** (WF-16). The M6-00 decisions were taken with the Owner on 2026-12-16 and are recorded in section 12. On the same day the Owner split the old "M6 Evaluation and Production hardening" into two milestones: **M6 Conversational Chat** (this plan) and **M7 Evaluation and Release** (`../ROADMAP.md` section 8.2).
+Status: **approved by the Owner on 2026-12-16** ("Go"). Work happens on `claude/m6`. The M6-00 decisions were taken with the Owner on 2026-12-16 and are recorded in section 12. On the same day the Owner split the old "M6 Evaluation and Production hardening" into two milestones: **M6 Conversational Chat** (this plan) and **M7 Evaluation and Release** (`../ROADMAP.md` section 8.2).
 
 ## 1. Goal
 
@@ -268,12 +268,15 @@ Files more than one slice touches: `chat/stream.py` M6-03 only (M6-04 adds the a
 | Evaluation spend overruns | A separate key with a provider-enforced $15 limit and the runner's cap |
 | A request holding two pool connections | The one-connection CI job |
 
-## 17. Items to settle in M6-01
+## 17. Items settled in M6-01
 
-- The exact tool-call format OpenRouter returns for the chosen models, and whether the final answer streams after a tool call for every candidate.
-- Whether the quota API keeps the question count fields until M7 or replaces them at once.
-- The allowance counters: a new table or new keys in the existing quota counters.
-- The names of the new settings and their defaults.
+- **Allowance counters:** no new table. `usage_counters` takes two new `metric` values, `ai_message` (the message cap) and `ai_cost_micro_usd` (reserved plus spent millionths of a dollar, per user and UTC day). Migration `0008` only adds the mode's check constraint and seed row.
+- **Quota API:** `ChatStatusResponse` keeps `remaining_today` and `limit` for the pipeline and adds `mode`, `allowance_percent_left` and `messages_left` (null in the pipeline design and until M6-04); two new reasons, `user_allowance` and `message_cap`.
+- **Admin route:** `PUT /v1/admin/ai-chat` takes `state`, `mode` or both; a mode change is audited as `admin.ai_chat_mode.set`. No new route.
+- **Setting names and defaults:** `KS_CHAT_CONVERSATIONAL_HISTORY_MESSAGES` 10, `KS_CHAT_MAX_SEARCHES_PER_ANSWER` 2, `KS_CHAT_CONVERSATIONAL_WORST_CASE_INPUT_TOKENS` 9000, `KS_ALLOWANCE_DEMO_DAILY_USD` 0.01, `KS_ALLOWANCE_REGISTERED_DAILY_USD` 0.05, `KS_ALLOWANCE_ADMIN_DAILY_USD` 0.10, `KS_CHAT_DAILY_MESSAGE_CAP` 200.
+- **SSE:** no new event. `searching` stays the first event; `generating` comes once, when the final answer starts, and its `sources` may be 0 in the conversational design.
+- **Chat model:** `stream(messages, *, max_tokens, tools=())`; a stream may end with one `ChatToolCalls`; `PromptMessage` carries `tool_calls` or `tool_call_id`. `OpenRouterChatModel` refuses tools until M6-03.
+- **Still open, for M6-03:** the exact tool-call format OpenRouter returns for each candidate model, and whether the final answer streams after a tool call for all of them (checked in M6-07's first paid run).
 
 ## Related docs
 

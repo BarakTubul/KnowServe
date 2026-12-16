@@ -8,7 +8,7 @@ Measure retrieval and answer quality, and catch security regressions, reproducib
 ## Target requirements
 | ID | Requirement | Milestone |
 |---|---|---|
-| EVAL-01 | A hybrid golden dataset combines human-written and LLM-synthetic samples, and **every sample is human-verified**. Each sample has expected sources, pages, department and revision. Cases include negatives, partial, conflicting, multi-turn and prompt-injection. | M4 (seed) / M6 |
+| EVAL-01 | A hybrid golden dataset combines human-written and LLM-synthetic samples, and **every sample is human-verified**. Each sample has expected sources, pages, department and revision. Cases include negatives, partial, conflicting, multi-turn and prompt-injection. **M6 set (OPEN-35, decision 4):** an independent reviewer agent checks every answer key, and the Owner checks the whole held-out test set plus 20 sampled from the development and validation sets; the M4 set keeps its recorded three-step process. | M4 (seed) / M6 |
 | EVAL-02 | Retrieval metrics are computed at document and chunk level: Recall@K, Precision@K and MRR. References stay stable across re-chunking (for example by document, revision and page). | M4/M6 |
 | EVAL-03 | Answer and citation quality is judged by deterministic checks, an LLM judge and human calibration. | M6 |
 | EVAL-04 | Deterministic citation checks (existence and authorization, CHAT-11) are kept separate from semantic grounding. A citation that exists does not prove the claim is supported. | M4 |
