@@ -816,3 +816,29 @@ async def test_auth_14_every_unsafe_route_requires_csrf_except_the_session_creat
             f"{sorted(unsafe)} {route.path} lacks require_csrf"
         )
     assert checked >= 3  # logout, convert, revoke-all at minimum
+
+
+# --- M5-AC19: the provider display name is capped on every write path ---------------------------
+
+
+async def test_m5_ac19_sign_up_strips_and_caps_a_long_provider_name(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    response = await exchange(client, tok("uid-long", "long@example.test", name="  " + "N" * 200))
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "N" * 80
+    stored = await rows(engine, "SELECT display_name FROM users WHERE firebase_uid = 'uid-long'")
+    assert stored[0][0] == "N" * 80
+
+
+async def test_m5_ac19_convert_caps_a_long_provider_name(
+    client: httpx.AsyncClient, engine: AsyncEngine, demo
+) -> None:
+    user, handle, _ = demo
+    response = await convert(
+        client, handle, tok("uid-demo", "conv@example.test", name="M" * 120 + "   ")
+    )
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "M" * 80
+    stored = await rows(engine, "SELECT display_name FROM users WHERE id = :id", id=user.id)
+    assert stored[0][0] == "M" * 80

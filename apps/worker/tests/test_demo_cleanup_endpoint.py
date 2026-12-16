@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from test_worker_service import NEXT, PUBLIC_URL, make_settings, sign
 
 from knowserve_core.clock import FakeClock
+from knowserve_core.lifecycle_contract import LIFECYCLE_SWEEP_PATH
 from knowserve_core.qstash import FakePublisher
 from knowserve_worker.app import create_app
 
@@ -213,14 +214,48 @@ async def test_sec14_cleanup_failure_is_not_acknowledged_so_qstash_retries(
             await conn.execute(text("DROP TABLE tmp_endpoint_blocker"))
 
 
-async def test_sec14_only_one_maintenance_route_exists(
+async def test_sec14_only_the_two_maintenance_routes_exist(
     engine: AsyncEngine, database_url: str, clock: FakeClock
 ) -> None:
+    """The Demo cleanup and, from M5, the lifecycle sweep; nothing else bypasses the job row."""
     app = create_app(
         settings=make_settings(database_url), engine=engine, publisher=FakePublisher(), handlers={}
     )
     paths = set(app.openapi()["paths"])
-    assert {p for p in paths if "maintenance" in p} == {PATH}
+    assert {p for p in paths if "maintenance" in p} == {PATH, LIFECYCLE_SWEEP_PATH}
+
+
+async def test_m5_ing20_a_cleanup_signature_does_not_open_the_lifecycle_sweep(
+    engine: AsyncEngine, database_url: str, clock: FakeClock
+) -> None:
+    """The destination is bound per path (M5-01): a delivery signed for the Demo cleanup is
+    rejected by the sweep route, and an unsigned call is too."""
+    async with client_for(engine, database_url, clock) as c:
+        unsigned = await c.post(LIFECYCLE_SWEEP_PATH)
+        replayed = await c.post(LIFECYCLE_SWEEP_PATH, headers=signed())
+    assert unsigned.status_code == 401 and replayed.status_code == 401
+    assert replayed.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+async def test_m5_ing20_a_signed_sweep_delivery_runs_the_sweep(
+    engine: AsyncEngine, database_url: str, clock: FakeClock
+) -> None:
+    """A correctly signed delivery runs the sweep (M5-03); with nothing to remove it answers the
+    all-zero counts. The sweep itself is tested in ``test_m5_lifecycle_sweep.py``."""
+    sweep_url = PUBLIC_URL + LIFECYCLE_SWEEP_PATH
+    async with client_for(engine, database_url, clock) as c:
+        response = await c.post(
+            LIFECYCLE_SWEEP_PATH, headers={"Upstash-Signature": sign(b"", sub=sweep_url)}
+        )
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "documents_removed": 0,
+        "revisions_removed": 0,
+        "objects_removed": 0,
+        "chunks_removed": 0,
+        "items_failed": 0,
+        "more_pending": False,
+    }
 
 
 async def test_sec14_unset_destination_url_fails_closed(

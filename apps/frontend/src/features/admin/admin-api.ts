@@ -14,6 +14,9 @@ export type ImportPreview = components['schemas']['ImportPreviewResponse'];
 export type ImportEntryPreview = components['schemas']['ImportEntryPreview'];
 export type ImportConfirmation = components['schemas']['ImportConfirmResponse'];
 export type ImportEntryResult = components['schemas']['ImportEntryResult'];
+export type PreviousRevision = components['schemas']['PreviousRevisionOut'];
+export type DeletedDocument = components['schemas']['DeletedDocumentOut'];
+export type DeletedDocumentList = components['schemas']['DeletedDocumentList'];
 
 export const ADMIN_PAGE_SIZE = 20;
 
@@ -71,6 +74,45 @@ export function deleteAdminDocument(
   );
 }
 
+/** `GET /v1/admin/documents/deleted` (M5-03): soft-deleted documents still inside the grace period. */
+export function listDeletedDocuments(
+  client: ApiClient = createApiClient(),
+): Promise<DeletedDocumentList> {
+  // The server's maximum page; more than 100 documents deleted within 7 days is not expected.
+  return call<DeletedDocumentList>(() =>
+    client.GET('/v1/admin/documents/deleted', { params: { query: { limit: 100 } } }),
+  );
+}
+
+/** `POST .../restore` (M5-03): undo a delete within the grace period; same id, access and revision. */
+export function restoreAdminDocument(
+  documentId: string,
+  client: ApiClient = createApiClient(),
+): Promise<AdminDocument> {
+  return call<AdminDocument>(() =>
+    client.POST('/v1/admin/documents/{document_id}/restore', {
+      params: { path: { document_id: documentId } },
+    }),
+  );
+}
+
+/**
+ * `POST .../rollback` (M5-02): make the named previous revision current again. The body names the
+ * revision the Admin saw, so a stale or repeated request is refused with `ROLLBACK_NOT_AVAILABLE`.
+ */
+export function rollbackAdminDocument(
+  documentId: string,
+  revisionId: string,
+  client: ApiClient = createApiClient(),
+): Promise<AdminDocument> {
+  return call<AdminDocument>(() =>
+    client.POST('/v1/admin/documents/{document_id}/rollback', {
+      params: { path: { document_id: documentId } },
+      body: { revision_id: revisionId },
+    }),
+  );
+}
+
 /** `POST .../retry` (ADM-16). No body and no idempotency key; the server re-checks the precondition. */
 export function retryAdminDocument(
   documentId: string,
@@ -110,7 +152,10 @@ export function uploadDocument(
   );
 }
 
-/** `POST .../replace` (ADM-18): a new file for a failed document. Same idempotency rules as upload. */
+/**
+ * `POST .../replace`: a new file for a failed document (ADM-18) or a new version of a ready one (ADM-15,
+ * M5). Same idempotency rules as upload.
+ */
 export function replaceDocumentFile(
   documentId: string,
   file: File,

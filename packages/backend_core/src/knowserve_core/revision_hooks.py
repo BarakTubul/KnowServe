@@ -37,8 +37,12 @@ _REQUEUE = text(
 async def mark_revision_failed(
     session: AsyncSession, job_id: uuid.UUID, failure_code: FailureCode
 ) -> None:
-    """Set the job's revision to ``failed`` with the stable reason code (never a ``ready`` one)."""
-    await session.execute(_FAIL, {"job_id": job_id, "code": failure_code.value})
+    """Set the job's revision to ``failed`` with the stable reason code (never a ``ready`` one).
+
+    ``failure_reason`` only ever holds a ``FailureCode`` value (M5-AC18): anything else raises
+    ``ValueError`` here, before the write, instead of storing free text."""
+    code = FailureCode(failure_code)
+    await session.execute(_FAIL, {"job_id": job_id, "code": code.value})
 
 
 async def requeue_revision(session: AsyncSession, job_id: uuid.UUID) -> None:

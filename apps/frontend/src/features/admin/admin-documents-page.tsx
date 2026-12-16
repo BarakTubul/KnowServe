@@ -15,6 +15,8 @@ import { STATUS_LABEL, adminText } from './admin-text';
 import { DeleteDialog } from './delete-dialog';
 import { DocumentRow } from './document-row';
 import { ImportPanel } from './import/import-panel';
+import { RecentlyDeleted } from './recently-deleted';
+import { RollbackDialog } from './rollback-dialog';
 import { ReplaceDialog } from './upload/replace-dialog';
 import { UploadForm } from './upload/upload-form';
 import { uploadText } from './upload/upload-text';
@@ -40,6 +42,7 @@ export function AdminDocumentsPage() {
   const [editing, setEditing] = useState<AdminDocument | null>(null);
   const [deleting, setDeleting] = useState<AdminDocument | null>(null);
   const [replacing, setReplacing] = useState<AdminDocument | null>(null);
+  const [rollingBack, setRollingBack] = useState<AdminDocument | null>(null);
   const [panel, setPanel] = useState<'upload' | 'import' | null>(null);
   const q = useDebounced(search.trim(), SEARCH_DEBOUNCE_MS);
 
@@ -134,6 +137,7 @@ export function AdminDocumentsPage() {
               onEditAccess={setEditing}
               onDelete={setDeleting}
               onReplace={setReplacing}
+              onRollback={setRollingBack}
             />
           ))}
         </ul>
@@ -149,8 +153,17 @@ export function AdminDocumentsPage() {
         </Button>
       )}
 
+      <RecentlyDeleted />
+
       {editing && <AccessEditor document={editing} onClose={() => setEditing(null)} />}
       {replacing && <ReplaceDialog document={replacing} onClose={() => setReplacing(null)} />}
+      {rollingBack?.previous_revision && (
+        <RollbackDialog
+          document={rollingBack}
+          previous={rollingBack.previous_revision}
+          onClose={() => setRollingBack(null)}
+        />
+      )}
       {deleting && <DeleteDialog document={deleting} onClose={() => setDeleting(null)} />}
     </main>
   );

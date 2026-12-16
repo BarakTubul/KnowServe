@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from knowserve_core import audit
 from knowserve_core.firebase_tokens import VerifiedToken
 from knowserve_core.identity import Identity
+from knowserve_core.lifecycle_contract import cap_display_name
 from knowserve_core.models import Department, User
 from knowserve_core.web import AppError
 
@@ -63,7 +64,9 @@ async def create_registered(
     db: AsyncSession, uid: str, email: str, name: str | None
 ) -> User | None:
     """Insert a registered user. ``None`` if the uid or the email was taken concurrently."""
-    user = User(firebase_uid=uid, kind="registered", email=email, display_name=name)
+    user = User(
+        firebase_uid=uid, kind="registered", email=email, display_name=cap_display_name(name)
+    )
     try:
         async with db.begin_nested():
             db.add(user)
@@ -89,8 +92,9 @@ async def convert_locked_demo_user(
         "converted_at": now,
         "updated_at": now,
     }
-    if name and not user.display_name:
-        values["display_name"] = name
+    capped = cap_display_name(name)
+    if capped and not user.display_name:
+        values["display_name"] = capped
     try:
         async with db.begin_nested():
             result = await db.execute(

@@ -144,6 +144,8 @@ class AdminErrorCode(StrEnum):
     # State and limits (ADM-16, ADM-18, ADM-13, OPEN-31 D1, D14)
     DOCUMENT_NOT_REPLACEABLE = "DOCUMENT_NOT_REPLACEABLE"
     DOCUMENT_NOT_RETRYABLE = "DOCUMENT_NOT_RETRYABLE"
+    # M5 rollback (ADM-15, decision 3)
+    ROLLBACK_NOT_AVAILABLE = "ROLLBACK_NOT_AVAILABLE"
     IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED"
     UPLOAD_BACKLOG_FULL = "UPLOAD_BACKLOG_FULL"
     DAILY_UPLOAD_LIMIT = "DAILY_UPLOAD_LIMIT"
@@ -201,10 +203,13 @@ ADMIN_ERRORS: dict[AdminErrorCode, ErrorSpec] = {
         422, "The manifest lists a file that is not in the ZIP."
     ),
     AdminErrorCode.DOCUMENT_NOT_REPLACEABLE: ErrorSpec(
-        409, "Only a document that failed to process can have its file replaced."
+        409, "This document cannot be replaced while another version is still processing."
     ),
     AdminErrorCode.DOCUMENT_NOT_RETRYABLE: ErrorSpec(
         409, "This document cannot be retried right now."
+    ),
+    AdminErrorCode.ROLLBACK_NOT_AVAILABLE: ErrorSpec(
+        409, "The previous version is no longer available to restore."
     ),
     AdminErrorCode.IDEMPOTENCY_KEY_REUSED: ErrorSpec(
         409, "This request was already used with different content. Start the upload again."

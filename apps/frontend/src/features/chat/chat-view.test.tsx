@@ -211,6 +211,91 @@ describe('FE-CHAT-03 streaming render and FE-CHAT-11 citations', () => {
   });
 });
 
+describe('FE-CHAT-11 and M5-AC13 a citation to an earlier version', () => {
+  const earlier = {
+    label: 'S2',
+    available: true,
+    earlier_version: true,
+    document_id: DOC2,
+    page: null,
+    title: 'Travel policy',
+  };
+
+  it('m5_ac13_an_earlier_version_citation_links_to_the_document_without_a_page_or_quote', async () => {
+    mockApi({
+      ...base,
+      ...history([
+        historyMessage({
+          content: 'The saved answer text stays [S1] [S2].',
+          citations: [
+            { label: 'S1', available: true, document_id: DOC1, page: 4, title: 'Leave policy' },
+            earlier,
+          ],
+        }),
+      ]),
+    });
+    const { user } = renderApp(`/chat/${CONV}`);
+    expect(
+      await screen.findByText(/The saved answer text stays \[S1\] \[S2\]\./),
+    ).toBeInTheDocument();
+    const current = screen.getByTestId('chat-citation');
+    expect(current).toHaveAttribute('href', `/documents/${DOC1}?page=4`);
+    const old = screen.getByTestId('chat-citation-earlier');
+    expect(old).toHaveTextContent('S2: Travel policy (from an earlier version)');
+    expect(old).toHaveAttribute('href', `/documents/${DOC2}`);
+    expect(old).not.toHaveTextContent(/page/i);
+    expect(screen.queryByTestId('chat-citation-unavailable')).toBeNull();
+    await user.click(old);
+    expect(screen.getByTestId('location')).toHaveTextContent(`/documents/${DOC2}`);
+  });
+
+  it('m5_ac13_an_earlier_version_citation_even_with_a_page_never_gets_a_page_target', async () => {
+    mockApi({
+      ...base,
+      ...history([historyMessage({ content: 'Answer', citations: [{ ...earlier, page: 7 }] })]),
+    });
+    renderApp(`/chat/${CONV}`);
+    await screen.findByText('Answer');
+    expect(screen.getByTestId('chat-citation-earlier')).toHaveAttribute(
+      'href',
+      `/documents/${DOC2}`,
+    );
+  });
+
+  it('m5_ac13_the_earlier_version_label_is_in_hebrew', async () => {
+    localStorage.setItem('knowserve.locale', 'he');
+    mockApi({
+      ...base,
+      ...history([historyMessage({ content: 'Answer', citations: [earlier] })]),
+    });
+    renderApp(`/chat/${CONV}`);
+    await screen.findByText('Answer');
+    expect(screen.getByTestId('chat-citation-earlier')).toHaveTextContent(
+      'S2: Travel policy (מגרסה קודמת)',
+    );
+  });
+
+  it('m5_ac13_a_deleted_document_stays_unavailable_even_if_marked_earlier_version', async () => {
+    mockApi({
+      ...base,
+      ...history([
+        historyMessage({
+          content: 'Answer',
+          citations: [
+            { ...earlier, available: false, document_id: null, title: null, earlier_version: true },
+          ],
+        }),
+      ]),
+    });
+    renderApp(`/chat/${CONV}`);
+    await screen.findByText('Answer');
+    expect(screen.queryByTestId('chat-citation-earlier')).toBeNull();
+    expect(screen.getByTestId('chat-citation-unavailable')).toHaveTextContent(
+      'Source no longer available',
+    );
+  });
+});
+
 describe('FE-CHAT-05 markdown without raw HTML', () => {
   it('fe_chat_05_bold_renders_and_a_script_neither_renders_nor_runs', async () => {
     (window as unknown as Record<string, unknown>)['__pwned'] = undefined;

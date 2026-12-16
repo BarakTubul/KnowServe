@@ -206,3 +206,51 @@ describe('dashboard entry', () => {
     expect(await screen.findByTestId('library-page')).toBeInTheDocument();
   });
 });
+
+describe('M5-AC17 shared-department note (decision 5)', () => {
+  it('m5_ac17_a_document_owned_by_another_department_says_it_is_shared_and_an_own_one_says_nothing', async () => {
+    mockApi({ ...base, [DOCS]: () => page([doc(1, A), doc(2, B)]) });
+    renderApp('/documents');
+    const own = await screen.findByRole('link', { name: /Handbook 1/ });
+    const shared = screen.getByRole('link', { name: /Handbook 2/ });
+    expect(within(own).queryByTestId('library-shared-note')).toBeNull();
+    expect(within(shared).getByTestId('library-shared-note')).toHaveTextContent(
+      `Shared with your department (owned by ${B.name})`,
+    );
+  });
+
+  it('m5_ac17_the_note_is_in_hebrew_and_still_absent_for_an_own_document', async () => {
+    localStorage.setItem('knowserve.locale', 'he');
+    mockApi({ ...base, [DOCS]: () => page([doc(1, A), doc(2, B)]) });
+    renderApp('/documents');
+    const own = await screen.findByRole('link', { name: /Handbook 1/ });
+    const shared = screen.getByRole('link', { name: /Handbook 2/ });
+    expect(within(own).queryByTestId('library-shared-note')).toBeNull();
+    expect(within(shared).getByTestId('library-shared-note')).toHaveTextContent(
+      CATALOGS.he.sharedFrom(B.name),
+    );
+    expect(CATALOGS.he.sharedFrom(B.name)).toContain('משותף עם המחלקה');
+    expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('m5_ac17_the_note_follows_a_department_switch', async () => {
+    let current = A;
+    mockApi({
+      ...base,
+      [SET_DEPARTMENT]: () => {
+        current = B;
+        return jsonResponse(200, makeIdentity({ active_department: B }));
+      },
+      [DOCS]: () => page([doc(2, B)]),
+    });
+    const { user } = renderApp('/documents');
+    const link = await screen.findByRole('link', { name: /Handbook 2/ });
+    expect(within(link).getByTestId('library-shared-note')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Change department' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: B.name }));
+    await waitFor(() => expect(current).toBe(B));
+    await waitFor(() => expect(screen.queryByTestId('library-shared-note')).toBeNull());
+    expect(screen.getByRole('link', { name: /Handbook 2/ })).toBeInTheDocument();
+  });
+});

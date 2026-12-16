@@ -178,6 +178,13 @@ class Settings(BaseSettings):
     # limit is an initial value, not a verified capacity. A lease lasts the stream cap plus grace.
     chat_max_in_flight_global: int = Field(default=20, ge=1)
     chat_lease_grace_seconds: int = Field(default=30, ge=0)
+
+    # M5 lifecycle (docs/milestones/M5/plan.md, decisions 1 to 3). A deleted document can be
+    # restored and a replaced revision rolled back for this many days; the nightly sweep then
+    # removes them.
+    lifecycle_grace_days: int = Field(default=7, ge=1, le=90)
+    # Items (documents or revisions) the sweep removes per run; the rest wait for the next night.
+    lifecycle_sweep_batch: int = Field(default=50, ge=1, le=500)
     # ADR 0014 (accepted 2026-12-08). 0.30 is the Owner-approved M4 value, not claimed optimal;
     # the final values are M6 (OPEN-03).
     retrieval_top_k: int = Field(default=5, ge=1)

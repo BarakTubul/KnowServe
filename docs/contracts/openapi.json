@@ -53,6 +53,7 @@
         "type": "object"
       },
       "AdminDocumentOut": {
+        "description": "The top-level status fields describe the latest revision. ``current_revision_id`` is the\nrevision users see; during a replacement it is the previous ready one (M5).",
         "properties": {
           "allowed_departments": {
             "items": {
@@ -69,10 +70,27 @@
             "title": "Can Retry",
             "type": "boolean"
           },
+          "can_rollback": {
+            "default": false,
+            "title": "Can Rollback",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "current_revision_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Revision Id"
           },
           "delivery_state": {
             "anyOf": [
@@ -158,6 +176,16 @@
               }
             ],
             "title": "Phase"
+          },
+          "previous_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousRevisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revision_id": {
             "format": "uuid",
@@ -280,6 +308,7 @@
           "MANIFEST_FILE_MISSING",
           "DOCUMENT_NOT_REPLACEABLE",
           "DOCUMENT_NOT_RETRYABLE",
+          "ROLLBACK_NOT_AVAILABLE",
           "IDEMPOTENCY_KEY_REUSED",
           "UPLOAD_BACKLOG_FULL",
           "DAILY_UPLOAD_LIMIT",
@@ -520,7 +549,7 @@
         "type": "object"
       },
       "ConversationCitationOut": {
-        "description": "A citation of a saved answer, re-checked on every read (CHAT-13, M4-AC15). When access was\nlost, ``available`` is false and every other field is null: no link, page, title or content.",
+        "description": "A citation of a saved answer, re-checked on every read (CHAT-13, M4-AC15). When access was\nlost, ``available`` is false and every other field is null: no link, page, title or content.\n\nM5 (CHAT-15, decision 3): when the document is still visible but the cited revision is no longer\nits current one (it was replaced), ``earlier_version`` is true, ``document_id`` and ``title``\npoint at the current document, and ``page`` is null: the page of the old revision may say\nsomething else now.",
         "properties": {
           "available": {
             "title": "Available",
@@ -537,6 +566,11 @@
               }
             ],
             "title": "Document Id"
+          },
+          "earlier_version": {
+            "default": false,
+            "title": "Earlier Version",
+            "type": "boolean"
           },
           "label": {
             "pattern": "^S[1-9][0-9]*$",
@@ -767,6 +801,64 @@
           "title"
         ],
         "title": "ConversationRenameRequest",
+        "type": "object"
+      },
+      "DeletedDocumentList": {
+        "description": "Newest deletion first. At most ``limit`` items; the grace period keeps the list short.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeletedDocumentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DeletedDocumentList",
+        "type": "object"
+      },
+      "DeletedDocumentOut": {
+        "description": "A soft-deleted document still inside the grace period (M5 decision 1).",
+        "properties": {
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "owner_department": {
+            "$ref": "#/components/schemas/DepartmentOut"
+          },
+          "purge_after": {
+            "format": "date-time",
+            "title": "Purge After",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "filename",
+          "owner_department",
+          "deleted_at",
+          "purge_after"
+        ],
+        "title": "DeletedDocumentOut",
         "type": "object"
       },
       "DepartmentOut": {
@@ -1323,6 +1415,45 @@
         "title": "LiveResponse",
         "type": "object"
       },
+      "PreviousRevisionOut": {
+        "description": "The ready revision a replacement took over, kept for rollback until ``rollback_until``\n(ADM-15, M5 decision 3).",
+        "properties": {
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready At"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "rollback_until": {
+            "format": "date-time",
+            "title": "Rollback Until",
+            "type": "string"
+          },
+          "superseded_at": {
+            "format": "date-time",
+            "title": "Superseded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_id",
+          "superseded_at",
+          "rollback_until"
+        ],
+        "title": "PreviousRevisionOut",
+        "type": "object"
+      },
       "ReadyResponse": {
         "properties": {
           "status": {
@@ -1348,6 +1479,22 @@
           "revoked"
         ],
         "title": "RevokeAllResponse",
+        "type": "object"
+      },
+      "RollbackRequest": {
+        "additionalProperties": false,
+        "description": "Rollback names the revision it expects to restore, so a repeated or stale request cannot\nflip the document back and forth (M5-AC04, M5-AC05).",
+        "properties": {
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_id"
+        ],
+        "title": "RollbackRequest",
         "type": "object"
       },
       "SetDepartmentRequest": {
@@ -1837,9 +1984,76 @@
         ]
       }
     },
+    "/v1/admin/documents/deleted": {
+      "get": {
+        "description": "Soft-deleted documents still restorable (M5-03).",
+        "operationId": "admin_list_deleted_documents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedDocumentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Admin List Deleted Documents",
+        "tags": [
+          "admin",
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/documents/{document_id}": {
       "delete": {
-        "description": "Soft delete only (ADM-08, OPEN-31 D7): ``deleted_at`` is set and nothing else changes.\n\nNo row is removed, no job is created, objects and chunks stay until M5. ``deleted_at`` keeps\nthe first value, so a repeated DELETE changes nothing and writes no second audit row; it\nanswers 404 like any deleted id (Q7).",
+        "description": "Soft delete (ADM-08, LIFE-06): ``deleted_at`` is set and nothing else changes.\n\nThe document is hidden from every user path at once. It can be restored for\n``KS_LIFECYCLE_GRACE_DAYS`` (``lifecycle.py``); after that the nightly lifecycle sweep removes\nits objects, chunks, revisions, access rows and the document row\n(``knowserve_core.lifecycle_sweep``). No job is created here. ``deleted_at`` keeps the first\nvalue, so a repeated DELETE changes nothing and writes no second audit row; it answers 404\nlike any deleted id (Q7).",
         "operationId": "delete_document",
         "parameters": [
           {
@@ -2137,7 +2351,7 @@
     },
     "/v1/admin/documents/{document_id}/replace": {
       "post": {
-        "description": "Replace the file of a document with no current revision whose latest revision failed\n(ADM-18). 409 ``DOCUMENT_NOT_REPLACEABLE`` for any other state. The rules are in\n``replace.py``.",
+        "description": "Replace the file of a document. Accepted for a failed document with no current revision\n(ADM-18), and for a ready document with nothing queued or processing (ADM-15): the current\nversion stays served until the new one is processed. 409 ``DOCUMENT_NOT_REPLACEABLE`` for any\nother state. The rules are in ``replace.py``.",
         "operationId": "replace_failed_document",
         "parameters": [
           {
@@ -2269,6 +2483,80 @@
         ]
       }
     },
+    "/v1/admin/documents/{document_id}/restore": {
+      "post": {
+        "description": "Undo a delete within the grace period (M5-03). Audited as ``admin.document.restored``.",
+        "operationId": "admin_restore_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Restore Document",
+        "tags": [
+          "admin",
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/documents/{document_id}/retry": {
       "post": {
         "description": "Manual retry (ADM-16). 409 ``DOCUMENT_NOT_RETRYABLE`` for a ready revision, a done job or a\njob with an active lease.\n\nThe retry itself is ``job_recovery.retry_job``: it republishes a lost outbox row or requeues\nthe same job, never creates a second job, and repeats every guard inside the UPDATE that\nperforms it, so of two concurrent retries one wins and the other gets 409.",
@@ -2347,6 +2635,100 @@
           }
         },
         "summary": "Retry Document",
+        "tags": [
+          "admin",
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/documents/{document_id}/rollback": {
+      "post": {
+        "description": "Make the previous revision current again (M5-02).",
+        "operationId": "admin_rollback_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Admin Rollback Document",
         "tags": [
           "admin",
           "admin"

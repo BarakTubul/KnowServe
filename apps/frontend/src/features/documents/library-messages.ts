@@ -21,6 +21,8 @@ export interface LibraryCatalog {
   loadingMore: string;
   ownerDepartment: (name: string) => string;
   pages: (count: number) => string;
+  /** Decision 5 (M5-AC17): a document shared from another department is not a permission error. */
+  sharedFrom: (owner: string) => string;
   errors: Record<string, string> & { generic: string };
 }
 
@@ -40,6 +42,7 @@ const en: LibraryCatalog = {
   loadingMore: 'Loading...',
   ownerDepartment: (name) => `Owner department: ${name}`,
   pages: (count) => `${count} page${count === 1 ? '' : 's'}`,
+  sharedFrom: (owner) => `Shared with your department (owned by ${owner})`,
   errors: {
     generic: 'We could not load the documents. Please try again.',
     NETWORK_ERROR: 'We could not reach the server. Check your connection and try again.',
@@ -67,6 +70,7 @@ const he: LibraryCatalog = {
   loadingMore: 'טוענים…',
   ownerDepartment: (name) => `המחלקה שמחזיקה במסמך: ${name}`,
   pages: (count) => (count === 1 ? 'עמוד אחד' : `${count} עמודים`),
+  sharedFrom: (owner) => `משותף עם המחלקה שלכם (בבעלות ${owner})`,
   errors: {
     generic: 'לא הצלחנו לטעון את המסמכים. אפשר לנסות שוב.',
     NETWORK_ERROR: 'לא הצלחנו להתחבר לשרת. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.',

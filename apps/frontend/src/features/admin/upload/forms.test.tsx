@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ADMIN_CONFIRM,
   ADMIN_CREATE,
+  ADMIN_DELETED,
   ADMIN_LIST,
   ADMIN_PREVIEW,
   DEPARTMENTS,
@@ -10,6 +11,7 @@ import {
   ME,
   adminDocKey,
   adminPage,
+  deletedPage,
   departmentsOk,
   errorResponse,
   jsonResponse,
@@ -27,6 +29,7 @@ if (!A || !B || !C) throw new Error('fixture needs departments');
 const base = {
   [ME]: () => jsonResponse(200, makeAdminIdentity({ active_department: A })),
   [DEPARTMENTS_LIST]: departmentsOk,
+  [ADMIN_DELETED]: () => deletedPage([]),
 };
 
 function pdf(name = 'leave.pdf', size = 64) {

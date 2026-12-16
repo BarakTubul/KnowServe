@@ -66,10 +66,16 @@ class ConversationListResponse(BaseModel):
 
 class ConversationCitationOut(BaseModel):
     """A citation of a saved answer, re-checked on every read (CHAT-13, M4-AC15). When access was
-    lost, ``available`` is false and every other field is null: no link, page, title or content."""
+    lost, ``available`` is false and every other field is null: no link, page, title or content.
+
+    M5 (CHAT-15, decision 3): when the document is still visible but the cited revision is no longer
+    its current one (it was replaced), ``earlier_version`` is true, ``document_id`` and ``title``
+    point at the current document, and ``page`` is null: the page of the old revision may say
+    something else now."""
 
     label: str = Field(pattern=r"^S[1-9][0-9]*$")
     available: bool
+    earlier_version: bool = False
     document_id: uuid.UUID | None = None
     page: int | None = Field(default=None, ge=1)
     title: str | None = None

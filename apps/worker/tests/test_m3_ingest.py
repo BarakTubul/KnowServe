@@ -311,20 +311,31 @@ async def test_ing09_missing_object_is_terminal_without_retries(h: Harness) -> N
 async def test_ing17_a_different_current_revision_keeps_its_pointer_and_logs_it(
     h: Harness, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # M5-02: the promotion is a compare-and-swap on the revision that was current when the attempt
+    # started. Another revision becoming current while it runs makes this attempt lose: nothing
+    # is written and the pointer stays (the M5 cases are in test_m5_promotion.py).
     doc_id, rev_id, job_id = await h.make(pdf_two_pages())
     other = uuid.uuid4()
-    await h.sql(
-        "INSERT INTO document_revisions (id, document_id, storage_key, status, page_count, "
-        "ready_at, size_bytes, "
-        "content_type) VALUES (:o, :d, 'k', 'ready', 1, now(), 1, 'application/pdf')",
-        o=other,
-        d=doc_id,
-    )
-    await h.sql("UPDATE documents SET current_revision_id = :o WHERE id = :d", o=other, d=doc_id)
+
+    async def another_promotion() -> None:
+        await h.sql(
+            "INSERT INTO document_revisions (id, document_id, storage_key, status, page_count, "
+            "ready_at, size_bytes, "
+            "content_type) VALUES (:o, :d, 'k', 'ready', 1, now(), 1, 'application/pdf')",
+            o=other,
+            d=doc_id,
+        )
+        await h.sql(
+            "UPDATE documents SET current_revision_id = :o WHERE id = :d", o=other, d=doc_id
+        )
+
+    h.provider.on_embed = another_promotion
     async with h.client(h.app()) as c:
         await h.deliver(c, job_id)
     doc = await h.one("SELECT current_revision_id FROM documents WHERE id = :d", d=doc_id)
     assert doc.current_revision_id == other
+    assert await h.chunks(rev_id) == []
+    assert (await h.revision(rev_id)).status == "failed"
     assert "current revision left unchanged" in capsys.readouterr().out
 
 

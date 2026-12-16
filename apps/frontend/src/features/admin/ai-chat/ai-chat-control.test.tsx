@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
+  ADMIN_DELETED,
   ADMIN_LIST,
   DEPARTMENTS_LIST,
   ME,
   adminPage,
+  deletedPage,
   departmentsOk,
   errorResponse,
   jsonResponse,
@@ -35,6 +37,7 @@ function admin(initial: State, override = false) {
     [ME]: () => jsonResponse(200, makeAdminIdentity({ active_department: null })),
     [DEPARTMENTS_LIST]: departmentsOk,
     [ADMIN_LIST]: () => adminPage([]),
+    [ADMIN_DELETED]: () => deletedPage([]),
     [GET]: () => setting(state, override),
     [PUT]: async (request) => {
       state = ((await request.json()) as { state: State }).state;

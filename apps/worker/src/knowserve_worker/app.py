@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from knowserve_core import demo_cleanup, request_context
+from knowserve_core import demo_cleanup, lifecycle_sweep, request_context
 from knowserve_core.clock import Clock, SystemClock
 from knowserve_core.db import check_database, create_engine, create_session_factory
 from knowserve_core.embeddings import EmbeddingProvider, build_embedding_provider
@@ -33,12 +33,14 @@ from knowserve_core.job_claims import (
     claim_job,
     complete_job,
     fail_job,
+    job_error,
     release_job,
     renew_lease,
 )
 from knowserve_core.job_fencing import LostClaimError, assert_claimed, fenced_session
 from knowserve_core.job_hooks import NonRetryableJobError, RetryableJobError, TerminalFailureHook
 from knowserve_core.jobs import MANUAL_RETRY_MARKER
+from knowserve_core.lifecycle_contract import LIFECYCLE_SWEEP_PATH
 from knowserve_core.logging import configure_logging
 from knowserve_core.object_store import ObjectStore, R2Config, build_object_store
 from knowserve_core.oidc import OidcVerifier, google_oidc_verifier
@@ -150,8 +152,9 @@ async def _read_capped_body(request: Request) -> bytes | None:
 
 
 def _build_object_store(settings: Settings) -> ObjectStore:
-    """The Worker only reads: in production its R2 token is read-only (OPEN-31 D6) and no code
-    path here deletes or writes."""
+    """Ingestion only reads. The one path that deletes is the M5 lifecycle sweep, so the Worker's
+    R2 token needs delete permission from M5 on (an Owner check, plan section 12.2); no path here
+    writes."""
     key_id = settings.r2_access_key_id
     secret = settings.r2_secret_access_key
     return build_object_store(
@@ -306,7 +309,10 @@ async def run_job(request: Request) -> JSONResponse:
     )
     handler: Handler | None = state.handlers.get(ctx.job_type)
     if handler is None:
-        if not await fail_job(factory, job_id, me, FailureCode.INTERNAL_ERROR, "no handler", hook):
+        code = FailureCode.INTERNAL_ERROR
+        if not await fail_job(
+            factory, job_id, me, code, job_error(code, "no handler for job type"), hook
+        ):
             raise _claim_lost(job_id)
         logger.error("no handler for job type", extra={"job_type": ctx.job_type})
         return JSONResponse({"result": "failed"})
@@ -318,7 +324,7 @@ async def run_job(request: Request) -> JSONResponse:
     except NonRetryableJobError as exc:
         # Retrying cannot help (ING-23): failed at once, without waiting for the attempt cap.
         await _fail_permanently(
-            factory, hook, job_id, me, exc.failure_code, exc.failure_code.value, ctx.attempts
+            factory, hook, job_id, me, exc.failure_code, job_error(exc.failure_code), ctx.attempts
         )
     except Exception as exc:
         code, error = _classify(exc)
@@ -341,23 +347,35 @@ async def run_job(request: Request) -> JSONResponse:
 
 
 def _classify(exc: Exception) -> tuple[FailureCode, str]:
-    """The failure code shown if this was the last attempt, and the text kept in ``last_error``."""
+    """The failure code shown if this was the last attempt, and the text kept in ``last_error``:
+    ``<CODE>`` or ``<CODE>: <fixed detail>`` (M5-AC18), never the exception message."""
     if isinstance(exc, RetryableJobError):
-        return exc.failure_code, exc.failure_code.value
+        return exc.failure_code, job_error(exc.failure_code)
     if isinstance(exc, TimeoutError):
-        return FailureCode.PROCESSING_TIMEOUT, "handler timed out"
-    # Only type names: the message of a SQLAlchemy or parser error can quote document or chunk
-    # text (MON-05, SEC-18). Handlers wrap such errors in the typed job errors above.
-    return FailureCode.INTERNAL_ERROR, _error_types(exc)
+        code = FailureCode.PROCESSING_TIMEOUT
+        return code, job_error(code, "handler timed out")
+    # Only type names: the message of a SQLAlchemy, storage, provider or parser error can quote a
+    # storage key, document or chunk text, or a provider body (MON-05, SEC-18, M5-AC18). Handlers
+    # wrap such errors in the typed job errors above.
+    code = FailureCode.INTERNAL_ERROR
+    return code, job_error(code, _error_types(exc))
 
 
 def _error_types(exc: BaseException) -> str:
-    """``RuntimeError`` or ``RuntimeError <- ValueError``: exception class names, never text."""
-    names = [type(exc).__name__]
+    """``RuntimeError`` or ``RuntimeError <- ValueError``: exception class names, never text.
+
+    A name that is not a plain ASCII identifier (a class built at run time can be named
+    anything) reads as ``Exception``."""
+    names = [_type_name(exc)]
     cause = exc.__cause__ or exc.__context__
     if cause is not None:
-        names.append(type(cause).__name__)
+        names.append(_type_name(cause))
     return " <- ".join(names)
+
+
+def _type_name(exc: BaseException) -> str:
+    name = type(exc).__name__
+    return name if name.isascii() and name.isidentifier() and len(name) <= 60 else "Exception"
 
 
 def _claim_lost(job_id: uuid.UUID) -> AppError:
@@ -494,22 +512,21 @@ async def dispatch(request: Request) -> dict[str, int]:
     return {"published": result.published, "failed": result.failed}
 
 
-# The single SEC-14 exception (OPEN-26 N6, ADR 0006, AUTH-35): a signed delivery without a job row.
-# It takes NO caller-controlled input. The body is read (capped) only because the QStash signature
-# commits to its hash; it is never parsed, and neither are the query string or any header other
-# than the signature. The destination (`sub`) is bound to this path, so a signed job delivery
-# cannot be replayed here. Mounted unconditionally; there is no other maintenance route.
+# The SEC-14 exceptions (OPEN-26 N6, ADR 0006, AUTH-35; M5 adds the lifecycle sweep): signed
+# deliveries without a job row. They take NO caller-controlled input. The body is read (capped) only
+# because the QStash signature commits to its hash; it is never parsed, and neither are the query
+# string or any header other than the signature. The destination (`sub`) is bound to each path, so
+# a signed delivery for one route (or a job) cannot be replayed on another. Mounted
+# unconditionally; these two are the only maintenance routes.
 maintenance_router = APIRouter()
 
 
-@maintenance_router.post(DEMO_CLEANUP_PATH, tags=["internal"])
-async def demo_cleanup_run(request: Request) -> dict[str, int | bool]:
-    state = request.app.state
-    settings: Settings = state.settings
+async def _verify_maintenance_delivery(request: Request, path: str) -> None:
+    settings: Settings = request.app.state.settings
     body = await _read_capped_body(request)
     if body is None:
         raise AppError(413, "PAYLOAD_TOO_LARGE", "Request body too large")
-    expected_url = _expected_url(settings, DEMO_CLEANUP_PATH)
+    expected_url = _expected_url(settings, path)
     if expected_url is None:
         # Without the destination binding a signed job delivery could be replayed here.
         raise _unauthenticated()
@@ -524,10 +541,38 @@ async def demo_cleanup_run(request: Request) -> dict[str, int | bool]:
         logger.warning("rejected maintenance delivery with invalid signature")
         raise _unauthenticated() from None
 
+
+@maintenance_router.post(DEMO_CLEANUP_PATH, tags=["internal"])
+async def demo_cleanup_run(request: Request) -> dict[str, int | bool]:
+    state = request.app.state
+    settings: Settings = state.settings
+    await _verify_maintenance_delivery(request, DEMO_CLEANUP_PATH)
+
     result = await demo_cleanup.run(state.session_factory, settings, state.clock)
     if result.failed_batches:
         # Not acknowledged, so QStash retries; the cleanup is idempotent and resumable.
         raise AppError(500, "CLEANUP_FAILED", "Demo cleanup did not complete; it will be retried")
+    return result.as_dict()
+
+
+@maintenance_router.post(LIFECYCLE_SWEEP_PATH, tags=["internal"])
+async def lifecycle_sweep_run(request: Request) -> dict[str, int | bool]:
+    """Nightly lifecycle sweep (ING-20, M5 decision 2): removes documents deleted and revisions
+    superseded more than ``KS_LIFECYCLE_GRACE_DAYS`` ago, plus leftovers, at most
+    ``KS_LIFECYCLE_SWEEP_BATCH`` items per run. Answers ``SweepResult`` counts; a run with failed
+    items is not acknowledged (500) so QStash retries.
+
+    The sweep logic and its safety rules are in ``knowserve_core.lifecycle_sweep``."""
+    state = request.app.state
+    settings: Settings = state.settings
+    await _verify_maintenance_delivery(request, LIFECYCLE_SWEEP_PATH)
+
+    result = await lifecycle_sweep.run(
+        state.session_factory, state.object_store, settings, state.clock
+    )
+    if result.items_failed:
+        # Not acknowledged, so QStash retries; every step is idempotent and the rerun resumes.
+        raise AppError(500, "SWEEP_FAILED", "Lifecycle sweep did not complete; it will be retried")
     return result.as_dict()
 
 
@@ -568,12 +613,21 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.publisher = publisher or _build_publisher(settings)
+    built_stores: list[ObjectStore] = []
+
+    def get_object_store() -> ObjectStore:
+        # Built on first use and kept, so a Worker without R2 settings still starts (M3-02b).
+        if not built_stores:
+            built_stores.append(object_store or _build_object_store(settings))
+        return built_stores[0]
+
+    app.state.object_store = get_object_store
     default_handlers: dict[str, Handler] = {
         "noop": noop_handler,
         INGEST_JOB_TYPE: lazy_ingest_handler(
             app.state.session_factory,
             settings,
-            lambda: object_store or _build_object_store(settings),
+            get_object_store,
             lambda: embedding_provider or _build_embedding_provider(settings),
         ),
     }

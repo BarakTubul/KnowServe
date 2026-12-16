@@ -48,8 +48,13 @@ The Admin posts a Google Drive URL, and the document is created `pending`. `Cele
 - no titles in the vector metadata
 - the frontend shows `failed` as pending
 
+## Current implementation (target, M5-02 and M5-03: LIFE-08, LIFE-06)
+A ready document's replacement is a new revision processed privately while the current revision stays served in the library, the bytes route, the viewer and retrieval (`admin/replace.py`). The Worker promotes it with a compare-and-swap on `current_revision_id` in the publishing transaction, after every chunk is written, and marks the old revision `superseded_at`; a failed candidate, a deleted document or a lost race changes nothing users see (`knowserve_worker/ingest.py`). Within `KS_LIFECYCLE_GRACE_DAYS` the Admin can roll back to the previous revision in one atomic swap (`admin/rollback.py`). Tests: `apps/api/tests/test_m5_replace_rollback.py`, `apps/worker/tests/test_m5_promotion.py`. Details in `../backend/admin-docs.md` (M5-02).
+
+LIFE-06 on the target: delete hides the document at once (M3, `admin/manage.py`), restore within `KS_LIFECYCLE_GRACE_DAYS` brings it back unchanged (`admin/lifecycle.py`), and the nightly lifecycle sweep (`knowserve_core/lifecycle_sweep.py`, Worker route `/internal/maintenance/lifecycle-sweep`) then removes its objects, chunks (vectors), revisions, access rows and the document row; superseded revisions and failed leftovers past the grace period go the same way. Details and gaps: `../backend/admin-docs.md` and `../backend/ingestion.md` (M5-03). Tests: `apps/api/tests/test_m5_lifecycle_restore.py`, `apps/worker/tests/test_m5_lifecycle_sweep.py`. The production sweep schedule is created by the Owner.
+
 ## Known gaps
-Every LIFE requirement is unimplemented on the target stack.
+LIFE-06 and LIFE-08 are implemented on the target (M5-02, M5-03, above) and not yet run in production. The other LIFE requirements are described in the linked specs' own "Current implementation" sections; this summary is not yet updated for them.
 
 ## Related docs
 `../backend/admin-docs.md`, `../backend/ingestion.md`, `../backend/documents.md`, `../backend/chat.md`, `security-and-permissions.md`, `../frontend/admin-upload.md`, `../frontend/my-documents.md`

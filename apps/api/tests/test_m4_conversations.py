@@ -563,6 +563,7 @@ async def test_m4_ac15_revoked_access_keeps_the_text_and_hides_the_citation_with
     assert citations_of(before)[1] == {
         "label": "S2",
         "available": True,
+        "earlier_version": False,
         "document_id": str(revoked.id),
         "page": 5,
         "title": "Secret salaries",
@@ -625,7 +626,14 @@ async def test_m4_ac15_a_document_visible_only_to_another_department_is_unavaila
     )
     body = (await client.get(f"/v1/conversations/{conversation}", headers=hdr(handle))).json()
     assert body["messages"][1]["citations"] == [
-        {"label": "S1", "available": False, "document_id": None, "page": None, "title": None}
+        {
+            "label": "S1",
+            "available": False,
+            "earlier_version": False,
+            "document_id": None,
+            "page": None,
+            "title": None,
+        }
     ]
 
 

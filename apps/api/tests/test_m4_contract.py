@@ -372,7 +372,9 @@ async def test_m4_openapi_lists_the_states_and_the_status_reasons(app: FastAPI) 
         "budget",
     }
     citation = schemas["ConversationCitationOut"]["properties"]
-    assert {"label", "available", "document_id", "page", "title"} == set(citation)
+    assert {"label", "available", "earlier_version", "document_id", "page", "title"} == set(
+        citation
+    )
 
 
 async def test_m4_chat_error_codes_are_in_the_openapi_error_envelope(app: FastAPI) -> None:
