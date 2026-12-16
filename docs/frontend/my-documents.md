@@ -47,6 +47,9 @@ None. FE-DOC-01..06 are kept with updated meaning.
 - The `error` state is never rendered.
 - "View PDF" opens `/api/documents/my/{id}/download` in a new tab. There is no viewer, page deep links or zoom.
 
+## Current implementation (M5-04, decision 5)
+- `library-page.tsx`: when a document's `owner_department.id` differs from the active department, its item shows "Shared with your department (owned by X)" (`sharedFrom` in `library-messages.ts`, English and Hebrew), so a shared document does not read as a permission problem. Nothing is shown when they match. The active department comes from the session identity (`identity.active_department`). Tests `m5_ac17_*` in `library.test.tsx` (both languages and a department switch).
+
 ## Current implementation (target, M2-04b)
 - `apps/frontend/src/features/documents/viewer-page.tsx` (`ViewerPage`, route `/documents/:id`) plus `viewer/` (`api.ts`, `messages.ts`, `pdf-surface.tsx`). Covers FE-DOC-07, 08 and 09; evidence in `viewer/viewer.test.tsx` (component level, `react-pdf` mocked). The e2e half of FE-DOC-08 is open.
 - Metadata comes from `GET /v1/documents/{id}`; bytes load through React-PDF 11.0.0 (`pdfjs-dist` 6.3.289) from `/api/v1/documents/{id}/content` with `withCredentials`. pdf.js is lazy-loaded and its worker is a same-origin build asset.

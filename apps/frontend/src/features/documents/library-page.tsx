@@ -50,6 +50,7 @@ export function LibraryPage() {
   });
 
   const items = documents.data?.pages.flatMap((page) => page.items) ?? [];
+  const activeDepartmentId = identity?.active_department?.id ?? null;
   const filtered = q !== '' || owner !== '';
 
   return (
@@ -126,6 +127,12 @@ export function LibraryPage() {
                     {text.ownerDepartment(item.owner_department.name)} ·{' '}
                     {text.pages(item.page_count)}
                   </span>
+                  {activeDepartmentId != null &&
+                    item.owner_department.id !== activeDepartmentId && (
+                      <span data-testid="library-shared-note" className="text-sm">
+                        {text.sharedFrom(item.owner_department.name)}
+                      </span>
+                    )}
                 </Link>
               </li>
             ))}

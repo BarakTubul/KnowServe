@@ -27,6 +27,16 @@ function Citations({ citations, text }: { citations: ViewCitation[]; text: ChatC
               </li>
             );
           }
+          if (citation.earlierVersion) {
+            // The cited version was replaced: the current document, no page and no quote (CHAT-15).
+            return (
+              <li key={`${citation.label}-${citation.documentId}-earlier`}>
+                <Link to={href} data-testid="chat-citation-earlier" className="underline">
+                  {citation.label}: {text.sourceEarlierVersion(citation.title ?? '')}
+                </Link>
+              </li>
+            );
+          }
           return (
             <li key={`${citation.label}-${citation.documentId}-${citation.page}`}>
               <Link to={href} data-testid="chat-citation" className="underline">

@@ -87,9 +87,13 @@ export function makeAdminDocument(
 ): AdminDocumentFixture {
   const [owner] = DEPARTMENTS;
   if (!owner) throw new Error('fixture needs departments');
+  const revisionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  // Only a ready document has a live revision by default; a document whose first revision is still
+  // queued, processing or failed has none (ADM-18). Tests of a replacement set it explicitly.
+  const live = (overrides.status ?? 'ready') === 'ready';
   return {
     document_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    revision_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    revision_id: revisionId,
     status: 'ready',
     phase: null,
     failure_code: null,
@@ -98,7 +102,7 @@ export function makeAdminDocument(
     can_retry: false,
     can_replace: false,
     can_rollback: false,
-    current_revision_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    current_revision_id: live ? revisionId : null,
     previous_revision: null,
     title: 'Leave policy',
     filename: 'leave-policy.pdf',
@@ -126,4 +130,52 @@ export const adminDocKey = (method: string, id: string, suffix = '') =>
 /** An Admin identity with a chosen active department (Admin routes do not need one). */
 export function makeAdminIdentity(overrides: Partial<Identity> = {}): Identity {
   return makeIdentity({ kind: 'admin', email: 'admin@example.com', ...overrides });
+}
+
+// --- Admin lifecycle (M5) fixtures ---------------------------------------------------------------
+
+export type DeletedDocumentFixture = components['schemas']['DeletedDocumentOut'];
+
+export const ADMIN_DELETED = 'GET /v1/admin/documents/deleted';
+
+export function makeDeletedDocument(
+  overrides: Partial<DeletedDocumentFixture> = {},
+): DeletedDocumentFixture {
+  const [owner] = DEPARTMENTS;
+  if (!owner) throw new Error('fixture needs departments');
+  return {
+    document_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    title: 'Travel policy',
+    filename: 'travel-policy.pdf',
+    owner_department: owner,
+    deleted_at: '2026-12-10T12:00:00Z',
+    purge_after: '2026-12-17T12:00:00Z',
+    ...overrides,
+  };
+}
+
+export function deletedPage(items: DeletedDocumentFixture[] = []) {
+  return jsonResponse(200, { items });
+}
+
+/**
+ * A ready document whose replacement superseded an earlier revision that can still be rolled back
+ * (`previous_revision`, `can_rollback`).
+ */
+export function makeReplacedDocument(
+  overrides: Partial<AdminDocumentFixture> = {},
+): AdminDocumentFixture {
+  return makeAdminDocument({
+    revision_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    current_revision_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    can_replace: true,
+    can_rollback: true,
+    previous_revision: {
+      revision_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      ready_at: '2026-11-13T09:05:00Z',
+      superseded_at: '2026-12-14T10:00:00Z',
+      rollback_until: '2026-12-21T10:00:00Z',
+    },
+    ...overrides,
+  });
 }
