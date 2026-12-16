@@ -401,7 +401,7 @@ class UploadService:
     async def _discard(self, key: str, revision_id: uuid.UUID) -> None:
         """Delete the stored object after a failed transaction (M3-AC03). If the database cannot
         confirm that the revision row is absent (a commit may have succeeded before the
-        connection broke), the object is kept and its revision id is logged (not the key)."""
+        connection broke), the object is kept and its key is logged for manual cleanup."""
 
         async def _run() -> None:
             try:
@@ -417,8 +417,9 @@ class UploadService:
             except Exception as exc:
                 logger.warning(
                     "uploaded object left for cleanup",
-                    # Ids, not the storage key: keys stay out of logs (M5-07 review, L4).
-                    extra={"revision_id": str(revision_id), "error_type": type(exc).__name__},
+                    # The key is built from ids only and is the one way to find this object: it has
+                    # no database row, so the lifecycle sweep cannot see it (M3-AC03).
+                    extra={"storage_key": key, "error_type": type(exc).__name__},
                 )
 
         await asyncio.shield(_run())

@@ -29,9 +29,12 @@ Reviewers 1 and 2 ran the M5 suites (81 and 60 passed; the lifecycle suites also
 | Three clocks decide the grace period: restore uses the API clock, rollback the database clock, the sweep the Worker clock. With clock skew a restore or rollback at the very end of the grace period could land after a sweep step had started, leaving a document without its file or revision (reviewers 1 and 2; reproduced by 2). Integrity only, no access widening. | The sweep takes only items older than the grace period plus a one-hour safety margin (`SWEEP_SAFETY_MARGIN`). Restore and rollback still end exactly at 7 days. Test `test_m5_ing20_the_grace_boundary_is_exact` updated. |
 | A failed restore showed its message inside the row, which the refetch then removed (3). | The message is shown at section level (`restore-error`); the test now makes the refetch return an empty list. |
 | The deleted list used the server default of 50 items (2, 3). | The client asks for 100, the server maximum. |
-| An upload clean-up warning logged a storage key (1). | It logs the revision id. |
 | M5-AC19 lacked tests of the sign-in write paths and of `0007` shortening existing names (3). | `test_m5_ac19_sign_up_strips_and_caps_a_long_provider_name`, `test_m5_ac19_convert_caps_a_long_provider_name`, `test_m5_ac19_migration_0007_shortens_existing_long_names_and_downgrades`. |
 | Stale text: "501 stubs", "cleanup job is M5", "The Worker never deletes objects", the replace description note, `DOCUMENT_NOT_REPLACEABLE` and idempotency wording, the `last_error` format without the manual-retry marker, the lock order without the M5 paths (3). | Corrected in the contracts, specs and test comments; the test `..._reaches_the_stub` is renamed `..._runs_the_sweep`. |
+
+## Low finding not taken
+
+- **An upload clean-up warning logs a storage key (1, L4a):** the key is `documents/{document_id}/{revision_id}.pdf`, ids only, and it is the only way to find that object, which has no database row and so is invisible to the sweep. M3-AC03 requires the log (`test_m3_ac03_a_failed_cleanup_is_logged_and_does_not_hide_the_original_error`). Kept.
 
 ## Low findings deferred (WF-11)
 
