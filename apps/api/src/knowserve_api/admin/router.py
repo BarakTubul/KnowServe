@@ -15,12 +15,13 @@ from knowserve_core.identity import Identity
 
 from ..auth.deps import require_admin
 from ..schemas import AdminPingResponse, error_responses
-from . import ai_chat, events, imports, manage, upload
+from . import ai_chat, events, imports, lifecycle, manage, rollback, upload
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 # M3: each slice owns its module (docs/milestones/M3/plan.md section 9). All of them share the
-# `/v1/admin` prefix and sit behind `require_admin` or `require_admin_csrf`.
-for _slice in (manage, upload, imports, events, ai_chat):
+# `/v1/admin` prefix and sit behind `require_admin` or `require_admin_csrf`. M5 adds `lifecycle`
+# (mounted first, so `/documents/deleted` is not read as a document id) and `rollback`.
+for _slice in (lifecycle, manage, upload, imports, events, ai_chat, rollback):
     router.include_router(_slice.router)
 
 

@@ -577,6 +577,10 @@ async def test_auth_04_no_http_route_creates_or_elevates_an_admin(
         "/v1/admin/documents/{document_id}/events",
         "/v1/admin/documents/{document_id}/replace",
         "/v1/admin/documents/{document_id}/retry",
+        # M5 lifecycle: rollback, restore and the deleted list manage documents, not users.
+        "/v1/admin/documents/{document_id}/rollback",
+        "/v1/admin/documents/{document_id}/restore",
+        "/v1/admin/documents/deleted",
         "/v1/admin/imports/confirm",
         "/v1/admin/imports/preview",
     }

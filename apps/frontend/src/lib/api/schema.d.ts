@@ -82,6 +82,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/documents/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin List Deleted Documents
+         * @description Soft-deleted documents still restorable (M5-03).
+         */
+        get: operations["admin_list_deleted_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -169,6 +189,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/documents/{document_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Restore Document
+         * @description Undo a delete within the grace period (M5-03). Audited as ``admin.document.restored``.
+         */
+        post: operations["admin_restore_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/documents/{document_id}/retry": {
         parameters: {
             query?: never;
@@ -188,6 +228,26 @@ export interface paths {
          *     performs it, so of two concurrent retries one wins and the other gets 409.
          */
         post: operations["retry_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/documents/{document_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Rollback Document
+         * @description Make the previous revision current again (M5-02).
+         */
+        post: operations["admin_rollback_document"];
         delete?: never;
         options?: never;
         head?: never;
@@ -605,7 +665,11 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
-        /** AdminDocumentOut */
+        /**
+         * AdminDocumentOut
+         * @description The top-level status fields describe the latest revision. ``current_revision_id`` is the
+         *     revision users see; during a replacement it is the previous ready one (M5).
+         */
         AdminDocumentOut: {
             /** Allowed Departments */
             allowed_departments: components["schemas"]["DepartmentOut"][];
@@ -614,10 +678,17 @@ export interface components {
             /** Can Retry */
             can_retry: boolean;
             /**
+             * Can Rollback
+             * @default false
+             */
+            can_rollback: boolean;
+            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Current Revision Id */
+            current_revision_id?: string | null;
             /** Delivery State */
             delivery_state?: ("publishing" | "publish_pending" | "publish_failed" | "unpublished_stuck" | "queued" | "queued_stuck" | "processing" | "processing_stuck" | "failed" | "done") | null;
             /**
@@ -635,6 +706,7 @@ export interface components {
             page_count?: number | null;
             /** Phase */
             phase?: ("fetching" | "extracting" | "chunking" | "embedding" | "publishing") | null;
+            previous_revision?: components["schemas"]["PreviousRevisionOut"] | null;
             /**
              * Revision Id
              * Format: uuid
@@ -676,7 +748,7 @@ export interface components {
          * AdminErrorCode
          * @enum {string}
          */
-        AdminErrorCode: "DOCUMENT_NOT_FOUND" | "FILE_EMPTY" | "FILE_TOO_LARGE" | "NOT_A_PDF" | "INVALID_FILENAME" | "TITLE_INVALID" | "UNKNOWN_DEPARTMENT" | "ALLOWED_DEPARTMENTS_MISSING" | "ALLOWED_DEPARTMENTS_EMPTY" | "ZIP_INVALID" | "ZIP_TOO_LARGE" | "ZIP_TOO_MANY_FILES" | "ZIP_UNSAFE_PATH" | "ZIP_SYMLINK" | "ZIP_RATIO_EXCEEDED" | "ZIP_UNCOMPRESSED_TOO_LARGE" | "ZIP_NESTED_ARCHIVE" | "ZIP_ENCRYPTED" | "ZIP_DUPLICATE_NAME" | "ZIP_UNLISTED_FILE" | "MANIFEST_MISSING" | "MANIFEST_INVALID" | "MANIFEST_VERSION_UNSUPPORTED" | "MANIFEST_TOO_LARGE" | "MANIFEST_FILE_MISSING" | "DOCUMENT_NOT_REPLACEABLE" | "DOCUMENT_NOT_RETRYABLE" | "IDEMPOTENCY_KEY_REUSED" | "UPLOAD_BACKLOG_FULL" | "DAILY_UPLOAD_LIMIT" | "UPLOADS_DISABLED";
+        AdminErrorCode: "DOCUMENT_NOT_FOUND" | "FILE_EMPTY" | "FILE_TOO_LARGE" | "NOT_A_PDF" | "INVALID_FILENAME" | "TITLE_INVALID" | "UNKNOWN_DEPARTMENT" | "ALLOWED_DEPARTMENTS_MISSING" | "ALLOWED_DEPARTMENTS_EMPTY" | "ZIP_INVALID" | "ZIP_TOO_LARGE" | "ZIP_TOO_MANY_FILES" | "ZIP_UNSAFE_PATH" | "ZIP_SYMLINK" | "ZIP_RATIO_EXCEEDED" | "ZIP_UNCOMPRESSED_TOO_LARGE" | "ZIP_NESTED_ARCHIVE" | "ZIP_ENCRYPTED" | "ZIP_DUPLICATE_NAME" | "ZIP_UNLISTED_FILE" | "MANIFEST_MISSING" | "MANIFEST_INVALID" | "MANIFEST_VERSION_UNSUPPORTED" | "MANIFEST_TOO_LARGE" | "MANIFEST_FILE_MISSING" | "DOCUMENT_NOT_REPLACEABLE" | "DOCUMENT_NOT_RETRYABLE" | "ROLLBACK_NOT_AVAILABLE" | "IDEMPOTENCY_KEY_REUSED" | "UPLOAD_BACKLOG_FULL" | "DAILY_UPLOAD_LIMIT" | "UPLOADS_DISABLED";
         /** AdminErrorEnvelope */
         AdminErrorEnvelope: {
             error: components["schemas"]["AdminErrorBody"];
@@ -774,12 +846,22 @@ export interface components {
          * ConversationCitationOut
          * @description A citation of a saved answer, re-checked on every read (CHAT-13, M4-AC15). When access was
          *     lost, ``available`` is false and every other field is null: no link, page, title or content.
+         *
+         *     M5 (CHAT-15, decision 3): when the document is still visible but the cited revision is no longer
+         *     its current one (it was replaced), ``earlier_version`` is true, ``document_id`` and ``title``
+         *     point at the current document, and ``page`` is null: the page of the old revision may say
+         *     something else now.
          */
         ConversationCitationOut: {
             /** Available */
             available: boolean;
             /** Document Id */
             document_id?: string | null;
+            /**
+             * Earlier Version
+             * @default false
+             */
+            earlier_version: boolean;
             /** Label */
             label: string;
             /** Page */
@@ -874,6 +956,40 @@ export interface components {
         };
         /** ConversationRenameRequest */
         ConversationRenameRequest: {
+            /** Title */
+            title: string;
+        };
+        /**
+         * DeletedDocumentList
+         * @description Newest deletion first. At most ``limit`` items; the grace period keeps the list short.
+         */
+        DeletedDocumentList: {
+            /** Items */
+            items: components["schemas"]["DeletedDocumentOut"][];
+        };
+        /**
+         * DeletedDocumentOut
+         * @description A soft-deleted document still inside the grace period (M5 decision 1).
+         */
+        DeletedDocumentOut: {
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Filename */
+            filename: string;
+            owner_department: components["schemas"]["DepartmentOut"];
+            /**
+             * Purge After
+             * Format: date-time
+             */
+            purge_after: string;
             /** Title */
             title: string;
         };
@@ -1087,6 +1203,30 @@ export interface components {
              */
             status: "ok";
         };
+        /**
+         * PreviousRevisionOut
+         * @description The ready revision a replacement took over, kept for rollback until ``rollback_until``
+         *     (ADM-15, M5 decision 3).
+         */
+        PreviousRevisionOut: {
+            /** Ready At */
+            ready_at?: string | null;
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            /**
+             * Rollback Until
+             * Format: date-time
+             */
+            rollback_until: string;
+            /**
+             * Superseded At
+             * Format: date-time
+             */
+            superseded_at: string;
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /**
@@ -1099,6 +1239,18 @@ export interface components {
         RevokeAllResponse: {
             /** Revoked */
             revoked: number;
+        };
+        /**
+         * RollbackRequest
+         * @description Rollback names the revision it expects to restore, so a repeated or stale request cannot
+         *     flip the document back and forth (M5-AC04, M5-AC05).
+         */
+        RollbackRequest: {
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
         };
         /** SetDepartmentRequest */
         SetDepartmentRequest: {
@@ -1420,6 +1572,55 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+        };
+    };
+    admin_list_deleted_documents: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedDocumentList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1764,6 +1965,64 @@ export interface operations {
             };
         };
     };
+    admin_restore_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDocumentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     retry_document: {
         parameters: {
             query?: never;
@@ -1827,6 +2086,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_rollback_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDocumentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminErrorEnvelope"];
                 };
             };
         };

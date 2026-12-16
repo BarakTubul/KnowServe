@@ -49,8 +49,13 @@ ROUTES: tuple[tuple[str, str, bool, bool], ...] = (
     # here with the rest and in apps/api/tests/test_m4_contract.py.
     ("GET", "/v1/admin/ai-chat", False, False),
     ("PUT", "/v1/admin/ai-chat", True, False),
+    # M5-01: lifecycle (docs/contracts/admin-api.md). Stubs until M5-02 and M5-03; the stub
+    # behaviour is tested in apps/api/tests/test_m5_contract.py.
+    ("POST", "/v1/admin/documents/{document_id}/rollback", True, False),
+    ("GET", "/v1/admin/documents/deleted", False, False),
+    ("POST", "/v1/admin/documents/{document_id}/restore", True, False),
 )
-# Every Admin route is implemented (M3-03 to M3-05b), so no 501 stub test remains.
+# The M5 lifecycle routes are 501 stubs until M5-02 and M5-03 (test_m5_contract.py).
 UPLOAD_ROUTES = [r for r in ROUTES if r[3]]
 
 
@@ -90,6 +95,8 @@ def _request_kwargs(method: str, path: str) -> dict[str, Any]:
     kwargs: dict[str, Any] = {}
     if path.endswith("/ai-chat"):
         kwargs["json"] = {"state": "disabled"}
+    elif path.endswith("/rollback"):
+        kwargs["json"] = {"revision_id": DOC}
     elif path.endswith("/access"):
         kwargs["json"] = {"allowed_department_ids": [FIN]}
     elif method == "POST" and path.endswith(("/documents", "/replace")):

@@ -1,6 +1,6 @@
 # M5 Admin Lifecycle and Hardening: plan
 
-Status: **draft for the Owner's review (2026-12-16).** No M5 code starts before the Owner approves this plan (WF-16). The M5-00 decisions were taken with the Owner on 2026-12-16 and are recorded in `decisions-draft.md`; section 12 repeats them.
+Status: **approved by the Owner on 2026-12-16** ("Approved, start M5-01"). M5-01 is in progress. The M5-00 decisions were taken with the Owner on 2026-12-16 and are recorded in `decisions-draft.md`; section 12 repeats them.
 
 ## 1. Goal
 
@@ -68,7 +68,7 @@ Added by the M5-00 decisions:
 | M5-AC16 | The Admin UI offers replace for ready documents with a "current version stays live" notice, rollback while allowed, a "Recently deleted" list with restore and the removal date, and the full delete dialog | component, Playwright (FE-ADM-08, FE-ADM-12) |
 | M5-AC17 | The library shows "Shared with your department (owned by X)" when the owner department differs from the active department, in English and Hebrew, and nothing when they match | component (decision 5) |
 | M5-AC18 | `last_error` and any error shown to the Admin carry codes and safe text only: no file contents, storage keys, provider bodies or secrets | unit, integration (decision 4) |
-| M5-AC19 | `display_name` is capped (length decided in M5-01) on every write path, with a 422 above it | integration (decision 4) |
+| M5-AC19 | `display_name` is capped at 80 characters: the provider name is stripped and shortened on every write path, and the database rejects a longer value | unit, integration (decision 4; done in M5-01) |
 | M5-AC20 | Production: one replace, one rollback, one delete and restore, and one sweep run observed after deploy | production check (Owner-run sweep schedule) |
 
 ## 6. Findings in the current code that M5 must change
@@ -143,7 +143,7 @@ All new mutations: Admin only, CSRF and Origin checks, idempotency where the exi
 | M5-03 | Backend delete grace, restore, deleted list, lifecycle sweep in the Worker, schedule script | M5-01 | Backend-Lifecycle B | L |
 | M5-04 | Frontend: Admin replace and rollback, recently deleted and restore, delete dialog, library shared note | M5-01 (mocks from the OpenAPI) | Frontend | M |
 | M5-05 | Chat: earlier-version citations, history prompt rule, mid-stream delete and promotion tests | M5-01; M5-02 for the promotion tests | Backend-Chat | M |
-| M5-06 | Hardening: `last_error` review and fixes, `display_name` cap | M5-01 | Backend-Lifecycle B (after M5-03) or a separate agent | S |
+| M5-06 | Hardening: `last_error` review and fixes (the `display_name` cap landed in M5-01) | M5-01 | Backend-Lifecycle B (after M5-03) or a separate agent | S |
 | M5-07 | Independent review of replace, rollback, delete, restore and sweep | M5-02..06 | Review Agent | M |
 | M5-08 | Integration, traceability, handoff, milestone PR | all | Owner | M |
 
@@ -243,11 +243,12 @@ No new paid AI calls. The sweep is one Worker request a night. Storage kept for 
 | This milestone changes the delete behaviour M3 shipped | Restore makes the change reversible for users; specs and the Admin dialog say it plainly |
 | A request holding two pool connections (the M4 deadlock) | The one-connection CI job and the rule in `testing.md` |
 
-## 17. Open items for M5-01
+## 17. Items settled in M5-01
 
-- The `display_name` maximum length (proposal: 80 characters).
-- Whether the "Recently deleted" list is a section of the Admin page or a filter (frontend detail, no Owner decision needed).
-- The exact citation state name in `chat-api.md` (`earlier_version` proposed).
+- `display_name` maximum: 80 characters. The name comes from the identity provider, not from a KnowServe form, so it is stripped and shortened on write instead of refused; migration `0007` shortens longer existing values and adds a check constraint.
+- Citation field: `earlier_version: bool` on `ConversationCitationOut` (additive, default false), not a new state value.
+- "Recently deleted" is its own route (`GET /v1/admin/documents/deleted`); the frontend may show it as a section of the Admin page.
+- Rollback takes `{revision_id}` so a repeated or stale request cannot flip the document back; restore of a document that is not deleted returns it unchanged.
 
 ## Related docs
 

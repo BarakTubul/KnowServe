@@ -39,6 +39,7 @@ from knowserve_core.job_claims import (
 from knowserve_core.job_fencing import LostClaimError, assert_claimed, fenced_session
 from knowserve_core.job_hooks import NonRetryableJobError, RetryableJobError, TerminalFailureHook
 from knowserve_core.jobs import MANUAL_RETRY_MARKER
+from knowserve_core.lifecycle_contract import LIFECYCLE_SWEEP_PATH
 from knowserve_core.logging import configure_logging
 from knowserve_core.object_store import ObjectStore, R2Config, build_object_store
 from knowserve_core.oidc import OidcVerifier, google_oidc_verifier
@@ -494,22 +495,21 @@ async def dispatch(request: Request) -> dict[str, int]:
     return {"published": result.published, "failed": result.failed}
 
 
-# The single SEC-14 exception (OPEN-26 N6, ADR 0006, AUTH-35): a signed delivery without a job row.
-# It takes NO caller-controlled input. The body is read (capped) only because the QStash signature
-# commits to its hash; it is never parsed, and neither are the query string or any header other
-# than the signature. The destination (`sub`) is bound to this path, so a signed job delivery
-# cannot be replayed here. Mounted unconditionally; there is no other maintenance route.
+# The SEC-14 exceptions (OPEN-26 N6, ADR 0006, AUTH-35; M5 adds the lifecycle sweep): signed
+# deliveries without a job row. They take NO caller-controlled input. The body is read (capped) only
+# because the QStash signature commits to its hash; it is never parsed, and neither are the query
+# string or any header other than the signature. The destination (`sub`) is bound to each path, so
+# a signed delivery for one route (or a job) cannot be replayed on another. Mounted
+# unconditionally; these two are the only maintenance routes.
 maintenance_router = APIRouter()
 
 
-@maintenance_router.post(DEMO_CLEANUP_PATH, tags=["internal"])
-async def demo_cleanup_run(request: Request) -> dict[str, int | bool]:
-    state = request.app.state
-    settings: Settings = state.settings
+async def _verify_maintenance_delivery(request: Request, path: str) -> None:
+    settings: Settings = request.app.state.settings
     body = await _read_capped_body(request)
     if body is None:
         raise AppError(413, "PAYLOAD_TOO_LARGE", "Request body too large")
-    expected_url = _expected_url(settings, DEMO_CLEANUP_PATH)
+    expected_url = _expected_url(settings, path)
     if expected_url is None:
         # Without the destination binding a signed job delivery could be replayed here.
         raise _unauthenticated()
@@ -524,11 +524,30 @@ async def demo_cleanup_run(request: Request) -> dict[str, int | bool]:
         logger.warning("rejected maintenance delivery with invalid signature")
         raise _unauthenticated() from None
 
+
+@maintenance_router.post(DEMO_CLEANUP_PATH, tags=["internal"])
+async def demo_cleanup_run(request: Request) -> dict[str, int | bool]:
+    state = request.app.state
+    settings: Settings = state.settings
+    await _verify_maintenance_delivery(request, DEMO_CLEANUP_PATH)
+
     result = await demo_cleanup.run(state.session_factory, settings, state.clock)
     if result.failed_batches:
         # Not acknowledged, so QStash retries; the cleanup is idempotent and resumable.
         raise AppError(500, "CLEANUP_FAILED", "Demo cleanup did not complete; it will be retried")
     return result.as_dict()
+
+
+@maintenance_router.post(LIFECYCLE_SWEEP_PATH, tags=["internal"])
+async def lifecycle_sweep_run(request: Request) -> dict[str, int | bool]:
+    """Nightly lifecycle sweep (ING-20, M5 decision 2): removes documents deleted and revisions
+    superseded more than ``KS_LIFECYCLE_GRACE_DAYS`` ago, plus leftovers, at most
+    ``KS_LIFECYCLE_SWEEP_BATCH`` items per run. Answers ``SweepResult`` counts; a run with failed
+    items is not acknowledged (500) so QStash retries.
+
+    M5-01 stub: verified, then 501 until M5-03."""
+    await _verify_maintenance_delivery(request, LIFECYCLE_SWEEP_PATH)
+    raise AppError(501, "NOT_IMPLEMENTED", "This endpoint is not implemented yet")
 
 
 def create_app(

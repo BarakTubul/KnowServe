@@ -54,6 +54,7 @@ markers = [
     "m2: tests covering M2 acceptance criteria",
     "m3: tests covering M3 acceptance criteria",
     "m4: tests covering M4 acceptance criteria",
+    "m5: tests covering M5 acceptance criteria",
     "chat: chat and conversation tests",
     "eval: evaluation harness tests (layer A, deterministic, run on every PR)",
     "admin: Admin API tests",

@@ -37,6 +37,7 @@ from .chat_contract import (
     USAGE_OUTCOMES,
 )
 from .ingestion_contract import EMBEDDING_DIMENSIONS
+from .lifecycle_contract import DISPLAY_NAME_MAX_CHARS
 
 VECTOR_PROBE_DIMENSIONS = 8
 
@@ -135,6 +136,11 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("kind IN ('demo','registered','admin')", name="users_kind"),
+        # M5 decision 4: the name comes from the identity provider and is shortened on write.
+        CheckConstraint(
+            f"display_name IS NULL OR char_length(display_name) <= {DISPLAY_NAME_MAX_CHARS}",
+            name="users_display_name_length",
+        ),
         # One KnowServe user per email; Demo users have none (AUTH-32).
         Index("uq_users_email", "email", unique=True, postgresql_where=text("email IS NOT NULL")),
         Index("ix_users_kind_created_at", "kind", "created_at"),
@@ -260,6 +266,12 @@ class Document(Base):
     ``document_department_access`` (SEC-04); ``owner_department_id`` grants nothing."""
 
     __tablename__ = "documents"
+    __table_args__ = (
+        # The lifecycle sweep finds deleted documents through this index (ING-20, M5).
+        Index(
+            "ix_documents_deleted_at", "deleted_at", postgresql_where=text("deleted_at IS NOT NULL")
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -281,6 +293,14 @@ class Document(Base):
 
 class DocumentRevision(Base):
     __tablename__ = "document_revisions"
+    __table_args__ = (
+        # The lifecycle sweep finds superseded revisions through this index (ING-20, M5).
+        Index(
+            "ix_document_revisions_superseded_at",
+            "superseded_at",
+            postgresql_where=text("superseded_at IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -304,6 +324,9 @@ class DocumentRevision(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when a replacement takes over this ready revision; cleared by a rollback (ADM-15, M5
+    # decision 3). The lifecycle sweep removes a superseded revision after the grace period.
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DocumentDepartmentAccess(Base):

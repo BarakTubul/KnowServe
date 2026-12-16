@@ -33,6 +33,7 @@ All request models forbid extra fields (422). Definitions are in `apps/api/src/k
 - `ConversationOut`: `id`, `title`, `created_at`, `updated_at`. `ConversationListResponse`: `items`, `next_cursor`, `has_more`.
 - `ConversationDetail`: a `ConversationOut` plus `messages`. Each message has `id`, `role`, `content`, `status` (`done`, `streaming`, `failed`, `aborted`), `failure_code`, `created_at`, `completed_at` and `citations`.
 - `ConversationCitationOut`: `label` (`S1`, `S2`, ...), `available`, and `document_id`, `page`, `title`. When access was lost, `available` is false and the other three are null: no link, page, title or content (M4-AC15).
+  - **M5 (CHAT-15, decision 3):** `earlier_version` (bool, default false). True when the document is still visible but the cited revision is no longer its current one (it was replaced): `available` stays true, `document_id` and `title` point at the current document, and `page` is null, because the old page may say something else now. The frontend shows "from an earlier version" and links to the document without a page target. Such answers are also left out of the prompt history, like answers with unavailable citations.
 - `ConversationRenameRequest`: `title`, 1 to 120 characters, not blank, trimmed.
 - `AiChatSettingResponse`: `state` (`disabled`, `admin_only`, `enabled`), `emergency_override_active`, `updated_at`. `AiChatSettingRequest`: `state` only.
 
