@@ -102,6 +102,28 @@ M3-02b (done, local branch): `knowserve_worker/ingest.py` implements `ingest_rev
 
 M3-02c (done, local branch): `python -m knowserve_worker.seed_ingest` (or `python -m knowserve_api.seed.documents --ingest`, the only change to the M2 seed) gives each `ready` revision of a live document that has no chunks (unless its job is processing under a live lease) a job and runs the same handler in reindex mode in process (outbox row created `published`, one attempt per run). Status, phase, page count, `ready_at`, pointer and ids stay unchanged; a failure leaves the revision `ready` and a rerun creates a new job; a second run after success selects nothing. It refuses `KS_ENV=production`, an R2 store, or fake embeddings on a non-local database without `--allow-production`, and prints the provider and model first. A missing object is terminal (`INVALID_PDF`, no better code exists); a storage outage stays retryable. The production reindex needs the Owner's approval (OPEN-31 D4) and a Worker-image job (the API image has neither PyMuPDF nor LlamaIndex); that job is M3-09's, not built here. Never run against production by the agents.
 
+## Error text review (M5-06)
+M5-AC18: job and revision error text carries codes and safe text only, never file or PDF text, storage keys or bucket names, provider bodies, raw exception messages, tokens or client IPs. Review of every write and exposure point (2026-12-16):
+
+| Point | Written by | Stores or shows |
+|---|---|---|
+| `jobs.last_error`, failed attempt (released to `queued`) | Worker `run_job` → `release_job` | `<CODE>` for a typed error (`EMBEDDING_FAILED`), `PROCESSING_TIMEOUT: handler timed out`, or `INTERNAL_ERROR: <ExceptionClass> <- <CauseClass>` for anything else. Class names that are not plain identifiers read `Exception`. |
+| `jobs.last_error`, terminal failure | Worker `_fail_permanently` → `fail_job` | the same formats; a `NonRetryableJobError` stores its bare code; no handler: `INTERNAL_ERROR: no handler for job type` |
+| `jobs.last_error`, crash guard | `claim_job` | `PROCESSING_CRASHED: attempt cap reached without a result` |
+| `jobs.last_error`, manual requeue | `job_recovery._requeue` (SQL) | `manual retry requested; previous: <previous last_error>`, capped at 500 characters; the previous value is one of the above |
+| `jobs.last_error`, done | `complete_job` | cleared |
+| `jobs.last_error`, seed reindex | `seed_ingest` → `fail_job` | the bare code |
+| `outbox.last_error` | `outbox._deliver` | fixed phrases: `publish timed out; delivery unconfirmed`, `unexpected <ExceptionClass>`, or the `PublishError` text, which `HttpPublisher` builds from the exception class or HTTP status only (never the response body) |
+| `document_revisions.failure_reason` | `mark_revision_failed` (terminal hook); cleared by `requeue_revision` and the ingest phase and publish writes | a `FailureCode` value only; any other value raises before the write |
+| Admin document detail and list, status stream (`event: status`) | `document_views.processing_status` | `failure_code` (an unknown stored value reads `INTERNAL_ERROR`) and `failure_message` from the `FAILURES` catalog, plus `delivery_state`. Neither `last_error` is ever returned to the Admin. |
+| Admin API error envelopes | `ADMIN_ERRORS` catalog, Worker `AppError`s | fixed codes and messages |
+| Spike operator routes (`/internal/spike/jobs`, off unless `KS_ENABLE_SPIKE_JOB_OPS`) | `operator.py` | `last_error` and `publish_error` as stored above |
+| Worker and ingest logs | `run_job`, `ingest.py`, providers | the stored `last_error` text and failure codes; error types and HTTP statuses, never messages or bodies |
+
+Enforcement: `job_claims.safe_job_error` gates every `release_job` and `fail_job` write. A text that is not `<CODE>` or `<CODE>: <plain words>` (letters, digits, underscores, spaces, ` <- `; at most 160 characters after the code) is cut to its leading code, or to the caller's code when it has none, so raw exception text cannot be stored even by a careless caller. Build the text with `job_error(code, detail)`. Tests: `apps/api/tests/test_m5_ac18_error_text.py` (poisoned exceptions with a fake storage key and bucket, a fake secret, PDF text and a provider body; generic, typed, terminal, timeout and oddly named exceptions; checked in the job, outbox and revision rows, the Worker answer, the logs, the Admin detail, list and stream, and against unsafe text already stored).
+
+Left as is: the generic unhandled-exception handler in `knowserve_core/web.py` logs a traceback (with the exception message) for any exception that escapes a route. The Worker job path catches every handler exception before that, so it does not apply there; other API routes are outside this review.
+
 ## Related docs
 `admin-docs.md`, `documents.md`, `../cross-cutting/document-lifecycle.md`, `../cross-cutting/security-and-permissions.md`, `../architecture/infrastructure.md`, `../milestones/M0/plan.md`, `../frontend/admin-upload.md`
 

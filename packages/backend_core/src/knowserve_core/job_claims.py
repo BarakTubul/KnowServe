@@ -13,10 +13,15 @@ Rules enforced here:
   and reports whether it matched, so a stale worker never overwrites a newer claim (F7).
 * ``fail_job`` marks the job ``failed`` and calls the terminal-failure hook in the same
   transaction, so the revision and the job never disagree (F3).
+* ``jobs.last_error`` holds a failure code and at most a short fixed phrase (M5-AC18):
+  ``<CODE>`` or ``<CODE>: <detail>``. ``release_job`` and ``fail_job`` pass every text through
+  ``safe_job_error``, so a caller that hands over raw exception text (which can quote a storage
+  key, PDF text, a provider body or a secret) stores the bare code instead.
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Literal
@@ -82,7 +87,36 @@ _FAIL = text(
     """
 )
 
-CRASH_ERROR = f"{FailureCode.PROCESSING_CRASHED.value}: attempt cap reached without a result"
+# The detail after the code: words of letters, digits and underscores (a fixed phrase or
+# exception class names), joined by spaces or `` <- ``. No ``/``, ``:``, ``=``, quotes or dots, so
+# a storage key, URL, token assignment or quoted text cannot pass (M5-AC18).
+_DETAIL = r"[A-Za-z_][A-Za-z0-9_]*(?:(?: | <- )[A-Za-z_][A-Za-z0-9_]*)*"
+_CODES = "|".join(code.value for code in FailureCode)
+_SAFE_ERROR = re.compile(rf"(?:{_CODES})(?:: {_DETAIL})?")
+_LEADING_CODE = re.compile(rf"({_CODES})(?::|$)")
+MAX_DETAIL_CHARS = 160  # plus the code and ": "; the longest code is under 32 characters
+
+
+def job_error(code: FailureCode, detail: str | None = None) -> str:
+    """``<CODE>`` or ``<CODE>: <detail>`` for ``jobs.last_error``; an unsafe detail is dropped."""
+    value = code.value if not detail else f"{code.value}: {detail}"
+    return safe_job_error(value, fallback=code)
+
+
+def safe_job_error(error: str, fallback: FailureCode = FailureCode.INTERNAL_ERROR) -> str:
+    """The text to store in ``jobs.last_error`` (M5-AC18).
+
+    ``error`` is kept only when it is a known failure code, optionally followed by ``": "`` and a
+    short detail made of plain words. Otherwise only a leading known code is kept, and without
+    one the ``fallback`` code is stored. Raw exception text never passes.
+    """
+    if len(error) <= MAX_DETAIL_CHARS + 32 and _SAFE_ERROR.fullmatch(error) is not None:
+        return error
+    leading = _LEADING_CODE.match(error)
+    return leading.group(1) if leading else fallback.value
+
+
+CRASH_ERROR = job_error(FailureCode.PROCESSING_CRASHED, "attempt cap reached without a result")
 
 
 @dataclass(frozen=True)
@@ -157,7 +191,10 @@ async def complete_job(factory: Factory, job_id: uuid.UUID, me: str) -> bool:
 
 
 async def release_job(factory: Factory, job_id: uuid.UUID, me: str, error: str) -> bool:
-    """Back to ``queued`` for the next delivery. False means the claim was gone."""
+    """Back to ``queued`` for the next delivery. False means the claim was gone.
+
+    ``error`` goes through ``safe_job_error``: build it with ``job_error``."""
+    error = safe_job_error(error)
     async with factory() as session, session.begin():
         released = await session.execute(_RELEASE, {"id": job_id, "me": me, "error": error})
         return released.first() is not None
@@ -174,7 +211,9 @@ async def fail_job(
     """Mark ``failed`` and run the terminal-failure hook in the same transaction.
 
     False means this worker no longer held the job: nothing changed and the hook did not run.
+    ``error`` goes through ``safe_job_error`` with ``code`` as the fallback.
     """
+    error = safe_job_error(error, fallback=code)
     async with factory() as session, session.begin():
         failed = await session.execute(_FAIL, {"id": job_id, "me": me, "error": error})
         if failed.first() is None:

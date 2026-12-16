@@ -33,6 +33,7 @@ from knowserve_core.job_claims import (
     claim_job,
     complete_job,
     fail_job,
+    job_error,
     release_job,
     renew_lease,
 )
@@ -307,7 +308,10 @@ async def run_job(request: Request) -> JSONResponse:
     )
     handler: Handler | None = state.handlers.get(ctx.job_type)
     if handler is None:
-        if not await fail_job(factory, job_id, me, FailureCode.INTERNAL_ERROR, "no handler", hook):
+        code = FailureCode.INTERNAL_ERROR
+        if not await fail_job(
+            factory, job_id, me, code, job_error(code, "no handler for job type"), hook
+        ):
             raise _claim_lost(job_id)
         logger.error("no handler for job type", extra={"job_type": ctx.job_type})
         return JSONResponse({"result": "failed"})
@@ -319,7 +323,7 @@ async def run_job(request: Request) -> JSONResponse:
     except NonRetryableJobError as exc:
         # Retrying cannot help (ING-23): failed at once, without waiting for the attempt cap.
         await _fail_permanently(
-            factory, hook, job_id, me, exc.failure_code, exc.failure_code.value, ctx.attempts
+            factory, hook, job_id, me, exc.failure_code, job_error(exc.failure_code), ctx.attempts
         )
     except Exception as exc:
         code, error = _classify(exc)
@@ -342,23 +346,35 @@ async def run_job(request: Request) -> JSONResponse:
 
 
 def _classify(exc: Exception) -> tuple[FailureCode, str]:
-    """The failure code shown if this was the last attempt, and the text kept in ``last_error``."""
+    """The failure code shown if this was the last attempt, and the text kept in ``last_error``:
+    ``<CODE>`` or ``<CODE>: <fixed detail>`` (M5-AC18), never the exception message."""
     if isinstance(exc, RetryableJobError):
-        return exc.failure_code, exc.failure_code.value
+        return exc.failure_code, job_error(exc.failure_code)
     if isinstance(exc, TimeoutError):
-        return FailureCode.PROCESSING_TIMEOUT, "handler timed out"
-    # Only type names: the message of a SQLAlchemy or parser error can quote document or chunk
-    # text (MON-05, SEC-18). Handlers wrap such errors in the typed job errors above.
-    return FailureCode.INTERNAL_ERROR, _error_types(exc)
+        code = FailureCode.PROCESSING_TIMEOUT
+        return code, job_error(code, "handler timed out")
+    # Only type names: the message of a SQLAlchemy, storage, provider or parser error can quote a
+    # storage key, document or chunk text, or a provider body (MON-05, SEC-18, M5-AC18). Handlers
+    # wrap such errors in the typed job errors above.
+    code = FailureCode.INTERNAL_ERROR
+    return code, job_error(code, _error_types(exc))
 
 
 def _error_types(exc: BaseException) -> str:
-    """``RuntimeError`` or ``RuntimeError <- ValueError``: exception class names, never text."""
-    names = [type(exc).__name__]
+    """``RuntimeError`` or ``RuntimeError <- ValueError``: exception class names, never text.
+
+    A name that is not a plain ASCII identifier (a class built at run time can be named
+    anything) reads as ``Exception``."""
+    names = [_type_name(exc)]
     cause = exc.__cause__ or exc.__context__
     if cause is not None:
-        names.append(type(cause).__name__)
+        names.append(_type_name(cause))
     return " <- ".join(names)
+
+
+def _type_name(exc: BaseException) -> str:
+    name = type(exc).__name__
+    return name if name.isascii() and name.isidentifier() and len(name) <= 60 else "Exception"
 
 
 def _claim_lost(job_id: uuid.UUID) -> AppError:
