@@ -616,7 +616,7 @@ async def test_mon05_exception_text_never_reaches_last_error_or_logs(
     assert response.status_code == 500
     assert "SECRET" not in response.text
     job = await h.job(job_id)
-    assert job.last_error == "RuntimeError <- ValueError"
+    assert job.last_error == "INTERNAL_ERROR: RuntimeError <- ValueError"
     assert "SECRET" not in capsys.readouterr().out
     revision = await h.revision(revision_id)
     assert "SECRET" not in str(tuple(revision))
