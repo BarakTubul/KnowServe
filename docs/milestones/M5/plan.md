@@ -1,6 +1,6 @@
 # M5 Admin Lifecycle and Hardening: plan
 
-Status: **approved by the Owner on 2026-12-16** ("Approved, start M5-01"). M5-01 is in progress. The M5-00 decisions were taken with the Owner on 2026-12-16 and are recorded in `decisions-draft.md`; section 12 repeats them.
+Status: **approved by the Owner on 2026-12-16** ("Approved, start M5-01"). M5-01 to M5-07 are done on `claude/m5` (review: `m5-07-reviews.md`; criteria: `traceability.md`; handoff: `handoff.md`). The M5-00 decisions were taken with the Owner on 2026-12-16 and are recorded in `decisions-draft.md`; section 12 repeats them.
 
 ## 1. Goal
 
