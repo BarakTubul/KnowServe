@@ -48,8 +48,11 @@ The Admin posts a Google Drive URL, and the document is created `pending`. `Cele
 - no titles in the vector metadata
 - the frontend shows `failed` as pending
 
+## Current implementation (target, M5-02: LIFE-08)
+A ready document's replacement is a new revision processed privately while the current revision stays served in the library, the bytes route, the viewer and retrieval (`admin/replace.py`). The Worker promotes it with a compare-and-swap on `current_revision_id` in the publishing transaction, after every chunk is written, and marks the old revision `superseded_at`; a failed candidate, a deleted document or a lost race changes nothing users see (`knowserve_worker/ingest.py`). Within `KS_LIFECYCLE_GRACE_DAYS` the Admin can roll back to the previous revision in one atomic swap (`admin/rollback.py`). Tests: `apps/api/tests/test_m5_replace_rollback.py`, `apps/worker/tests/test_m5_promotion.py`. Details in `../backend/admin-docs.md` (M5-02).
+
 ## Known gaps
-Every LIFE requirement is unimplemented on the target stack.
+Every LIFE requirement other than LIFE-08 (M5-02, above) is described in the linked specs' own "Current implementation" sections; this summary is not yet updated for them.
 
 ## Related docs
 `../backend/admin-docs.md`, `../backend/ingestion.md`, `../backend/documents.md`, `../backend/chat.md`, `security-and-permissions.md`, `../frontend/admin-upload.md`, `../frontend/my-documents.md`

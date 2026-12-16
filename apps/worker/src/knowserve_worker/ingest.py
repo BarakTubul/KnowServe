@@ -5,6 +5,14 @@ One attempt runs these stages from the start (no checkpoints, OPEN-31 D9) and se
 Nothing is written to ``document_chunks`` until every batch has embedded, and publication is one
 transaction (fence, deletion check, chunks, revision ``ready``, current pointer, index identity).
 
+Promotion (M5-02, ADM-15, LIFE-08) is a compare-and-swap on ``documents.current_revision_id``. The
+attempt notes the current revision when it starts (the revision users see while it runs). Under the
+document row lock in the publishing transaction, the new revision becomes current only if the
+current revision is still that one, or none, or already this revision (a re-run); the revision it
+takes over gets ``superseded_at = now()`` in the same transaction, after every chunk is written.
+If another promotion or a rollback changed the current revision in between, the attempt fails with
+nothing written and the document keeps what users see; the Admin can retry or replace again.
+
 Reindex mode (OPEN-31 D4): for a revision that is already ``ready`` and has no chunks the handler
 only writes the chunks and the index identity. Status, phase, page count, current pointer and ids
 stay as they are, and a failure never fails the revision (the terminal hook skips ``ready``
@@ -53,12 +61,15 @@ class _Revision:
     status: str
     deleted: bool
     chunk_count: int
+    # The document's current revision when this attempt started: the CAS expectation (M5).
+    expected_current: uuid.UUID | None
 
 
 _LOAD = text(
     """
     SELECT r.id, r.document_id, r.storage_key, r.status, d.deleted_at IS NOT NULL AS deleted,
-           (SELECT count(*) FROM document_chunks c WHERE c.revision_id = r.id) AS chunk_count
+           (SELECT count(*) FROM document_chunks c WHERE c.revision_id = r.id) AS chunk_count,
+           d.current_revision_id
     FROM document_revisions r JOIN documents d ON d.id = r.document_id
     WHERE r.job_id = :job_id
     """
@@ -71,7 +82,8 @@ _PHASE = text(
     """
 )
 _LOCK_DOCUMENT = text(
-    "SELECT deleted_at IS NOT NULL AS deleted FROM documents WHERE id = :id FOR UPDATE"
+    "SELECT deleted_at IS NOT NULL AS deleted, current_revision_id FROM documents "
+    "WHERE id = :id FOR UPDATE"
 )
 _DELETE_CHUNKS = text("DELETE FROM document_chunks WHERE revision_id = :id")
 _COUNT_CHUNKS = text("SELECT count(*) FROM document_chunks WHERE revision_id = :id")
@@ -87,12 +99,18 @@ _REINDEX_REVISION = text(
     "UPDATE document_revisions SET embedding_model = :model, index_identity = :identity "
     "WHERE id = :id"
 )
+# The compare-and-swap. The row is already locked; the WHERE repeats the expectation so the
+# statement alone can never overwrite a revision it did not expect.
 _SET_POINTER = text(
     """
     UPDATE documents SET current_revision_id = :revision_id, updated_at = now()
     WHERE id = :id AND deleted_at IS NULL
-      AND (current_revision_id IS NULL OR current_revision_id = :revision_id)
+      AND current_revision_id IS NOT DISTINCT FROM :expected
     """
+)
+_SUPERSEDE = text(
+    "UPDATE document_revisions SET superseded_at = now() "
+    "WHERE id = :id AND document_id = :document_id"
 )
 
 
@@ -146,7 +164,13 @@ class IngestHandler:
             logger.error("ingest job has no revision", extra={"job_id": str(ctx.job_id)})
             raise NonRetryableJobError(FailureCode.INTERNAL_ERROR)
         return _Revision(
-            row.id, row.document_id, row.storage_key, row.status, row.deleted, row.chunk_count
+            row.id,
+            row.document_id,
+            row.storage_key,
+            row.status,
+            row.deleted,
+            row.chunk_count,
+            row.current_revision_id,
         )
 
     async def _phase(self, ctx: Any, revision: _Revision, phase: str, reindex: bool) -> None:
@@ -228,11 +252,26 @@ class IngestHandler:
         async with ctx.fenced_session() as session:
             # 2. Lock the document row: a soft delete either landed before this (we stop) or
             #    waits until we commit (D7).
-            deleted = (await session.execute(_LOCK_DOCUMENT, {"id": revision.document_id})).scalar()
-            if deleted:
+            locked = (
+                await session.execute(_LOCK_DOCUMENT, {"id": revision.document_id})
+            ).one_or_none()
+            if locked is None or locked.deleted:  # gone (the sweep removed it) counts as deleted
                 if reindex:
                     return
                 raise NonRetryableJobError(FailureCode.DOCUMENT_DELETED)
+            current: uuid.UUID | None = locked.current_revision_id
+            if not reindex and current not in (None, revision.expected_current, revision.id):
+                # 3. The compare-and-swap lost: another promotion or a rollback changed what
+                #    users see while this attempt ran. Write nothing; the Admin decides again.
+                logger.warning(
+                    "ingest: current revision left unchanged",
+                    extra={
+                        "job_id": str(ctx.job_id),
+                        "document_id": str(revision.document_id),
+                        "revision_id": str(revision.id),
+                    },
+                )
+                raise NonRetryableJobError(FailureCode.INTERNAL_ERROR)
             if reindex:
                 existing = (await session.execute(_COUNT_CHUNKS, {"id": revision.id})).scalar_one()
                 if existing:
@@ -258,18 +297,23 @@ class IngestHandler:
                 await session.execute(
                     _PUBLISH_REVISION, {**params, "page_count": document.page_count}
                 )
+                if current == revision.id:
+                    return  # a re-run of an attempt that was already promoted
                 pointer = await session.execute(
-                    _SET_POINTER, {"id": revision.document_id, "revision_id": revision.id}
+                    _SET_POINTER,
+                    {
+                        "id": revision.document_id,
+                        "revision_id": revision.id,
+                        "expected": current,
+                    },
                 )
                 if pointer.rowcount != 1:  # type: ignore[attr-defined]
-                    # Another revision is already current (replacing a ready document is M5).
-                    logger.warning(
-                        "ingest: current revision left unchanged",
-                        extra={
-                            "job_id": str(ctx.job_id),
-                            "document_id": str(revision.document_id),
-                            "revision_id": str(revision.id),
-                        },
+                    # Cannot happen under the row lock; never publish a revision that is not
+                    # current, so the whole transaction is undone.
+                    raise NonRetryableJobError(FailureCode.INTERNAL_ERROR)
+                if current is not None:
+                    await session.execute(
+                        _SUPERSEDE, {"id": current, "document_id": revision.document_id}
                     )
 
 

@@ -19,10 +19,11 @@ from knowserve_core.lifecycle_contract import DISPLAY_NAME_MAX_CHARS, cap_displa
 
 pytestmark = [pytest.mark.m5, pytest.mark.admin, pytest.mark.api, pytest.mark.integration]
 
+# Rollback is implemented in M5-02 (test_m5_replace_rollback.py); restore and the deleted list
+# stay stubs until M5-03.
 STUBS = (
     ("GET", "/v1/admin/documents/deleted"),
     ("POST", f"/v1/admin/documents/{DOC}/restore"),
-    ("POST", f"/v1/admin/documents/{DOC}/rollback"),
 )
 
 
@@ -39,6 +40,18 @@ async def test_m5_01_lifecycle_stubs_answer_501_to_the_admin(
     response = await _call(client, method, template, session=admin)
     assert response.status_code == 501, response.text
     assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
+
+
+async def test_m5_02_rollback_is_no_longer_a_stub(
+    client: httpx.AsyncClient,  # noqa: F811
+    make_user: Any,
+    make_session: Any,
+) -> None:
+    admin = await make_session(await make_user("admin"))
+    path = "/v1/admin/documents/{document_id}/rollback"
+    response = await _call(client, "POST", path, session=admin)
+    assert response.status_code == 404, response.text  # an unknown document, not 501
+    assert response.json()["error"]["code"] == "DOCUMENT_NOT_FOUND"
 
 
 async def test_m5_01_the_deleted_list_is_not_read_as_a_document_id(

@@ -1,4 +1,5 @@
-"""Single PDF upload (M3-03) and failed-document file replacement (M3-05b).
+"""Single PDF upload (M3-03) and file replacement (M3-05b for failed documents, M5-02 for ready
+ones).
 
 The create route is thin: authorization and CSRF come from the dependencies, everything else is in
 ``creation.UploadService`` so the ZIP import and the replace route share one implementation.
@@ -120,6 +121,9 @@ async def replace_failed_document(
     data = await read_upload(
         file, state.settings.upload_max_pdf_bytes, AdminErrorCode.FILE_TOO_LARGE
     )
+    # Since M5-02 this also replaces a ready document (ADM-15): the current revision stays served
+    # until the Worker promotes the new one. The route description above is the OpenAPI text and
+    # is left to the Owner's contract update; ``replace.py`` holds both rule sets.
     outcome = await replace_failed_document_file(
         service=service,
         factory=state.session_factory,

@@ -193,9 +193,8 @@ async def test_adm18_same_key_replays_the_first_result_and_another_file_is_409(
     assert len(await revisions(session_factory, doc_id)) == 2
 
 
-@pytest.mark.parametrize(
-    ("status", "job"), [("ready", "done"), ("queued", "queued"), ("processing", "processing")]
-)
+# A ready document is replaceable since M5-02 (ADM-15): test_m5_replace_rollback.py covers it.
+@pytest.mark.parametrize(("status", "job"), [("queued", "queued"), ("processing", "processing")])
 async def test_adm18_documents_that_are_not_failed_are_409_and_nothing_changes(
     client: httpx.AsyncClient,
     admin: Any,

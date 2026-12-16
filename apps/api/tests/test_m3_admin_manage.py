@@ -369,7 +369,7 @@ async def test_adm09_list_paging_filters_and_cursor_validation(
         ("queued", "stuck", None, None, True, False),
         ("processing", "processing", None, None, False, False),  # live lease
         ("processing", "stuck", None, None, True, False),
-        ("ready", "done", None, None, False, False),
+        ("ready", "done", None, None, False, True),  # ADM-15 (M5-02): a ready one can be replaced
         ("failed", "failed", None, "NO_EXTRACTABLE_TEXT", True, True),  # FE-ADM-06, ADM-18
         ("failed", "failed", None, "EMBEDDING_FAILED", True, True),
         ("failed", "failed", True, "EMBEDDING_FAILED", True, False),  # a current revision exists
