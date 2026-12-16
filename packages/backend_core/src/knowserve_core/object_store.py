@@ -59,8 +59,8 @@ class ObjectStore(Protocol):
     async def delete(self, key: str) -> None:
         """Remove the object. Deleting a missing key is not an error (the call is idempotent).
 
-        Used by the API to clean up an object whose database transaction failed (M3-AC03). The
-        Worker's credential is read-only and never calls it (OPEN-31 D6).
+        Used by the API to clean up an object whose database transaction failed (M3-AC03), and by
+        the Worker's nightly lifecycle sweep (M5, ING-20), which is the Worker's only delete.
         """
         ...
 

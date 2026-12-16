@@ -240,13 +240,22 @@ async def test_m5_ing20_a_cleanup_signature_does_not_open_the_lifecycle_sweep(
 async def test_m5_ing20_a_signed_sweep_delivery_reaches_the_stub(
     engine: AsyncEngine, database_url: str, clock: FakeClock
 ) -> None:
-    """M5-01 contract: the route verifies, then answers 501 until M5-03 implements the sweep."""
+    """A correctly signed delivery runs the sweep (M5-03); with nothing to remove it answers the
+    all-zero counts. The sweep itself is tested in ``test_m5_lifecycle_sweep.py``."""
     sweep_url = PUBLIC_URL + LIFECYCLE_SWEEP_PATH
     async with client_for(engine, database_url, clock) as c:
         response = await c.post(
             LIFECYCLE_SWEEP_PATH, headers={"Upstash-Signature": sign(b"", sub=sweep_url)}
         )
-    assert response.status_code == 501
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "documents_removed": 0,
+        "revisions_removed": 0,
+        "objects_removed": 0,
+        "chunks_removed": 0,
+        "items_failed": 0,
+        "more_pending": False,
+    }
 
 
 async def test_sec14_unset_destination_url_fails_closed(

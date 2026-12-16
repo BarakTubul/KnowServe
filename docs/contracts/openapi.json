@@ -2053,7 +2053,7 @@
     },
     "/v1/admin/documents/{document_id}": {
       "delete": {
-        "description": "Soft delete only (ADM-08, OPEN-31 D7): ``deleted_at`` is set and nothing else changes.\n\nNo row is removed, no job is created, objects and chunks stay until M5. ``deleted_at`` keeps\nthe first value, so a repeated DELETE changes nothing and writes no second audit row; it\nanswers 404 like any deleted id (Q7).",
+        "description": "Soft delete (ADM-08, LIFE-06): ``deleted_at`` is set and nothing else changes.\n\nThe document is hidden from every user path at once. It can be restored for\n``KS_LIFECYCLE_GRACE_DAYS`` (``lifecycle.py``); after that the nightly lifecycle sweep removes\nits objects, chunks, revisions, access rows and the document row\n(``knowserve_core.lifecycle_sweep``). No job is created here. ``deleted_at`` keeps the first\nvalue, so a repeated DELETE changes nothing and writes no second audit row; it answers 404\nlike any deleted id (Q7).",
         "operationId": "delete_document",
         "parameters": [
           {

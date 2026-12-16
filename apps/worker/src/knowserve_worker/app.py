@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from knowserve_core import demo_cleanup, request_context
+from knowserve_core import demo_cleanup, lifecycle_sweep, request_context
 from knowserve_core.clock import Clock, SystemClock
 from knowserve_core.db import check_database, create_engine, create_session_factory
 from knowserve_core.embeddings import EmbeddingProvider, build_embedding_provider
@@ -151,8 +151,9 @@ async def _read_capped_body(request: Request) -> bytes | None:
 
 
 def _build_object_store(settings: Settings) -> ObjectStore:
-    """The Worker only reads: in production its R2 token is read-only (OPEN-31 D6) and no code
-    path here deletes or writes."""
+    """Ingestion only reads. The one path that deletes is the M5 lifecycle sweep, so the Worker's
+    R2 token needs delete permission from M5 on (an Owner check, plan section 12.2); no path here
+    writes."""
     key_id = settings.r2_access_key_id
     secret = settings.r2_secret_access_key
     return build_object_store(
@@ -545,9 +546,18 @@ async def lifecycle_sweep_run(request: Request) -> dict[str, int | bool]:
     ``KS_LIFECYCLE_SWEEP_BATCH`` items per run. Answers ``SweepResult`` counts; a run with failed
     items is not acknowledged (500) so QStash retries.
 
-    M5-01 stub: verified, then 501 until M5-03."""
+    The sweep logic and its safety rules are in ``knowserve_core.lifecycle_sweep``."""
+    state = request.app.state
+    settings: Settings = state.settings
     await _verify_maintenance_delivery(request, LIFECYCLE_SWEEP_PATH)
-    raise AppError(501, "NOT_IMPLEMENTED", "This endpoint is not implemented yet")
+
+    result = await lifecycle_sweep.run(
+        state.session_factory, state.object_store, settings, state.clock
+    )
+    if result.items_failed:
+        # Not acknowledged, so QStash retries; every step is idempotent and the rerun resumes.
+        raise AppError(500, "SWEEP_FAILED", "Lifecycle sweep did not complete; it will be retried")
+    return result.as_dict()
 
 
 def create_app(
@@ -587,12 +597,21 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.publisher = publisher or _build_publisher(settings)
+    built_stores: list[ObjectStore] = []
+
+    def get_object_store() -> ObjectStore:
+        # Built on first use and kept, so a Worker without R2 settings still starts (M3-02b).
+        if not built_stores:
+            built_stores.append(object_store or _build_object_store(settings))
+        return built_stores[0]
+
+    app.state.object_store = get_object_store
     default_handlers: dict[str, Handler] = {
         "noop": noop_handler,
         INGEST_JOB_TYPE: lazy_ingest_handler(
             app.state.session_factory,
             settings,
-            lambda: object_store or _build_object_store(settings),
+            get_object_store,
             lambda: embedding_provider or _build_embedding_provider(settings),
         ),
     }

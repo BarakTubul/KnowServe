@@ -1,7 +1,8 @@
 """M5-01 tests: the lifecycle contract on the API (docs/contracts/admin-api.md, chat-api.md).
 
 The authorization matrix for the new routes is in ``test_m3_admin_contract.py`` with every other
-Admin route. This file holds what is specific to M5-01: the stubs answer 501 after their checks,
+Admin route. This file holds what is specific to M5-01: the rollback stub answers 501 after its
+checks (until M5-02; restore and the deleted list are M5-03, ``test_m5_lifecycle_restore.py``),
 ``/documents/deleted`` is not read as a document id, the rollback body is strict, the new citation
 field defaults to false, and the provider display name is capped on write.
 """
@@ -19,11 +20,7 @@ from knowserve_core.lifecycle_contract import DISPLAY_NAME_MAX_CHARS, cap_displa
 
 pytestmark = [pytest.mark.m5, pytest.mark.admin, pytest.mark.api, pytest.mark.integration]
 
-STUBS = (
-    ("GET", "/v1/admin/documents/deleted"),
-    ("POST", f"/v1/admin/documents/{DOC}/restore"),
-    ("POST", f"/v1/admin/documents/{DOC}/rollback"),
-)
+STUBS = (("POST", f"/v1/admin/documents/{DOC}/rollback"),)
 
 
 @pytest.mark.parametrize(("method", "path"), STUBS)
@@ -48,7 +45,9 @@ async def test_m5_01_the_deleted_list_is_not_read_as_a_document_id(
 ) -> None:
     admin = await make_session(await make_user("admin"))
     response = await _call(client, "GET", "/v1/admin/documents/deleted", session=admin)
-    assert response.status_code != 404  # reached the deleted-list route, not GET /documents/{id}
+    # The deleted-list route answered, not GET /documents/{id} with a malformed id.
+    assert response.status_code == 200, response.text
+    assert response.json() == {"items": []}
 
 
 @pytest.mark.parametrize("body", [{}, {"revision_id": "nope"}, {"revision_id": DOC, "extra": 1}])
