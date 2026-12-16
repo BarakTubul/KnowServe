@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '..');
 
-describe('m0_ac06 / fe_arch_08 tooling gates', () => {
+// Each test starts a Node tool (ESLint, the schema generator) in a child process; on a loaded
+// machine that alone can take more than the default 5 s, so the group gets a longer limit.
+describe('m0_ac06 / fe_arch_08 tooling gates', { timeout: 30_000 }, () => {
   it('m0_ac06_check_api_passes_on_committed_schema', () => {
     const r = spawnSync(process.execPath, ['scripts/check-api.mjs'], {
       cwd: root,

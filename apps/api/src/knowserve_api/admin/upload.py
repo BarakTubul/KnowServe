@@ -113,9 +113,10 @@ async def replace_failed_document(
     idempotency_key: IdempotencyKey,
     file: Annotated[UploadFile, File()],
 ) -> AdminDocumentOut:
-    """Replace the file of a document with no current revision whose latest revision failed
-    (ADM-18). 409 ``DOCUMENT_NOT_REPLACEABLE`` for any other state. The rules are in
-    ``replace.py``."""
+    """Replace the file of a document. Accepted for a failed document with no current revision
+    (ADM-18), and for a ready document with nothing queued or processing (ADM-15): the current
+    version stays served until the new one is processed. 409 ``DOCUMENT_NOT_REPLACEABLE`` for any
+    other state. The rules are in ``replace.py``."""
     await reject_unknown_form_fields(request, frozenset({"file"}))
     state = request.app.state
     data = await read_upload(

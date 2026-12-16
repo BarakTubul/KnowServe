@@ -115,11 +115,14 @@ export interface paths {
         post?: never;
         /**
          * Delete Document
-         * @description Soft delete only (ADM-08, OPEN-31 D7): ``deleted_at`` is set and nothing else changes.
+         * @description Soft delete (ADM-08, LIFE-06): ``deleted_at`` is set and nothing else changes.
          *
-         *     No row is removed, no job is created, objects and chunks stay until M5. ``deleted_at`` keeps
-         *     the first value, so a repeated DELETE changes nothing and writes no second audit row; it
-         *     answers 404 like any deleted id (Q7).
+         *     The document is hidden from every user path at once. It can be restored for
+         *     ``KS_LIFECYCLE_GRACE_DAYS`` (``lifecycle.py``); after that the nightly lifecycle sweep removes
+         *     its objects, chunks, revisions, access rows and the document row
+         *     (``knowserve_core.lifecycle_sweep``). No job is created here. ``deleted_at`` keeps the first
+         *     value, so a repeated DELETE changes nothing and writes no second audit row; it answers 404
+         *     like any deleted id (Q7).
          */
         delete: operations["delete_document"];
         options?: never;
@@ -178,9 +181,10 @@ export interface paths {
         put?: never;
         /**
          * Replace Failed Document
-         * @description Replace the file of a document with no current revision whose latest revision failed
-         *     (ADM-18). 409 ``DOCUMENT_NOT_REPLACEABLE`` for any other state. The rules are in
-         *     ``replace.py``.
+         * @description Replace the file of a document. Accepted for a failed document with no current revision
+         *     (ADM-18), and for a ready document with nothing queued or processing (ADM-15): the current
+         *     version stays served until the new one is processed. 409 ``DOCUMENT_NOT_REPLACEABLE`` for any
+         *     other state. The rules are in ``replace.py``.
          */
         post: operations["replace_failed_document"];
         delete?: never;
