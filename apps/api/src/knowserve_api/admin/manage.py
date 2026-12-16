@@ -229,11 +229,14 @@ async def delete_document(
     identity: Annotated[Identity, Depends(require_admin_csrf)],
     document_id: AdminDocumentId,
 ) -> None:
-    """Soft delete only (ADM-08, OPEN-31 D7): ``deleted_at`` is set and nothing else changes.
+    """Soft delete (ADM-08, LIFE-06): ``deleted_at`` is set and nothing else changes.
 
-    No row is removed, no job is created, objects and chunks stay until M5. ``deleted_at`` keeps
-    the first value, so a repeated DELETE changes nothing and writes no second audit row; it
-    answers 404 like any deleted id (Q7)."""
+    The document is hidden from every user path at once. It can be restored for
+    ``KS_LIFECYCLE_GRACE_DAYS`` (``lifecycle.py``); after that the nightly lifecycle sweep removes
+    its objects, chunks, revisions, access rows and the document row
+    (``knowserve_core.lifecycle_sweep``). No job is created here. ``deleted_at`` keeps the first
+    value, so a repeated DELETE changes nothing and writes no second audit row; it answers 404
+    like any deleted id (Q7)."""
     async with _factory(request)() as session, session.begin():
         deleted = (
             await session.execute(

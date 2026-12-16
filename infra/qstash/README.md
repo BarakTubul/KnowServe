@@ -40,3 +40,21 @@ bash infra/qstash/demo-cleanup-schedule.sh create
 - No Cloud Scheduler job and no Terraform resource for this schedule.
 - No other maintenance route and no caller-controlled parameter (ADR 0006).
 - The Upstash token is never stored in the repository, Terraform or GitHub. It is the same value as Secret Manager `qstash-token` and is read from the Owner's console when needed.
+
+# Nightly lifecycle sweep schedule (QStash, M5)
+
+> **REQUIRES OWNER APPROVAL.** Same rules as the Demo cleanup above (plan `docs/milestones/M5/plan.md`, section 12.2, item 4). Nothing in this repository creates the schedule. Do not run `lifecycle-sweep-schedule.sh` with `QSTASH_SEND=yes` until the Owner has approved it in chat.
+
+A second QStash schedule calls `POST <worker public url>/internal/maintenance/lifecycle-sweep` once a night, with no body and no parameters. The Worker verifies the QStash signature for that exact path (a delivery signed for the Demo cleanup is rejected), then runs one bounded, idempotent sweep (`docs/contracts/jobs-outbox.md`, ING-20): documents deleted more than `KS_LIFECYCLE_GRACE_DAYS` (7) days ago, revisions superseded more than that ago, and leftovers of failed uploads, at most `KS_LIFECYCLE_SWEEP_BATCH` (50) items per run. A run with failed items answers 500, so QStash retries; the next night continues anyway.
+
+| Item | Value |
+|---|---|
+| Destination | `${KS_WORKER_PUBLIC_URL}/internal/maintenance/lifecycle-sweep` |
+| Method, body | `POST`, none |
+| Cron | `CRON_TZ=UTC 30 3 * * *` (03:30 UTC daily, half an hour after the Demo cleanup) |
+| Schedule id | `knowserve-lifecycle-sweep` |
+| Retries, timeout | QStash defaults. Every step is idempotent, so a retry is harmless |
+
+Before creating it, check that the Worker's R2 token may delete objects (plan section 12.2, item 3): until M5 the Worker's token was read-only (OPEN-31 D6), and a sweep with a read-only token fails every object step (500, retried, nothing removed in the database for those items).
+
+Runbook: the same steps as above with `lifecycle-sweep-schedule.sh` in place of `demo-cleanup-schedule.sh`. Step 2 checks that an unsigned `POST "$WORKER_PUBLIC_URL/internal/maintenance/lifecycle-sweep"` answers `401`, not `404`. Evidence: the schedule listing, the first delivery (status 200) and the `lifecycle.sweep.run` audit row with counts only. **Kill switch:** deleting or pausing this schedule stops all removals at once (`... lifecycle-sweep-schedule.sh delete`, Owner only).

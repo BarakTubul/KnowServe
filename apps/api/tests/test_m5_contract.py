@@ -1,7 +1,8 @@
 """M5-01 tests: the lifecycle contract on the API (docs/contracts/admin-api.md, chat-api.md).
 
 The authorization matrix for the new routes is in ``test_m3_admin_contract.py`` with every other
-Admin route. This file holds what is specific to M5-01: the stubs answer 501 after their checks,
+Admin route. This file holds what is specific to M5-01: the rollback stub answers 501 after its
+checks (until M5-02; restore and the deleted list are M5-03, ``test_m5_lifecycle_restore.py``),
 ``/documents/deleted`` is not read as a document id, the rollback body is strict, the new citation
 field defaults to false, and the provider display name is capped on write.
 """
@@ -19,39 +20,7 @@ from knowserve_core.lifecycle_contract import DISPLAY_NAME_MAX_CHARS, cap_displa
 
 pytestmark = [pytest.mark.m5, pytest.mark.admin, pytest.mark.api, pytest.mark.integration]
 
-# Rollback is implemented in M5-02 (test_m5_replace_rollback.py); restore and the deleted list
-# stay stubs until M5-03.
-STUBS = (
-    ("GET", "/v1/admin/documents/deleted"),
-    ("POST", f"/v1/admin/documents/{DOC}/restore"),
-)
-
-
-@pytest.mark.parametrize(("method", "path"), STUBS)
-async def test_m5_01_lifecycle_stubs_answer_501_to_the_admin(
-    client: httpx.AsyncClient,  # noqa: F811
-    make_user: Any,
-    make_session: Any,
-    method: str,
-    path: str,
-) -> None:
-    admin = await make_session(await make_user("admin"))
-    template = path.replace(DOC, "{document_id}")
-    response = await _call(client, method, template, session=admin)
-    assert response.status_code == 501, response.text
-    assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
-
-
-async def test_m5_02_rollback_is_no_longer_a_stub(
-    client: httpx.AsyncClient,  # noqa: F811
-    make_user: Any,
-    make_session: Any,
-) -> None:
-    admin = await make_session(await make_user("admin"))
-    path = "/v1/admin/documents/{document_id}/rollback"
-    response = await _call(client, "POST", path, session=admin)
-    assert response.status_code == 404, response.text  # an unknown document, not 501
-    assert response.json()["error"]["code"] == "DOCUMENT_NOT_FOUND"
+# Every M5 lifecycle route is implemented (M5-02, M5-03), so no 501 stub test remains.
 
 
 async def test_m5_01_the_deleted_list_is_not_read_as_a_document_id(
@@ -61,7 +30,9 @@ async def test_m5_01_the_deleted_list_is_not_read_as_a_document_id(
 ) -> None:
     admin = await make_session(await make_user("admin"))
     response = await _call(client, "GET", "/v1/admin/documents/deleted", session=admin)
-    assert response.status_code != 404  # reached the deleted-list route, not GET /documents/{id}
+    # The deleted-list route answered, not GET /documents/{id} with a malformed id.
+    assert response.status_code == 200, response.text
+    assert response.json() == {"items": []}
 
 
 @pytest.mark.parametrize("body", [{}, {"revision_id": "nope"}, {"revision_id": DOC, "extra": 1}])
