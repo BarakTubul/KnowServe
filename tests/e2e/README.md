@@ -20,4 +20,4 @@ Two flows stay `fixme` in real mode on purpose: an expired Demo (needs clock con
 
 # Admin flows (M3), mocked API
 
-`pnpm --filter @knowserve/frontend e2e:admin` runs `admin.mocked.spec.ts` in Chromium against the stateful `page.route` fake in `support/admin-fake-api.ts` (upload to ready, failed to replace to ready, ZIP preview, confirm and retry, non-Admin). It follows `docs/contracts/admin-api.md`, is not backend evidence and needs no emulator or database. The real-API wiring is covered by the lead's single local trial at CP6, not by a duplicate spec.
+`pnpm --filter @knowserve/frontend e2e:admin` runs `admin.mocked.spec.ts` and `admin.lifecycle.mocked.spec.ts` in Chromium against the stateful `page.route` fake in `support/admin-fake-api.ts` (upload to ready, failed to replace to ready, ZIP preview, confirm and retry, non-Admin; M5: replace a ready document and roll back, delete with the 7-day restore window and restore). It follows `docs/contracts/admin-api.md`, is not backend evidence and needs no emulator or database. The real-API wiring is covered by the lead's single local trial at CP6, not by a duplicate spec.
