@@ -44,14 +44,6 @@ export const adminText = {
     cancel: 'Cancel',
     loadingDepartments: 'Loading departments...',
   },
-  remove: {
-    title: 'Delete document',
-    body: (title: string) =>
-      `Delete "${title}"? It disappears from every department's library. This cannot be undone from here.`,
-    confirm: 'Delete',
-    deleting: 'Deleting...',
-    cancel: 'Cancel',
-  },
 } as const;
 
 export const STATUS_LABEL: Record<DocumentStatus, string> = {

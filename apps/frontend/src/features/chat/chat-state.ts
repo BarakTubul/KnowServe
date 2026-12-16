@@ -3,10 +3,15 @@ import type { DoneCitation } from './chat-stream';
 
 export type MessageStatus = 'done' | 'streaming' | 'failed' | 'aborted';
 
-/** A citation as the view shows it: a link when `available`, a plain "no longer available" note otherwise. */
+/**
+ * A citation as the view shows it: a link when `available`, a plain "no longer available" note otherwise.
+ * `earlierVersion` (M5, CHAT-15): the cited revision was replaced, so the link goes to the current
+ * document without a page target.
+ */
 export interface ViewCitation {
   label: string;
   available: boolean;
+  earlierVersion: boolean;
   documentId: string | null;
   page: number | null;
   title: string | null;
@@ -57,14 +62,28 @@ function fromServer(message: ConversationMessage): ViewMessage {
     content: message.content,
     status: message.status,
     failureCode: message.failure_code ?? null,
-    citations: message.citations.map((c) => ({
-      label: c.label,
-      // A citation without all of its parts cannot be linked, whatever `available` says.
-      available: c.available && c.document_id != null && c.page != null,
-      documentId: c.available ? (c.document_id ?? null) : null,
-      page: c.available ? (c.page ?? null) : null,
-      title: c.available ? (c.title ?? null) : null,
-    })),
+    citations: message.citations.map((c) => {
+      if (c.available && c.earlier_version && c.document_id != null) {
+        // Replaced since the answer: link to the current document, never to the old page (OPEN-11).
+        return {
+          label: c.label,
+          available: true,
+          earlierVersion: true,
+          documentId: c.document_id,
+          page: null,
+          title: c.title ?? null,
+        };
+      }
+      return {
+        label: c.label,
+        // A citation without all of its parts cannot be linked, whatever `available` says.
+        available: c.available && c.document_id != null && c.page != null,
+        earlierVersion: false,
+        documentId: c.available ? (c.document_id ?? null) : null,
+        page: c.available ? (c.page ?? null) : null,
+        title: c.available ? (c.title ?? null) : null,
+      };
+    }),
   };
 }
 
@@ -125,6 +144,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           citations: action.citations.map((c) => ({
             label: c.label,
             available: true,
+            earlierVersion: false,
             documentId: c.document_id,
             page: c.page,
             title: c.title,
@@ -148,7 +168,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
 
 /** Where a citation links to (DOC-09). The id is encoded so a hostile value cannot change the path. */
 export function citationHref(citation: ViewCitation): string | null {
-  if (!citation.available || citation.documentId === null || citation.page === null) return null;
+  if (!citation.available || citation.documentId === null) return null;
+  if (citation.earlierVersion) return `/documents/${encodeURIComponent(citation.documentId)}`;
+  if (citation.page === null) return null;
   return `/documents/${encodeURIComponent(citation.documentId)}?page=${citation.page}`;
 }
 

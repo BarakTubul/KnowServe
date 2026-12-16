@@ -42,3 +42,19 @@ export function refreshAdminDocuments(
 ): Promise<void> {
   return client.invalidateQueries({ queryKey: adminDocumentsKey(identity) });
 }
+
+/** The "Recently deleted" list (M5-03), also scoped to the identity. */
+export function deletedDocumentsKey(identity: Identity | null) {
+  return identityKey(identity, 'admin-deleted-documents');
+}
+
+/** After a delete or a restore both lists change: refetch the documents and the deleted list. */
+export async function refreshAfterLifecycleChange(
+  client: QueryClient,
+  identity: Identity | null,
+): Promise<void> {
+  await Promise.all([
+    refreshAdminDocuments(client, identity),
+    client.invalidateQueries({ queryKey: deletedDocumentsKey(identity) }),
+  ]);
+}

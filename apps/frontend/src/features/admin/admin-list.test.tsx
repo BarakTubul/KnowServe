@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  ADMIN_DELETED,
   ADMIN_LIST,
   DEPARTMENTS,
   DEPARTMENTS_LIST,
   ME,
   adminDocKey,
   adminPage,
+  deletedPage,
   departmentsOk,
   errorResponse,
   jsonResponse,
@@ -57,6 +59,8 @@ const adminBase = {
   // The AI Chat control (FE-ADM-14) is on this screen; its own tests are in ai-chat/.
   'GET /v1/admin/ai-chat': () =>
     jsonResponse(200, { state: 'disabled', emergency_override_active: false, updated_at: null }),
+  // "Recently deleted" (M5) is on this screen too; its own tests are in lifecycle.test.tsx.
+  [ADMIN_DELETED]: () => deletedPage([]),
 };
 
 function row(title: string) {

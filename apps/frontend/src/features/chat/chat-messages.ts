@@ -47,6 +47,7 @@ export interface ChatCatalog {
   sources: string;
   sourcePage: (title: string, page: number) => string;
   sourceUnavailable: string;
+  sourceEarlierVersion: (title: string) => string;
   remaining: (remaining: number, limit: number) => string;
   unavailableTitle: string;
   unavailable: Record<ChatStatusReason, string>;
@@ -93,6 +94,7 @@ const en: ChatCatalog = {
   sources: 'Sources',
   sourcePage: (title, page) => `${title}, page ${page}`,
   sourceUnavailable: 'Source no longer available',
+  sourceEarlierVersion: (title) => `${title} (from an earlier version)`,
   remaining: (remaining, limit) => `${remaining} of ${limit} questions left today`,
   unavailableTitle: 'Chat is not available right now',
   unavailable: {
@@ -172,6 +174,7 @@ const he: ChatCatalog = {
   sources: 'מקורות',
   sourcePage: (title, page) => `${title}, עמוד ${page}`,
   sourceUnavailable: 'המקור כבר אינו זמין',
+  sourceEarlierVersion: (title) => `${title} (מגרסה קודמת)`,
   remaining: (remaining, limit) => `נותרו ${remaining} מתוך ${limit} שאלות להיום`,
   unavailableTitle: 'הצ׳אט אינו זמין כרגע',
   unavailable: {
