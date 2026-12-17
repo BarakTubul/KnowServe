@@ -278,6 +278,37 @@ Files more than one slice touches: `chat/stream.py` M6-03 only (M6-04 adds the a
 - **Chat model:** `stream(messages, *, max_tokens, tools=())`; a stream may end with one `ChatToolCalls`; `PromptMessage` carries `tool_calls` or `tool_call_id`. `OpenRouterChatModel` refuses tools until M6-03.
 - **Still open, for M6-03:** the exact tool-call format OpenRouter returns for each candidate model, and whether the final answer streams after a tool call for all of them (checked in M6-07's first paid run).
 
+## 18. Status and how to pick up (2026-12-17)
+
+Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, so no CI has run on it).
+
+| Step | State |
+|---|---|
+| Plan (`17494da`) | Approved by the Owner on 2026-12-16 |
+| M6-01 contracts (`497cbd5`) | Built and checked locally: full Python suite 1,638 passed; one-connection API run 814 passed, 2 skipped; ruff and pyright clean; frontend lint, format, types and 333 tests clean |
+| Owner review of the M6-01 contracts | **Open (OPEN-36).** The seven points are below |
+| M6-02 to M6-11 | Not started |
+
+**The seven contract points waiting for the Owner (OPEN-36):**
+1. The cost allowance applies only to users answered by the conversational design. Users still on the pipeline keep today's question counts (Demo 20, Registered 100, Admin 100, and 100 a day for everyone together). The $0.20 global ceiling covers both designs.
+2. Each model call first holds its worst-case cost (9,000 input plus 700 output tokens, about $0.00125), so an answer with two searches holds up to about $0.0038 while it runs and settles to the real cost (about $0.0006) right after. The last few cents of an allowance can therefore be refused. The allowance values are placeholders until M6-07 measures real costs.
+3. An unreadable or missing mode counts as `pipeline` (chat keeps working on the tested design); an unreadable chat state still counts as `disabled`.
+4. `PUT /v1/admin/ai-chat` takes `state`, `mode` or both; each change has its own audit entry; a switch applies from the next message, and an answer already running finishes in its own design.
+5. `search_documents` takes only a query of up to 500 characters; anything else in the call is ignored, a malformed call counts as no search, and after 2 searches the model must answer.
+6. No new SSE events: `searching` once, `generating` once when the answer starts, possibly with 0 sources.
+7. The changed requirement texts: CHAT-02, CHAT-06, CHAT-07, CHAT-16, CHAT-20, AUTH-36 and EVAL-01 (section 6).
+
+**Next, once the Owner approves:** start M6-02, M6-03, M6-04, M6-05, M6-08 and M6-09 in parallel, each in its own worktree branched from `claude/m6` (section 9). M6-06 follows M6-02; the paid runs in M6-07 wait for the Owner's evaluation key (section 12.2, item 3).
+
+**To pick up on another computer:** `git fetch origin`, then `git worktree add WORKTREES/m6 claude/m6` (or check the branch out), and read this section and OPEN-36. Local-only items that do not travel with the repository: the Terraform `terraform.tfvars` and `backend.hcl` (git-ignored, see the M4 deploy notes), the user environment variables holding tokens, and the scheduled reminders in the Claude desktop app.
+
+**Other open follow-ups (not M6 work):**
+- Branch `claude/m5-ac20` (pushed, no PR yet): the M5-AC20 production evidence and the corrected R2 token comments. The nightly sweep results are added to it after the 2026-12-24 removal check, then it becomes one docs PR.
+- 2026-12-17: check the first nightly lifecycle sweep in the Worker log (expect HTTP 200, nothing removed).
+- 2026-12-22: uptime check billing review (limit about $1 a month) and the cold-start remeasure.
+- 2026-12-24: confirm the sweep removed the 2026-12-14 load-test document and the AC20 test document.
+- By 2027-05-28: rotate the production OpenAI key `knowserve-prod`, which expires around 2027-06-11.
+
 ## Related docs
 
-`../ROADMAP.md` (section 8), `../M4/handoff.md` (Deferred to M6), `../M5/handoff.md`, `../../backend/chat.md`, `../../backend/auth.md`, `../../contracts/chat-api.md`, `../../cross-cutting/evaluation.md`, `../../adr/0013-m4-chat-model.md`, `../../adr/0014-m4-retrieval-parameters-and-threshold-benchmark.md`, `../../adr/0015-m4-budget-reservation-and-stream-admission.md`, `../../adr/0016-m4-ai-chat-state-and-emergency-override.md`, `../../open-decisions.md`
+`../ROADMAP.md` (section 8), `../M7/plan.md` (outline), `../M4/handoff.md` (Deferred to M6), `../M5/handoff.md`, `../../backend/chat.md`, `../../backend/auth.md`, `../../contracts/chat-api.md`, `../../cross-cutting/evaluation.md`, `../../adr/0013-m4-chat-model.md`, `../../adr/0014-m4-retrieval-parameters-and-threshold-benchmark.md`, `../../adr/0015-m4-budget-reservation-and-stream-admission.md`, `../../adr/0016-m4-ai-chat-state-and-emergency-override.md`, `../../open-decisions.md`

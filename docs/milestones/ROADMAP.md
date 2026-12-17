@@ -270,7 +270,7 @@ The model-driven chat with a server-side `search_documents` tool (M4 handoff, M6
 
 ### 8.2 M7 Evaluation and Release
 
-Everything below, minus what moved to M6: the dataset work of M6-01 (now M6-02), judge calibration (now M6-07), the model comparison (OPEN-02, now M6-07) and Actions pinning (already done in `4ec502b`; M6-09 confirms it). What stays for M7: the final run on the held-out test set, approved thresholds (OPEN-08), final retrieval values (OPEN-03), LB-39, conflicting-source quality (old M6-06), operations (rollback exercise, restore attempt, alerts, cost report), the 20-user capacity check, the remaining M5 Low findings, the final independent review and release. The task ids in the table below keep their old M6 names until the M7 plan renumbers them.
+Everything below, minus what moved to M6: the dataset work of M6-01 (now M6-02), judge calibration (now M6-07), the model comparison (OPEN-02, now M6-07) and Actions pinning (already done in `4ec502b`; M6-09 confirms it). What stays for M7: the final run on the held-out test set, approved thresholds (OPEN-08), final retrieval values (OPEN-03), LB-39, conflicting-source quality (old M6-06), operations (rollback exercise, restore attempt, alerts, cost report), the 20-user capacity check, the remaining M5 Low findings, the final independent review and release. The task ids in the table below keep their old M6 names until the M7 plan renumbers them. A draft outline is in `M7/plan.md`; it is not approved and is replaced by the detailed M7 plan when M7 starts.
 
 The original section, kept as written:
 
