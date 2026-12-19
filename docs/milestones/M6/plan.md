@@ -278,16 +278,38 @@ Files more than one slice touches: `chat/stream.py` M6-03 only (M6-04 adds the a
 - **Chat model:** `stream(messages, *, max_tokens, tools=())`; a stream may end with one `ChatToolCalls`; `PromptMessage` carries `tool_calls` or `tool_call_id`. `OpenRouterChatModel` refuses tools until M6-03.
 - **Still open, for M6-03:** the exact tool-call format OpenRouter returns for each candidate model, and whether the final answer streams after a tool call for all of them (checked in M6-07's first paid run).
 
-## 18. Status and how to pick up (2026-12-17)
+## 18. Status and how to pick up (updated 2026-12-19)
 
-Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, so no CI has run on it).
+Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, so no CI has run on it). The six task branches below are not combined into it yet.
 
 | Step | State |
 |---|---|
 | Plan (`17494da`) | Approved by the Owner on 2026-12-16 |
 | M6-01 contracts (`497cbd5`) | Built and checked locally: full Python suite 1,638 passed; one-connection API run 814 passed, 2 skipped; ruff and pyright clean; frontend lint, format, types and 333 tests clean |
-| Owner review of the M6-01 contracts | **Open (OPEN-36).** The seven points are below |
-| M6-02 to M6-11 | Not started |
+| Owner review of the M6-01 contracts | OPEN-36. The seven points are below; the six parallel tasks started on them |
+| M6-02, M6-03, M6-04, M6-05, M6-08, M6-09 | **All six finished** and reported to the Owner, each on its own worktree branch (not yet pushed or combined) |
+| M6-06 | Not started; can start now that M6-02 is done |
+| M6-07, M6-10, M6-11 | Not started |
+
+**M6-03 (conversational chat backend), checked by the Owner:** its 96 tests pass and it touches only chat files.
+- Users get the pipeline or the conversational chat according to the mode. The pipeline code is unchanged, and the M4 and M5 chat tests still pass.
+- `search_documents` takes only a query, at most 2 searches; a malformed or unknown tool call runs no search.
+- Only citations from the message's own searches are kept, and only for documents the user can still see.
+- The model sees the last 10 messages, questions and answers only; search results are never stored.
+- New system instructions: a company-documents assistant only.
+- Every model call holds its worst case first. Stop, revalidation, errors and the 90-second limit behave as in the pipeline chat.
+- OpenRouter tool support is in; the exact tool-call format of each model is confirmed in the first paid run (M6-07).
+- Database slip, harmless: two early test runs used the default test database instead of the agent's own. No other agent used that database, so nothing was affected.
+
+**Fixes the Owner makes while combining the branches into `claude/m6`:**
+- The shared contract still rejects "0 sources", which point 6 allows; relax it in the shared file.
+- If the allowance runs out partway through an answer, the answer ends with a general error that includes the retry time. Accepted for now; the M6-10 review checks it.
+
+**Decisions waiting for the user (none blocks combining the six branches):**
+1. Off-topic requests (refines decision 8): refuse without searching, with borderline requests still required to search (recommended), or allow a search first.
+2. History rule for answers with no citations. The pipeline rule (kept by M6-03) leaves them out of the history so that not-found answers are not repeated, but in a conversation it breaks follow-ups: "Summarize the travel policy" (cited) → "Explain that more simply" (reworked, no citations) → "Shorter please" shortens the first answer, because the model never saw the second.
+3. File name after replace (M6-09): a migration `0009`, or leave it as a known gap.
+4. The four M6-08 auth decisions.
 
 **The seven contract points waiting for the Owner (OPEN-36):**
 1. The cost allowance applies only to users answered by the conversational design. Users still on the pipeline keep today's question counts (Demo 20, Registered 100, Admin 100, and 100 a day for everyone together). The $0.20 global ceiling covers both designs.
@@ -298,7 +320,7 @@ Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, 
 6. No new SSE events: `searching` once, `generating` once when the answer starts, possibly with 0 sources.
 7. The changed requirement texts: CHAT-02, CHAT-06, CHAT-07, CHAT-16, CHAT-20, AUTH-36 and EVAL-01 (section 6).
 
-**Next, once the Owner approves:** start M6-02, M6-03, M6-04, M6-05, M6-08 and M6-09 in parallel, each in its own worktree branched from `claude/m6` (section 9). M6-06 follows M6-02; the paid runs in M6-07 wait for the Owner's evaluation key (section 12.2, item 3).
+**Next:** combine the six branches into `claude/m6` with the fixes above and run the full checks (Python, one-connection API run, ruff, pyright, frontend) while the user goes through the four decisions. Then M6-06 (needs M6-02); the paid runs in M6-07 wait for the Owner's evaluation key (section 12.2, item 3); then the M6-10 review and M6-11.
 
 **To pick up on another computer:** `git fetch origin`, then `git worktree add WORKTREES/m6 claude/m6` (or check the branch out), and read this section and OPEN-36. Local-only items that do not travel with the repository: the Terraform `terraform.tfvars` and `backend.hcl` (git-ignored, see the M4 deploy notes), the user environment variables holding tokens, and the scheduled reminders in the Claude desktop app.
 
