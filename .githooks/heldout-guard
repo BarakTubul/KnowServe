@@ -1,0 +1,29 @@
+#!/bin/sh
+# Refuses a push that would publish the held-out layer C test cases (tests/eval/layer_c/README.md,
+# "Held-out test set"). Reads the pre-push ref lines on stdin; $1 is the remote name.
+ZERO=0000000000000000000000000000000000000000
+REMOTE="${1:-origin}"
+D=tests/eval/layer_c
+BAD="^$D/(heldout/|cases_(hr|eng_legal|general_sales)\.py\$|versions/|review/(owner_check_pack|reviewer_pack|independent_review|proposed_|verification\.json|review_records))"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue
+  if [ "$remote_sha" != "$ZERO" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    commits=$(git rev-list "$remote_sha..$local_sha") || exit 1
+  else
+    commits=$(git rev-list "$local_sha" --not --remotes="$REMOTE") || exit 1
+  fi
+  for c in $commits; do
+    found=$(git ls-tree -r --full-tree --name-only "$c" -- "$D" | grep -E "$BAD" | head -n 3)
+    if [ -z "$found" ] && git grep -q -E '"split": *"test"' "$c" -- ":(top)$D/*.json"; then
+      found="a $D JSON file with test-split cases"
+    fi
+    if [ -n "$found" ]; then
+      echo "pre-push: $local_ref holds held-out test material (commit $c):" >&2
+      echo "$found" >&2
+      echo "pre-push: push blocked. Held-out test cases stay local (tests/eval/layer_c/README.md)." >&2
+      exit 1
+    fi
+  done
+done
+exit 0
