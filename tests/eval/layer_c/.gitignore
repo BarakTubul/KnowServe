@@ -1,0 +1,4 @@
+# Run records and judgments from evaluation runs (M6-07 decides which to commit as evidence)
+results/
+# Held-out test cases and the files that reveal them: never commit (see README)
+heldout/

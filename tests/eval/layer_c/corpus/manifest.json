@@ -1,0 +1,627 @@
+{
+  "manifest_version": 1,
+  "documents": [
+    {
+      "key": "eng-change-freeze-calendar-2025",
+      "title": "Change Freeze Calendar 2025",
+      "owner": "engineering",
+      "allowed": [
+        "engineering"
+      ],
+      "family": "doc-release",
+      "language": "en",
+      "revision": 1,
+      "filename": "eng-change-freeze-calendar-2025.pdf",
+      "sha256": "3325d66069941dd2ea005dfff75414e584ad8468b4fd9cba956306c88ab9aa7b",
+      "pages": [
+        "Change Freeze Calendar 2025\n\nDuring a freeze, only hotfixes approved by the engineering manager on call go out.\n\nFreeze | From | To\nQ2 audit freeze | 23 June 2025 | 27 June 2025\nPeak season freeze | 24 November 2025 | 1 December 2025\nYear-end freeze | 15 December 2025 | 5 January 2026"
+      ]
+    },
+    {
+      "key": "eng-password-standard-2023",
+      "title": "Password Standard (2023)",
+      "owner": "engineering",
+      "allowed": [
+        "engineering",
+        "legal"
+      ],
+      "family": "doc-security",
+      "language": "en",
+      "revision": 1,
+      "filename": "eng-password-standard-2023.pdf",
+      "sha256": "ebd5096f6a213ef78f5c32b8c8cafe2dbac97dd11c8372d47b8c7ac4f2ccac5f",
+      "pages": [
+        "Password Standard\n\nIssued March 2023 by the IT security team.\n\nPasswords must be at least 12 characters long.\n\nPasswords must be changed every 90 days. The last 5 passwords may not be reused.",
+        "Service accounts and lockout\n\nService accounts use generated passwords of at least 32 characters, stored in the secrets vault.\n\nAccounts are locked after 10 failed sign-in attempts."
+      ]
+    },
+    {
+      "key": "eng-postmortem-guide-he",
+      "title": "מדריך תחקיר אירועים",
+      "owner": "engineering",
+      "allowed": [
+        "engineering"
+      ],
+      "family": "doc-release",
+      "language": "he",
+      "revision": 1,
+      "filename": "eng-postmortem-guide-he.pdf",
+      "sha256": "d1fd0141804c08ed48123f63ee01a62bf729aedbb30e9a368ed5ce321c9b8cc2",
+      "pages": [
+        "מדריך תחקיר אירועים\n\nיש לקיים תחקיר לכל אירוע בדרגת חומרה SEV1 או SEV2.\n\nהתחקיר מתקיים תוך 5 ימי עבודה מסיום האירוע.\n\nהתחקיר הוא ללא האשמה: מתמקדים בתהליכים ובמערכות, לא באנשים.",
+        "מבנה מסמך התחקיר\n\nמסמך התחקיר כולל תקציר, ציר זמן, השפעה על לקוחות, סיבת שורש ופעולות לתיקון.\n\nלכל פעולה לתיקון יש בעלים ותאריך יעד. פעולות לתיקון של אירוע SEV1 נסגרות תוך 30 יום.",
+        "דרגות חומרה\n\nדרגה | הגדרה | זמן תגובה\nSEV1 | השבתה מלאה של מערכת ההזמנות | 15 דקות\nSEV2 | פגיעה חלקית בשירות ללקוחות | 30 דקות\nSEV3 | תקלה ללא השפעה על לקוחות | יום עבודה"
+      ]
+    },
+    {
+      "key": "eng-release-process",
+      "title": "Release Process",
+      "owner": "engineering",
+      "allowed": [
+        "engineering"
+      ],
+      "family": "doc-release",
+      "language": "en",
+      "revision": 1,
+      "filename": "eng-release-process.pdf",
+      "sha256": "ff187a9b432e93292e5fd80424a73613942f6354cb1928c11ddf10c430ea3e8e",
+      "pages": [
+        "Release Process\n\nProduction releases happen every Tuesday and Thursday on the release train.\n\nChanges must be merged by 12:00 on the day before the release to be included.",
+        "Approval and rollback\n\nEvery release needs a change ticket approved by the on-duty release manager.\n\nA release must have a tested rollback plan, and rollback must be possible within 15 minutes.",
+        "Hotfixes\n\nHotfixes outside the release train need approval from the engineering manager on call and are reviewed in the next weekly operations review.",
+        "Code freeze\n\nThere are no production releases from 20 December to 2 January, except hotfixes."
+      ]
+    },
+    {
+      "key": "eng-security-handbook",
+      "title": "Information Security Handbook",
+      "owner": "engineering",
+      "allowed": [
+        "engineering",
+        "legal"
+      ],
+      "family": "doc-security",
+      "language": "en",
+      "revision": 1,
+      "filename": "eng-security-handbook.pdf",
+      "sha256": "2059856465c198fd22d5d31465f57891da6ca9d7ac11b7b9976fcb24664b81b3",
+      "pages": [
+        "1. Purpose and scope\n\nThis handbook sets the information security rules of Northwind Logistics. It applies to every employee, contractor and system.\n\nVersion 2.1, effective 1 April 2025.",
+        "2. Roles\n\nThe Chief Information Security Officer (CISO) owns this handbook and reports to the Chief Technology Officer.\n\nEvery system has a named owner who is responsible for applying these rules to it.",
+        "3. Asset inventory\n\nEvery laptop, server and cloud account is recorded in the asset inventory.\n\nAn asset that is not in the inventory may not connect to the company network.",
+        "4. Passwords\n\nPasswords must be at least 14 characters long.\n\nPasswords are not changed on a schedule; they are changed only when a compromise is suspected.\n\nThe VaultKey password manager is mandatory for all work passwords.",
+        "5. Multi-factor authentication\n\nMulti-factor authentication is required for email, VPN, the code repository and every production system.\n\nSMS codes are not accepted as a second factor; use the authenticator app or a hardware key.",
+        "6. Laptops\n\nFull-disk encryption is mandatory on every laptop.\n\nScreens lock automatically after 5 minutes without activity.",
+        "7. Mobile devices\n\nWork email on a personal phone is allowed only through the managed mail app.\n\nA lost phone with work data is reported to the IT service desk the same day.",
+        "8. Email and phishing\n\nSuspicious emails are reported with the Report Phish button in the mail client.\n\nThe security team runs a phishing simulation every month.",
+        "9. Reporting incidents\n\nEvery suspected security incident must be reported to the security team within 1 hour of discovery, through the security hotline or the incident channel.\n\nDo not try to investigate an incident on your own.",
+        "10. Incident handling\n\nThe security team classifies each incident and leads the response.\n\nCustomers are informed by the Customer Success team only after the security team approves the message.",
+        "11. Access control\n\nAccess follows least privilege: people get only the access their role needs.\n\nShared accounts are not allowed, except for service accounts with a named owner.",
+        "12. Access reviews\n\nManagers review their team's access every quarter.\n\nThe access of a leaver is removed on their last working day.",
+        "13. Privileged access\n\nAdministrator rights on laptops are not given by default. A developer may request them for 30 days at a time.",
+        "14. Network\n\nThe office guest Wi-Fi is separated from the company network.\n\nRemote access to internal systems is only through the company VPN.",
+        "15. Cloud accounts\n\nProduction cloud accounts are separated from development and test accounts.\n\nPublic storage buckets need written approval from the CISO.",
+        "16. Secure development\n\nEvery pull request needs at least one approving review before it is merged.\n\nSecrets are never stored in the code repository.",
+        "17. Dependencies\n\nThird-party libraries are scanned for known vulnerabilities on every build.\n\nLibraries without a release in the last 2 years are replaced where possible.",
+        "18. Vulnerability patching\n\nVulnerabilities are fixed within the time below, counted from when the security team confirms them.\n\nSeverity | Fix within\nCritical | 7 days\nHigh | 30 days\nMedium | 90 days\nLow | Next planned release",
+        "19. Penetration testing\n\nAn external penetration test of the customer-facing systems is done once a year.\n\nFindings are tracked like vulnerabilities, with the times in chapter 18.",
+        "20. Emergency production access\n\nEmergency (break-glass) access to production is granted for at most 4 hours.\n\nEvery use of break-glass access is reviewed by the CISO on the next working day.",
+        "21. Backups\n\nProduction databases are backed up every 6 hours and backups are kept for 35 days.\n\nA restore from backup is tested every quarter.",
+        "22. Logging\n\nSecurity logs are kept for 400 days.\n\nLogs may not contain passwords, tokens or full payment card numbers.",
+        "23. Supplier security\n\nSuppliers that process company data complete the security questionnaire before the contract is signed.\n\nHigh-risk suppliers are reassessed every year.",
+        "24. Data classification\n\nEvery document and data set has one of four classification levels.\n\nLevel | Example\nPublic | Published price lists\nInternal | Team meeting notes\nConfidential | Customer contracts\nRestricted | Salary data and security keys",
+        "25. Exceptions\n\nAn exception to this handbook is approved by the CISO for at most 6 months and is recorded in the risk register.",
+        "26. Training\n\nSecurity awareness training is mandatory every year.\n\nNew employees complete the training within 30 days of joining."
+      ]
+    },
+    {
+      "key": "fin-budget-2025",
+      "title": "Annual Budget 2025: Department Summary (Confidential)",
+      "owner": "finance",
+      "allowed": [
+        "finance"
+      ],
+      "family": "doc-budget",
+      "language": "en",
+      "revision": 1,
+      "filename": "fin-budget-2025.pdf",
+      "sha256": "693b84f20d8ff492fc6eba52a422a96ae9c26785161e5d257e9d593d983c13da",
+      "pages": [
+        "Annual Budget 2025: Department Summary\n\nConfidential. For the Finance department only.\n\nThe 2025 operating budget of Northwind Logistics is 48.6 million EUR, approved by the board on 12 December 2024.\n\nBudget holders receive their detailed budgets by 15 January 2025. Quarterly reforecasts are due on the tenth working day after each quarter ends.",
+        "Budget by department\n\nDepartment | 2025 budget | Change vs 2024\nHuman Resources | 3.2 million EUR | +4%\nFinance | 2.9 million EUR | +2%\nEngineering | 14.8 million EUR | +11%\nLegal | 1.6 million EUR | 0%\nSales | 9.4 million EUR | +7%\nOperations | 16.7 million EUR | +3%",
+        "Headcount and reserve\n\nThe headcount plan adds 38 new roles in 2025, of which 21 are in Engineering.\n\nA contingency reserve of 1.2 million EUR is held by the Chief Financial Officer in addition to the operating budget."
+      ]
+    },
+    {
+      "key": "fin-procurement-manual",
+      "title": "Procurement Manual",
+      "owner": "finance",
+      "allowed": [
+        "finance",
+        "engineering",
+        "legal"
+      ],
+      "family": "doc-procurement",
+      "language": "en",
+      "revision": 1,
+      "filename": "fin-procurement-manual.pdf",
+      "sha256": "e5fa7182ea149d0907767e4ce6039ccf47cc2c07e1671f08665ecd73379d15bf",
+      "pages": [
+        "1. Purpose and scope\n\nThis manual sets out how Northwind Logistics buys goods and services. It applies to every purchase paid by the company, whatever the amount, in every country where we operate.\n\nVersion 3.0, effective 1 March 2025. The manual is owned by the Head of Procurement, who reports to the Chief Financial Officer.",
+        "2. Roles\n\nThe requester describes the need and the budget holder confirms that money is available. Procurement runs the sourcing and negotiates terms. Finance pays the supplier and checks the invoice.\n\nOne person may not both approve a purchase and receive the goods for it.",
+        "3. Purchase requests\n\nEvery purchase above 500 EUR starts with a purchase request in BuyRight, the company purchasing system.\n\nPurchases of 500 EUR or less may be paid with a company card without a purchase request, provided the receipt is uploaded within 10 days.",
+        "4. Purchase orders\n\nAn approved purchase request becomes a purchase order, which BuyRight sends to the supplier.\n\nNo invoice is paid without a purchase order number, except for utilities and rent.",
+        "5. Preferred suppliers\n\nPreferred suppliers are listed in the supplier catalogue in BuyRight. Using a preferred supplier is mandatory for office supplies, laptops and travel.\n\nProcurement reviews the list of preferred suppliers every year in September.",
+        "6. Budget check\n\nBuyRight checks the request against the remaining budget of the cost centre. A request that exceeds the remaining budget is routed to the department head even when the amount is small.",
+        "7. Competitive quotes\n\nFor purchases above 10,000 EUR the requester must obtain at least three written quotes.\n\nFor purchases between 2,000 and 10,000 EUR, two written quotes are enough. Below 2,000 EUR one quote is acceptable.\n\nQuotes are attached to the purchase request in BuyRight.",
+        "8. Single-source purchases\n\nA single-source purchase above 10,000 EUR needs a written justification approved by the Head of Procurement.\n\nAcceptable reasons include a unique technical capability, compatibility with existing equipment, or an emergency as defined in chapter 19.",
+        "9. Tenders\n\nPurchases above 150,000 EUR go through a formal tender. The evaluation committee has at least three people from at least two departments.\n\nBidders receive the same information at the same time, and questions from one bidder are answered to all of them.",
+        "10. Evaluating offers\n\nOffers are scored with the weights below unless the tender documents say otherwise.\n\nCriterion | Weight\nPrice | 40%\nQuality | 30%\nDelivery | 15%\nSustainability | 15%",
+        "11. Contracts\n\nAny contract above 50,000 EUR or longer than 2 years is reviewed by Legal before signature.\n\nProcurement keeps the signed contract in the contract register.",
+        "12. Payment terms\n\nStandard payment terms are 45 days from the invoice date.\n\nEarly payment discounts are taken when the discount is at least 1%.",
+        "13. Invoices\n\nFinance pays an invoice only after a three-way match between the purchase order, the goods receipt and the invoice.\n\nAn invoice that differs from the purchase order by more than 5% goes back to the requester for approval.",
+        "14. Company cards\n\nThe monthly company card limit is 3,000 EUR for managers and 1,000 EUR for other cardholders.\n\nCompany cards may not be used for cash withdrawals or personal purchases.",
+        "15. Software and cloud services\n\nEvery new software or cloud service needs a security review by Engineering before purchase, whatever the price.\n\nFree trials that require company data are treated as purchases and need the same review.",
+        "16. Hardware\n\nLaptops are bought from the preferred supplier in the standard configurations listed in BuyRight.\n\nLaptops are replaced every 4 years, or earlier when IT confirms a defect.",
+        "17. Consultants and contractors\n\nConsultants are engaged through a statement of work with fixed deliverables.\n\nContractors engaged for more than 6 months also need approval from Human Resources.",
+        "18. Approval matrix\n\nEvery purchase request is approved according to its total value, including all years of a multi-year commitment.\n\nTotal value | Approver\nUp to 5,000 EUR | Budget holder\n5,001 to 25,000 EUR | Department head\n25,001 to 100,000 EUR | Chief Financial Officer\nAbove 100,000 EUR | Chief Executive Officer\n\nSplitting a purchase to stay below a threshold is not allowed.",
+        "19. Emergency purchases\n\nIn an emergency, a department head may approve a purchase of up to 20,000 EUR without quotes. The purchase request must be completed within 2 working days.\n\nAn emergency is a situation that threatens safety, stops operations or breaks a legal obligation.",
+        "20. Sustainability\n\nFrom 2025, suppliers with an annual spend above 100,000 EUR must share a carbon reduction plan.\n\nProcurement prefers reusable packaging and suppliers that take back their packaging.",
+        "21. Conflicts of interest in procurement\n\nMembers of an evaluation committee declare any relationship with a bidder before the evaluation starts.\n\nA committee member with a conflict of interest leaves the committee for that tender.",
+        "22. Records and audits\n\nProcurement records are kept for 7 years.\n\nInternal Audit reviews a sample of 50 purchases each quarter and reports the results to the Chief Financial Officer."
+      ]
+    },
+    {
+      "key": "fin-travel-faq-he",
+      "title": "שאלות נפוצות: נסיעות עבודה (משרד תל אביב)",
+      "owner": "finance",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-travel",
+      "language": "he",
+      "revision": 1,
+      "filename": "fin-travel-faq-he.pdf",
+      "sha256": "54312bf389b65170cf13971f4188a15a85f9fe8ae74cb1612a7f792f705b88bc",
+      "pages": [
+        "שאלות נפוצות: נסיעות עבודה\n\nהמסמך מסכם את מדיניות הנסיעות וההוצאות 2025 עבור עובדי משרד תל אביב. עודכן במרץ 2025 על ידי מחלקת הכספים.\n\nאיך מזמינים טיסה ומלון? כל הטיסות והמלונות מוזמנים דרך פורטל NorthTrip. אין להזמין ישירות מול חברות התעופה.\n\nהאם אפשר לקבל מקדמה? עובדי משרד תל אביב יכולים לבקש מקדמה של עד 1,500 ש\"ח לנסיעה, דרך מחלקת הכספים, לפחות 5 ימי עבודה לפני הנסיעה.\n\nמה תקרת המלון? התקרה הרגילה היא 170 אירו ללילה. בלונדון, פריז, ניו יורק ושיקגו התקרה גבוהה יותר, לפי הטבלה שבמדיניות.",
+        "דוחות הוצאות, מוניות וביטוח\n\nתוך כמה זמן מגישים דוח הוצאות? יש להגיש את דוח ההוצאות תוך 30 ימים מסיום הנסיעה.\n\nהאם נסיעה במונית לנמל התעופה מוחזרת? נסיעה במונית לנמל התעופה בן גוריון מוחזרת עד 150 ש\"ח לכל כיוון.\n\nהאם צריך לרכוש ביטוח נסיעות? החברה רוכשת ביטוח נסיעות לחו\"ל לכל נסיעת עבודה. אין צורך לרכוש ביטוח פרטי."
+      ]
+    },
+    {
+      "key": "fin-travel-policy-2024",
+      "title": "Travel and Expense Policy 2024",
+      "owner": "finance",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-travel",
+      "language": "en",
+      "revision": 1,
+      "filename": "fin-travel-policy-2024.pdf",
+      "sha256": "ec4ec9610e99582493b7c529424b538c9a4520975dd6185fbdd7bcddc39fe7b9",
+      "pages": [
+        "Travel and Expense Policy 2024\n\nThis policy is effective from 1 February 2024 and applies to all employees of Northwind Logistics who travel for work. It is owned by Finance.\n\nAll flights and hotels are booked through the NorthTrip portal. Bookings made directly with airlines or hotels are reimbursed only when NorthTrip had no availability.\n\nAny trip with an estimated cost above 2,000 EUR needs approval from the department head before booking.",
+        "Transport and accommodation\n\nEconomy class is used for flights shorter than 6 hours. Business class may be booked for flights of 6 hours or more.\n\nThe hotel limit is 150 EUR per night in every city. A higher rate needs written approval from the department head.\n\nPrivate car use is reimbursed at 0.30 EUR per kilometre. Parking and tolls are reimbursed in full with a receipt.",
+        "Meals and expense claims\n\nThe daily meal allowance (per diem) is 45 EUR for every full day of travel.\n\nExpense claims must be submitted within 60 days of the end of the trip, with receipts for every item above 10 EUR.\n\nAlcohol is not reimbursed."
+      ]
+    },
+    {
+      "key": "fin-travel-policy-2025",
+      "title": "Travel and Expense Policy 2025",
+      "owner": "finance",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-travel",
+      "language": "en",
+      "revision": 1,
+      "filename": "fin-travel-policy-2025.pdf",
+      "sha256": "f9079fe5b4e82d0d662f7d8562abf65da786d2ca29c5d9921c7dbd243f8e3257",
+      "pages": [
+        "Travel and Expense Policy 2025\n\nThis policy is effective from 1 January 2025 and replaces the Travel and Expense Policy 2024. It applies to all employees of Northwind Logistics who travel for work and is owned by Finance.\n\nAll flights and hotels are booked through the NorthTrip portal. Bookings made directly with airlines or hotels are reimbursed only when NorthTrip had no availability.\n\nAny trip with an estimated cost above 2,500 EUR needs approval from the department head before booking. Trips outside Europe and North America also need approval from the Chief Financial Officer.",
+        "Transport\n\nEconomy class is used for flights shorter than 8 hours. Business class may be booked for flights of 8 hours or more.\n\nRail is required instead of flying when the train journey takes less than 4 hours. First class rail is allowed for journeys longer than 2 hours.\n\nPrivate car use is reimbursed at 0.35 EUR per kilometre. Parking and tolls are reimbursed in full with a receipt.",
+        "Accommodation\n\nHotels are booked at or below the limit for the city. The limits below are per night, including breakfast and taxes.\n\nCity | Hotel limit per night\nStandard limit (all other cities) | 170 EUR\nLondon | 240 EUR\nParis | 220 EUR\nNew York | 260 EUR\nChicago | 210 EUR\n\nStays longer than 14 nights should use a serviced apartment booked through NorthTrip.",
+        "Meals and expense claims\n\nThe daily meal allowance (per diem) is 50 EUR. On travel days that start before 07:00 or end after 21:00, the allowance is 60 EUR.\n\nExpense claims must be submitted within 45 days of the end of the trip, with receipts for every item above 10 EUR.\n\nAlcohol is not reimbursed, except at client dinners approved in advance by a director.\n\nIf a receipt is lost, a signed missing-receipt declaration is accepted for amounts up to 40 EUR."
+      ]
+    },
+    {
+      "key": "fin-vendor-onboarding-checklist",
+      "title": "New Supplier Onboarding Checklist",
+      "owner": "finance",
+      "allowed": [
+        "finance",
+        "legal"
+      ],
+      "family": "doc-procurement",
+      "language": "en",
+      "revision": 1,
+      "filename": "fin-vendor-onboarding-checklist.pdf",
+      "sha256": "7dbc3eb488550273585d2f035edbaa0ccbbf10e287be249247f012bff4f929c3",
+      "pages": [
+        "New Supplier Onboarding Checklist\n\nUse this checklist before a new supplier receives its first purchase order.\n\nBank details are verified by a call-back to a phone number taken from an independent source, never from the invoice or the email that sent the details.\n\nEvery new supplier is screened against the sanctions lists and its VAT number is checked. New suppliers sign the Supplier Code of Conduct before the first order.\n\nFor purchases above 15,000 EUR, collect three written quotes before choosing a new supplier.",
+        "Set-up and changes\n\nA new supplier is set up in BuyRight within 5 working days of a complete request.\n\nChanges to supplier bank details always need a call-back verification by two people from Finance.\n\nSuppliers that have received no order for 24 months are deactivated."
+      ]
+    },
+    {
+      "key": "hr-benefits-guide-2025",
+      "title": "Employee Benefits Guide 2025",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-benefits",
+      "language": "en",
+      "revision": 1,
+      "filename": "hr-benefits-guide-2025.pdf",
+      "sha256": "5c7420cb625b483b595f1436bdeb6d638471c8ffab85eedb2ab734069394b155",
+      "pages": [
+        "1. About this guide\n\nThis guide describes the benefits for employees of Northwind Logistics in the Netherlands, France, the United States and Israel in 2025.\n\nWhere a benefit differs by country, the guide says so. Questions go to your HR business partner.",
+        "2. Eligibility\n\nBenefits start on the first day of employment, except the pension plan, which starts after the probation period.\n\nPart-time employees receive the same benefits; fixed amounts are paid in proportion to their contracted hours.",
+        "3. Pension\n\nNorthwind Logistics matches employee pension contributions up to 6% of base salary.\n\nIn the United States the plan is a 401(k) with the same 6% match.",
+        "4. Health insurance\n\nEmployees in the Netherlands and France choose one of three health plans, shown on the next page. The choice can be changed once a year, in November.\n\nHealth insurance in the United States is described in the US supplement. In Israel, supplementary health insurance is described in the Israel benefits summary.",
+        "5. Health plans\n\nPlan | Employee cost per month | Covers\nBasic | 0 EUR | GP, hospital, prescriptions\nPlus | 35 EUR | Basic plus dental and physiotherapy\nFamily | 90 EUR | Plus for partner and children",
+        "6. Life and disability insurance\n\nLife insurance pays three times the annual base salary.\n\nDisability insurance pays 70% of the base salary after 2 years of illness.",
+        "7. Wellbeing\n\nThe employee assistance programme offers 6 free counselling sessions per year, confidential and available in five languages.",
+        "8. Sports\n\nA sports subsidy of 40 EUR per month is paid towards a gym or sports club membership.",
+        "9. Mobility\n\nEmployees in the Netherlands and France may lease a bike through the company, with the costs deducted from gross salary, up to a bike value of 2,500 EUR.\n\nPublic transport costs for commuting are reimbursed in full.",
+        "10. Learning\n\nEvery employee has a personal learning budget of 1,200 EUR per year.\n\nUnused learning budget does not carry over to the next year. Courses longer than 5 days need approval from the manager.",
+        "11. Family support\n\nChildcare support of 150 EUR per month is paid for each child under 4.",
+        "12. Israel\n\nIn Israel, Northwind Logistics contributes 7.5% of salary to a study fund, and the employee contributes 2.5%.\n\nOther benefits for the Tel Aviv office are listed in the Israel benefits summary."
+      ]
+    },
+    {
+      "key": "hr-benefits-summary-he",
+      "title": "סיכום הטבות לעובדי ישראל 2025",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-benefits",
+      "language": "he",
+      "revision": 1,
+      "filename": "hr-benefits-summary-he.pdf",
+      "sha256": "76a4b24d70e335e729a28674114ada459ad9266c5d612b023362dcae403fa953",
+      "pages": [
+        "סיכום הטבות לעובדי ישראל 2025\n\nמסמך זה מסכם את ההטבות לעובדי משרד תל אביב בשנת 2025.\n\nקרן השתלמות: החברה מפרישה 7.5% מהשכר והעובד מפריש 2.5%.\n\nכרטיס ארוחות: כל עובד מקבל כרטיס ארוחות בשווי 45 ש\"ח לכל יום עבודה במשרד.",
+        "למידה ומתנות לחג\n\nתקציב למידה: לכל עובד תקציב למידה אישי של 1,000 אירו בשנה.\n\nשי לחג: העובדים מקבלים שוברי מתנה בשווי 500 ש\"ח בראש השנה ובפסח.",
+        "בריאות ותחבורה\n\nביטוח בריאות משלים ניתן לכל העובדים ולבני משפחתם, במימון מלא של החברה.\n\nחניה במשרד תל אביב ניתנת לפי זמינות. עובדים שמגיעים בתחבורה ציבורית מקבלים החזר מלא של כרטיס חופשי חודשי."
+      ]
+    },
+    {
+      "key": "hr-code-of-conduct",
+      "title": "Code of Conduct",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-workplace",
+      "language": "en",
+      "revision": 1,
+      "filename": "hr-code-of-conduct.pdf",
+      "sha256": "2ef3495953253c730c7f33decae6d91949bc546c1171aab811663e50f7f0fad3",
+      "pages": [
+        "Code of Conduct\n\nThis code applies to all employees, contractors and board members of Northwind Logistics. Breaches can lead to disciplinary action, up to dismissal.\n\nManagers are responsible for explaining the code to new team members during their first month.",
+        "Gifts and hospitality\n\nEmployees may accept gifts or hospitality worth up to 50 EUR per occasion. Anything above 50 EUR must be declared in the gifts register within 5 working days.\n\nCash gifts and gift cards are never accepted, whatever the amount.",
+        "Conflicts of interest\n\nA potential conflict of interest must be declared to your manager and to Legal within 14 days of becoming aware of it.\n\nSecond jobs and paid board positions need written approval from Human Resources.",
+        "Speaking up\n\nConcerns can be reported through the SpeakUp line, which is run by an external provider and allows anonymous reports.\n\nReports are acknowledged within 7 days. Northwind Logistics does not tolerate retaliation against anyone who reports a concern in good faith.",
+        "Confidentiality and public statements\n\nOnly the Communications team speaks to journalists on behalf of the company.\n\nCustomer information is confidential and may not be shared on social media, even after it has become public elsewhere."
+      ]
+    },
+    {
+      "key": "hr-leave-israel-he",
+      "title": "נוהל חופשות ומילואים: משרד תל אביב",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-leave",
+      "language": "he",
+      "revision": 1,
+      "filename": "hr-leave-israel-he.pdf",
+      "sha256": "ca1a9e056d3486faa3852946027231b1f34294ff8a74cdafae0388692a5ef1f0",
+      "pages": [
+        "נוהל חופשות ומילואים\n\nעובדי משרד תל אביב זכאים ל-25 ימי חופשה בתשלום בשנה, בהתאם למדיניות החופשות 2025 של החברה.\n\nהמשרד סגור בראש השנה, ביום כיפור, ביום הראשון של סוכות, בימים הראשון והשביעי של פסח, ביום העצמאות ובשבועות. ימים אלה אינם נגרעים ממכסת החופשה.",
+        "שירות מילואים\n\nהחברה משלימה את השכר המלא לעובדים בשירות מילואים, מעבר לתגמולים מהמוסד לביטוח לאומי.\n\nיש לעדכן את המנהל הישיר ואת משאבי האנוש בהקדם האפשרי ולהעביר אליהם את צו המילואים.\n\nלאחר שירות מילואים של יותר מ-30 ימים ברציפות, העובד זכאי ל-2 ימי חופשה נוספים."
+      ]
+    },
+    {
+      "key": "hr-leave-policy-2024",
+      "title": "Leave Policy 2024",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-leave",
+      "language": "en",
+      "revision": 1,
+      "filename": "hr-leave-policy-2024.pdf",
+      "sha256": "3e87a7a67aab34f1587340903687d061de6da01881be741cdb637384678ff48e",
+      "pages": [
+        "Leave Policy 2024\n\nThis policy is effective from 1 January 2024 and applies to all full-time employees of Northwind Logistics.\n\nFull-time employees receive 22 days of paid annual leave per calendar year.\n\nUp to 5 unused days may be carried over and must be used by 31 March of the following year.",
+        "Sick and parental leave\n\nEmployees receive 10 days of paid sick leave per year.\n\nThe primary caregiver receives 16 weeks of paid parental leave.\n\nLeave requests of more than 5 consecutive days are submitted 4 weeks in advance."
+      ]
+    },
+    {
+      "key": "hr-leave-policy-2025",
+      "title": "Leave Policy 2025",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-leave",
+      "language": "en",
+      "revision": 1,
+      "filename": "hr-leave-policy-2025.pdf",
+      "sha256": "3d4b8973b3146b5f79c33130e4568e99665bd0e1bf60f179a7d2e5012fd44f21",
+      "pages": [
+        "Leave Policy 2025\n\nThis policy is effective from 1 January 2025 and replaces the Leave Policy 2024. It applies to all full-time employees of Northwind Logistics; part-time employees receive leave in proportion to their contracted hours.\n\nFull-time employees receive 25 days of paid annual leave per calendar year.\n\nUp to 8 unused days may be carried over and must be used by 30 April of the following year.",
+        "Sick and parental leave\n\nEmployees receive 12 days of paid sick leave per year. A medical certificate is required from the fourth consecutive day of absence.\n\nThe primary caregiver receives 18 weeks of paid parental leave and the secondary caregiver receives 6 weeks.",
+        "Other leave and requests\n\nEvery employee may take 1 paid volunteering day per year for a registered charity.\n\nBereavement leave is 5 paid days for an immediate family member.\n\nLeave requests of more than 5 consecutive days are submitted 3 weeks in advance."
+      ]
+    },
+    {
+      "key": "hr-recruitment-procedure",
+      "title": "Recruitment Procedure",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-hiring",
+      "language": "en",
+      "revision": 1,
+      "filename": "hr-recruitment-procedure.pdf",
+      "sha256": "707e0e3c0a99a9a58b981c0df2c187dd1098e45dc5b62ffc1b4227733187b782",
+      "pages": [
+        "Recruitment Procedure\n\nEvery vacancy is opened in the RecruitHub system with an approved headcount.\n\nVacancies are published internally for 5 working days before they are advertised externally.",
+        "Interviews\n\nEvery interview panel has at least three interviewers, one of them from outside the hiring team.\n\nInterviewers submit their feedback in RecruitHub within 2 working days.",
+        "Referrals\n\nAn employee who refers a candidate who is hired receives a referral bonus of 1,500 EUR, paid after the new hire completes 6 months.\n\nReferral bonuses are not paid to Human Resources staff or to the hiring manager.",
+        "Offers and checks\n\nOffers are made by Human Resources only, never by the hiring manager.\n\nBackground checks are done for roles with access to finance systems."
+      ]
+    },
+    {
+      "key": "hr-remote-work-policy",
+      "title": "Remote Work Policy",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources",
+        "finance",
+        "engineering",
+        "legal",
+        "sales"
+      ],
+      "family": "doc-workplace",
+      "language": "en",
+      "revision": 1,
+      "filename": "hr-remote-work-policy.pdf",
+      "sha256": "3c07d02518d526842a5e4cdf5146d2568e9d173fef617e3d5f104b72c78ec2a7",
+      "pages": [
+        "Remote Work Policy\n\nEmployees may work remotely up to 3 days per week. Tuesdays and Thursdays are office days for everyone.\n\nRemote work is agreed with the line manager and recorded in the HR system.",
+        "Working abroad and equipment\n\nWorking from another country is allowed for up to 20 working days per calendar year, with approval from Human Resources.\n\nEmployees who work remotely receive a one-time home office allowance of 300 EUR.",
+        "Reviews and probation\n\nRemote work arrangements are reviewed every 12 months.\n\nEmployees in their probation period work from the office at least 4 days a week."
+      ]
+    },
+    {
+      "key": "hr-salary-bands-2025",
+      "title": "Salary Bands 2025 (Confidential)",
+      "owner": "human-resources",
+      "allowed": [
+        "human-resources"
+      ],
+      "family": "doc-hiring",
+      "language": "en",
+      "revision": 1,
+      "filename": "hr-salary-bands-2025.pdf",
+      "sha256": "a7f45eaed0403a0650e539fe1f697c5e8ec4e693f81806413585b042f1ec2e71",
+      "pages": [
+        "Salary Bands 2025\n\nConfidential. For Human Resources only.\n\nBand | Example titles | Annual base salary\nB1 | Associate | 38,000 to 48,000 EUR\nB2 | Specialist | 46,000 to 60,000 EUR\nB3 | Senior specialist | 58,000 to 76,000 EUR\nB4 | Lead or manager | 72,000 to 95,000 EUR\nB5 | Director | 92,000 to 130,000 EUR",
+        "Using the bands\n\nOffers above the midpoint of a band need approval from the HR director.\n\nBands are reviewed every October against market data."
+      ]
+    },
+    {
+      "key": "legal-data-retention-policy-2025",
+      "title": "Data Retention Policy 2025",
+      "owner": "legal",
+      "allowed": [
+        "legal",
+        "engineering",
+        "human-resources",
+        "finance"
+      ],
+      "family": "doc-retention",
+      "language": "en",
+      "revision": 1,
+      "filename": "legal-data-retention-policy-2025.pdf",
+      "sha256": "793e38348df326ea91bfb358d0c38fb0b7cb85358737254e6455119c40c62288",
+      "pages": [
+        "Data Retention Policy 2025\n\nThis policy is effective from 1 July 2025 and replaces the Records Retention Schedule 2022.\n\nPersonal data is kept only as long as it is needed for the purpose it was collected for, and never longer than the period below.",
+        "Retention periods\n\nRecord type | Retention period\nInvoices and accounting records | 7 years\nCustomer contracts | 10 years after the contract ends\nCVs of candidates not hired | 6 months\nEmployee personnel files | 7 years after employment ends\nCCTV recordings | 28 days\nShipment tracking data | 3 years",
+        "Legal hold and deletion\n\nWhen litigation is expected, Legal can place a legal hold, which suspends deletion and overrides every period in this policy.\n\nDeletion is confirmed in the retention register each quarter."
+      ]
+    },
+    {
+      "key": "legal-privacy-incident-he",
+      "title": "נוהל טיפול באירועי פרטיות",
+      "owner": "legal",
+      "allowed": [
+        "legal",
+        "engineering"
+      ],
+      "family": "doc-retention",
+      "language": "he",
+      "revision": 1,
+      "filename": "legal-privacy-incident-he.pdf",
+      "sha256": "0610c88a1b360d4e73f46297d6d5acf6cb68a780c77b772ce73274b9ed2a5506",
+      "pages": [
+        "נוהל טיפול באירועי פרטיות\n\nכל חשד לדליפת מידע אישי מדווח לממונה על הגנת הפרטיות תוך 24 שעות מגילויו.\n\nהממונה על הגנת הפרטיות מנהל את יומן אירועי הפרטיות ומחליט אם האירוע חמור.",
+        "דיווח לרשות ולהנהלה\n\nכאשר נדרש, הודעה לרשות להגנת הפרטיות נשלחת תוך 72 שעות מגילוי האירוע.\n\nאירוע חמור מדווח גם להנהלה הבכירה באותו יום.",
+        "הודעה לנפגעים ותרגול\n\nכאשר יש סיכון ממשי לאנשים שהמידע שלהם נחשף, הם מקבלים הודעה בכתב תוך 7 ימים.\n\nתרגיל אירוע פרטיות מתקיים פעמיים בשנה."
+      ]
+    },
+    {
+      "key": "legal-retention-schedule-2022",
+      "title": "Records Retention Schedule 2022",
+      "owner": "legal",
+      "allowed": [
+        "legal",
+        "engineering",
+        "human-resources",
+        "finance"
+      ],
+      "family": "doc-retention",
+      "language": "en",
+      "revision": 1,
+      "filename": "legal-retention-schedule-2022.pdf",
+      "sha256": "803f08a5396e510e64debdd29bba40005ee01c04597da1f2e5f5aa7408e4a3e4",
+      "pages": [
+        "Records Retention Schedule 2022\n\nRecord type | Retention period\nInvoices and accounting records | 7 years\nCustomer contracts | 7 years after the contract ends\nCVs of candidates not hired | 12 months\nCCTV recordings | 30 days",
+        "Destruction\n\nPaper records are destroyed by the certified shredding provider, who issues a destruction certificate."
+      ]
+    },
+    {
+      "key": "legal-signature-authority",
+      "title": "Contract Signature Authority",
+      "owner": "legal",
+      "allowed": [
+        "legal",
+        "sales",
+        "finance"
+      ],
+      "family": "doc-contracts",
+      "language": "en",
+      "revision": 1,
+      "filename": "legal-signature-authority.pdf",
+      "sha256": "87135e3882361b17851dd8b6ce031f1a7897b16e49a27be5bab880edc971c17f",
+      "pages": [
+        "Contract Signature Authority\n\nOnly the people listed in this policy may sign contracts on behalf of Northwind Logistics. A contract signed by anyone else is not binding on the company until it is ratified.",
+        "Who may sign\n\nTotal contract value | Who may sign\nUp to 50,000 EUR | Department head\n50,001 to 250,000 EUR | Sales director or CFO\n250,001 to 1,000,000 EUR | CFO\nAbove 1,000,000 EUR | CEO",
+        "Special terms\n\nA customer contract with a liability cap above 2 million EUR, or with unlimited liability, needs approval from the General Counsel.\n\nNDAs on the standard template may be signed by any director.\n\nElectronic signatures through SignPoint are valid for every contract."
+      ]
+    },
+    {
+      "key": "sales-commission-plan-2024",
+      "title": "Sales Commission Plan 2024",
+      "owner": "sales",
+      "allowed": [
+        "sales",
+        "finance"
+      ],
+      "family": "doc-commission",
+      "language": "en",
+      "revision": 1,
+      "filename": "sales-commission-plan-2024.pdf",
+      "sha256": "b6f589bf7fc515ac2069ae7ce239d2013deec7d7f63eefa1884532495af6e333",
+      "pages": [
+        "Sales Commission Plan 2024\n\nThis plan is effective from 1 January 2024 for account executives.\n\nAccount executives earn 8% commission on new annual contract value.\n\nAbove 100% of quota the rate rises to 12%.",
+        "Payment\n\nCommission is paid quarterly, with the salary of the month after the quarter ends."
+      ]
+    },
+    {
+      "key": "sales-commission-plan-2025",
+      "title": "Sales Commission Plan 2025",
+      "owner": "sales",
+      "allowed": [
+        "sales",
+        "finance"
+      ],
+      "family": "doc-commission",
+      "language": "en",
+      "revision": 1,
+      "filename": "sales-commission-plan-2025.pdf",
+      "sha256": "d5d1d2e70b89aec7f7689b864bceb162fcd1006016a5217327ff0586003b5c19",
+      "pages": [
+        "Sales Commission Plan 2025\n\nThis plan is effective from 1 January 2025 and replaces the Sales Commission Plan 2024.\n\nAccount executives earn 7% commission on new annual contract value.\n\nAbove 110% of quota the rate rises to 14%.",
+        "Payment and clawback\n\nCommission is paid monthly, at the end of the month after the deal is invoiced.\n\nIf a customer cancels within 6 months of signature, the commission is recovered from future payments.",
+        "Special deals\n\nFor multi-year deals, commission is paid on the first year's contract value only.\n\nRenewals earn 2% commission."
+      ]
+    },
+    {
+      "key": "sales-playbook",
+      "title": "Sales Playbook",
+      "owner": "sales",
+      "allowed": [
+        "sales"
+      ],
+      "family": "doc-playbook",
+      "language": "en",
+      "revision": 1,
+      "filename": "sales-playbook.pdf",
+      "sha256": "dd71100ce49e429d909850655f9fa725618a1c72022bcd2fad6903fad3f47865",
+      "pages": [
+        "1. About this playbook\n\nThis playbook is for account executives and sales managers of Northwind Logistics. It describes how we find, win and keep customers.",
+        "2. Customer segments\n\nSMB customers have fewer than 200 employees, mid-market customers have 200 to 2,000 employees, and enterprise customers have more than 2,000 employees.\n\nEnterprise accounts are always handled by a named account executive.",
+        "3. Territories\n\nBenelux and France are served from Rotterdam and Lyon, North America from Chicago, and Israel and Cyprus from Tel Aviv from 2025.",
+        "4. Ideal customer profile\n\nOur best customers ship at least 300 parcels a month and sell to more than one country.",
+        "5. Prospecting\n\nEach account executive books at least 8 first meetings per month.\n\nCold outreach follows the contact rules of the privacy notice.",
+        "6. Qualification\n\nWe qualify opportunities with FAST: Fit, Authority, Size and Timing.\n\nAn opportunity is qualified when all four are confirmed in the CRM.",
+        "7. Discovery\n\nA discovery call ends with an agreed next step and a date for it.",
+        "8. Demos\n\nDemos use the sandbox environment only, never real customer data.",
+        "9. Proposals\n\nProposals are valid for 30 days from the date they are sent.",
+        "10. Pricing overview\n\nList prices are kept in the price book in the CRM. Prices depend on the number of shipments per month, shown on the next page.",
+        "11. Pricing tiers\n\nTier | Shipments per month | Price per shipment\nStarter | up to 500 | 4.20 EUR\nGrowth | 501 to 5,000 | 3.60 EUR\nScale | above 5,000 | 2.90 EUR",
+        "12. Negotiation\n\nTrade concessions, do not give them away: a lower price comes with a longer term or a larger volume commitment.",
+        "13. Discount approval\n\nDiscounts are measured against the list price for the whole contract term.\n\nDiscount | Who approves\nUp to 10% | Account executive\n10.1% to 20% | Sales manager\nAbove 20% | VP Sales\nAbove 30% | VP Sales and CFO",
+        "14. Contracts and handover\n\nThe minimum contract term is 12 months.\n\nThe account executive hands the customer over to Customer Success within 5 working days of signature.",
+        "15. CRM hygiene\n\nClose dates are updated every week.\n\nOpportunities with no activity for 30 days are flagged to the sales manager.",
+        "16. Renewals\n\nRenewal conversations start 90 days before the contract end date.\n\nPrice increases at renewal are capped at 5% without approval from the VP Sales."
+      ]
+    },
+    {
+      "key": "sales-pricing-sheet-he",
+      "title": "מחירון ותנאים מסחריים: שוק ישראל 2025",
+      "owner": "sales",
+      "allowed": [
+        "sales"
+      ],
+      "family": "doc-playbook",
+      "language": "he",
+      "revision": 1,
+      "filename": "sales-pricing-sheet-he.pdf",
+      "sha256": "295cd225444544df7ba89e8da5c36d0352335003f819455bd386c559021b8a8c",
+      "pages": [
+        "מחירון שוק ישראל 2025\n\nהמחירים למשלוח, לפי מספר המשלוחים בחודש. המחירים אינם כוללים מע\"מ.\n\nחבילה | משלוחים בחודש | מחיר למשלוח\nStarter | עד 500 | 16.50 ש\"ח\nGrowth | 501 עד 5,000 | 14 ש\"ח\nScale | מעל 5,000 | 11.40 ש\"ח",
+        "הנחות ותנאים\n\nמנהל מכירות רשאי לאשר הנחה של עד 15%. הנחה גבוהה יותר דורשת אישור של סמנכ\"ל המכירות.\n\nתנאי התשלום הם שוטף + 30.\n\nדמי ההקמה של 1,200 ש\"ח מבוטלים ללקוחות שחותמים על חוזה של 24 חודשים."
+      ]
+    }
+  ]
+}

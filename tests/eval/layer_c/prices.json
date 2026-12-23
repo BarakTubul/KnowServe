@@ -1,0 +1,5 @@
+{
+  "openai/gpt-6-luna": {"input": 0.10, "output": 0.50},
+  "openai/gpt-6-luna-pro": {"input": 0.10, "output": 0.50},
+  "google/gemini-3.7-flash": {"input": 0.75, "output": 3.75}
+}

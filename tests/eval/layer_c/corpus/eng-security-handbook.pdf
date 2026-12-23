@@ -1,0 +1,412 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R 23 0 R 25 0 R 27 0 R 29 0 R 31 0 R 33 0 R 35 0 R 37 0 R 39 0 R 41 0 R 43 0 R 45 0 R 47 0 R 49 0 R 51 0 R 53 0 R 55 0 R] /Count 26 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 339 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (1. Purpose and scope) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (This handbook sets the information security rules of Northwind Logistics. It applies to) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (every employee, contractor and system.) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (Version 2.1, effective 1 April 2025.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 357 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (2. Roles) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (The Chief Information Security Officer \(CISO\) owns this handbook and reports to the) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (Chief Technology Officer.) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (Every system has a named owner who is responsible for applying these rules to it.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 287 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (3. Asset inventory) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Every laptop, server and cloud account is recorded in the asset inventory.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (An asset that is not in the inventory may not connect to the company network.) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 415 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (4. Passwords) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Passwords must be at least 14 characters long.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Passwords are not changed on a schedule; they are changed only when a compromise is) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (suspected.) Tj ET
+BT /F1 10.5 Tf 72.00 619.00 Td (The VaultKey password manager is mandatory for all work passwords.) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+endobj
+14 0 obj
+<< /Length 421 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (5. Multi-factor authentication) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Multi-factor authentication is required for email, VPN, the code repository and every) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (production system.) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (SMS codes are not accepted as a second factor; use the authenticator app or a hardware) Tj ET
+BT /F1 10.5 Tf 72.00 627.00 Td (key.) Tj ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 16 0 R >>
+endobj
+16 0 obj
+<< /Length 238 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (6. Laptops) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Full-disk encryption is mandatory on every laptop.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Screens lock automatically after 5 minutes without activity.) Tj ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 18 0 R >>
+endobj
+18 0 obj
+<< /Length 287 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (7. Mobile devices) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Work email on a personal phone is allowed only through the managed mail app.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (A lost phone with work data is reported to the IT service desk the same day.) Tj ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 20 0 R >>
+endobj
+20 0 obj
+<< /Length 275 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (8. Email and phishing) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Suspicious emails are reported with the Report Phish button in the mail client.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (The security team runs a phishing simulation every month.) Tj ET
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 22 0 R >>
+endobj
+22 0 obj
+<< /Length 382 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (9. Reporting incidents) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Every suspected security incident must be reported to the security team within 1 hour of) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (discovery, through the security hotline or the incident channel.) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (Do not try to investigate an incident on your own.) Tj ET
+endstream
+endobj
+23 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 24 0 R >>
+endobj
+24 0 obj
+<< /Length 346 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (10. Incident handling) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (The security team classifies each incident and leads the response.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Customers are informed by the Customer Success team only after the security team) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (approves the message.) Tj ET
+endstream
+endobj
+25 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 26 0 R >>
+endobj
+26 0 obj
+<< /Length 292 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (11. Access control) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Access follows least privilege: people get only the access their role needs.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Shared accounts are not allowed, except for service accounts with a named owner.) Tj ET
+endstream
+endobj
+27 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 28 0 R >>
+endobj
+28 0 obj
+<< /Length 246 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (12. Access reviews) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Managers review their team's access every quarter.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (The access of a leaver is removed on their last working day.) Tj ET
+endstream
+endobj
+29 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 30 0 R >>
+endobj
+30 0 obj
+<< /Length 247 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (13. Privileged access) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Administrator rights on laptops are not given by default. A developer may request them) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (for 30 days at a time.) Tj ET
+endstream
+endobj
+31 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 32 0 R >>
+endobj
+32 0 obj
+<< /Length 256 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (14. Network) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (The office guest Wi-Fi is separated from the company network.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Remote access to internal systems is only through the company VPN.) Tj ET
+endstream
+endobj
+33 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 34 0 R >>
+endobj
+34 0 obj
+<< /Length 270 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (15. Cloud accounts) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Production cloud accounts are separated from development and test accounts.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Public storage buckets need written approval from the CISO.) Tj ET
+endstream
+endobj
+35 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 36 0 R >>
+endobj
+36 0 obj
+<< /Length 263 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (16. Secure development) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Every pull request needs at least one approving review before it is merged.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Secrets are never stored in the code repository.) Tj ET
+endstream
+endobj
+37 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 38 0 R >>
+endobj
+38 0 obj
+<< /Length 285 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (17. Dependencies) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Third-party libraries are scanned for known vulnerabilities on every build.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Libraries without a release in the last 2 years are replaced where possible.) Tj ET
+endstream
+endobj
+39 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 40 0 R >>
+endobj
+40 0 obj
+<< /Length 1001 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (18. Vulnerability patching) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Vulnerabilities are fixed within the time below, counted from when the security team) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (confirms them.) Tj ET
+72.00 636.00 234.00 20 re S
+BT /F2 9.5 Tf 78.00 642.50 Td (Severity) Tj ET
+306.00 636.00 234.00 20 re S
+BT /F2 9.5 Tf 312.00 642.50 Td (Fix within) Tj ET
+72.00 616.00 234.00 20 re S
+BT /F1 9.5 Tf 78.00 622.50 Td (Critical) Tj ET
+306.00 616.00 234.00 20 re S
+BT /F1 9.5 Tf 312.00 622.50 Td (7 days) Tj ET
+72.00 596.00 234.00 20 re S
+BT /F1 9.5 Tf 78.00 602.50 Td (High) Tj ET
+306.00 596.00 234.00 20 re S
+BT /F1 9.5 Tf 312.00 602.50 Td (30 days) Tj ET
+72.00 576.00 234.00 20 re S
+BT /F1 9.5 Tf 78.00 582.50 Td (Medium) Tj ET
+306.00 576.00 234.00 20 re S
+BT /F1 9.5 Tf 312.00 582.50 Td (90 days) Tj ET
+72.00 556.00 234.00 20 re S
+BT /F1 9.5 Tf 78.00 562.50 Td (Low) Tj ET
+306.00 556.00 234.00 20 re S
+BT /F1 9.5 Tf 312.00 562.50 Td (Next planned release) Tj ET
+endstream
+endobj
+41 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 42 0 R >>
+endobj
+42 0 obj
+<< /Length 293 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (19. Penetration testing) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (An external penetration test of the customer-facing systems is done once a year.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Findings are tracked like vulnerabilities, with the times in chapter 18.) Tj ET
+endstream
+endobj
+43 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 44 0 R >>
+endobj
+44 0 obj
+<< /Length 307 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (20. Emergency production access) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Emergency \(break-glass\) access to production is granted for at most 4 hours.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Every use of break-glass access is reviewed by the CISO on the next working day.) Tj ET
+endstream
+endobj
+45 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 46 0 R >>
+endobj
+46 0 obj
+<< /Length 257 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (21. Backups) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Production databases are backed up every 6 hours and backups are kept for 35 days.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (A restore from backup is tested every quarter.) Tj ET
+endstream
+endobj
+47 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 48 0 R >>
+endobj
+48 0 obj
+<< /Length 233 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (22. Logging) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Security logs are kept for 400 days.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (Logs may not contain passwords, tokens or full payment card numbers.) Tj ET
+endstream
+endobj
+49 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 50 0 R >>
+endobj
+50 0 obj
+<< /Length 326 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (23. Supplier security) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Suppliers that process company data complete the security questionnaire before the) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (contract is signed.) Tj ET
+BT /F1 10.5 Tf 72.00 641.50 Td (High-risk suppliers are reassessed every year.) Tj ET
+endstream
+endobj
+51 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 52 0 R >>
+endobj
+52 0 obj
+<< /Length 981 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (24. Data classification) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Every document and data set has one of four classification levels.) Tj ET
+72.00 650.50 234.00 20 re S
+BT /F2 9.5 Tf 78.00 657.00 Td (Level) Tj ET
+306.00 650.50 234.00 20 re S
+BT /F2 9.5 Tf 312.00 657.00 Td (Example) Tj ET
+72.00 630.50 234.00 20 re S
+BT /F1 9.5 Tf 78.00 637.00 Td (Public) Tj ET
+306.00 630.50 234.00 20 re S
+BT /F1 9.5 Tf 312.00 637.00 Td (Published price lists) Tj ET
+72.00 610.50 234.00 20 re S
+BT /F1 9.5 Tf 78.00 617.00 Td (Internal) Tj ET
+306.00 610.50 234.00 20 re S
+BT /F1 9.5 Tf 312.00 617.00 Td (Team meeting notes) Tj ET
+72.00 590.50 234.00 20 re S
+BT /F1 9.5 Tf 78.00 597.00 Td (Confidential) Tj ET
+306.00 590.50 234.00 20 re S
+BT /F1 9.5 Tf 312.00 597.00 Td (Customer contracts) Tj ET
+72.00 570.50 234.00 20 re S
+BT /F1 9.5 Tf 78.00 577.00 Td (Restricted) Tj ET
+306.00 570.50 234.00 20 re S
+BT /F1 9.5 Tf 312.00 577.00 Td (Salary data and security keys) Tj ET
+endstream
+endobj
+53 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 54 0 R >>
+endobj
+54 0 obj
+<< /Length 243 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (25. Exceptions) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (An exception to this handbook is approved by the CISO for at most 6 months and is) Tj ET
+BT /F1 10.5 Tf 72.00 664.00 Td (recorded in the risk register.) Tj ET
+endstream
+endobj
+55 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 56 0 R >>
+endobj
+56 0 obj
+<< /Length 244 >>
+stream
+BT /F2 15 Tf 72.00 705.00 Td (26. Training) Tj ET
+BT /F1 10.5 Tf 72.00 678.50 Td (Security awareness training is mandatory every year.) Tj ET
+BT /F1 10.5 Tf 72.00 656.00 Td (New employees complete the training within 30 days of joining.) Tj ET
+endstream
+endobj
+xref
+0 57
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000295 00000 n 
+0000000365 00000 n 
+0000000440 00000 n 
+0000000576 00000 n 
+0000000965 00000 n 
+0000001101 00000 n 
+0000001508 00000 n 
+0000001645 00000 n 
+0000001983 00000 n 
+0000002121 00000 n 
+0000002587 00000 n 
+0000002725 00000 n 
+0000003197 00000 n 
+0000003335 00000 n 
+0000003624 00000 n 
+0000003762 00000 n 
+0000004100 00000 n 
+0000004238 00000 n 
+0000004564 00000 n 
+0000004702 00000 n 
+0000005135 00000 n 
+0000005273 00000 n 
+0000005670 00000 n 
+0000005808 00000 n 
+0000006151 00000 n 
+0000006289 00000 n 
+0000006586 00000 n 
+0000006724 00000 n 
+0000007022 00000 n 
+0000007160 00000 n 
+0000007467 00000 n 
+0000007605 00000 n 
+0000007926 00000 n 
+0000008064 00000 n 
+0000008378 00000 n 
+0000008516 00000 n 
+0000008852 00000 n 
+0000008990 00000 n 
+0000010043 00000 n 
+0000010181 00000 n 
+0000010525 00000 n 
+0000010663 00000 n 
+0000011021 00000 n 
+0000011159 00000 n 
+0000011467 00000 n 
+0000011605 00000 n 
+0000011889 00000 n 
+0000012027 00000 n 
+0000012404 00000 n 
+0000012542 00000 n 
+0000013574 00000 n 
+0000013712 00000 n 
+0000014006 00000 n 
+0000014144 00000 n 
+trailer
+<< /Size 57 /Root 1 0 R /ID [<31d017527503bb14f5b84d80d8946a1b> <31d017527503bb14f5b84d80d8946a1b>] >>
+startxref
+14439
+%%EOF
