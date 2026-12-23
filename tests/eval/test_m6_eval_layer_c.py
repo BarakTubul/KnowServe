@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 from eval_schema import stable_hash
-from layer_c import build_corpus, build_dataset, splits
+from layer_c import build_corpus, build_dataset, checks, splits
 from layer_c.case_schema import (
     CATEGORIES,
     HEBREW,
@@ -40,6 +40,8 @@ TARGET_SHARE = {"single": 0.55, "conversation": 0.25, "security": 0.10, "conflic
 SHARE_TOLERANCE = 0.03
 HEBREW_SHARE = (0.17, 0.25)
 # The test set is sealed until M7 (README): its families, and so its cases, never change.
+HELDOUT_V3_SHA256 = "3d378dd0238418ecb9444ab41a816e3826103c9f27a6f1c514810a7392a033fe"
+PUBLIC_V3_SHA256 = "a49f3c59f290c2e77b150de447887ee3815dcbbc3a75ed972eb21b415b7cf213"
 SEALED_TEST_FAMILIES = {
     "doc-commission",
     "doc-retention",
@@ -73,7 +75,7 @@ def cases() -> list[Case]:
 
 def test_m6_eval01_the_public_dataset_holds_no_held_out_case(cases: list[Case]) -> None:
     assert {c.split for c in cases} == {"development", "validation"}
-    assert len(cases) == 198
+    assert len(cases) == 206  # 198 of layer-c-v3 and 8 Level 2 cases
     assert {c.family for c in cases}.isdisjoint(SEALED_TEST_FAMILIES)
 
 
@@ -209,6 +211,28 @@ def test_m6_eval01_public_cases_follow_the_recorded_split_assignment(cases: list
     assert set(sample) <= {c.id for c in cases}
 
 
+def test_m6_ac26_the_level_2_cases_are_appended_and_leave_earlier_cases_unchanged(
+    cases: list[Case],
+) -> None:
+    appended = [c for c in cases if int(c.id[3:]) >= build_dataset.FIRST_APPENDED]
+    assert [c.id for c in appended] == [f"LC-{i}" for i in range(276, 284)]
+    assert Counter(c.split for c in appended) == {"development": 4, "validation": 4}
+    # Their forbidden entries are meanings: the judge reads them, not a string search (a Hebrew
+    # description would be searched for literally).
+    for c in appended:
+        assert not any(checks.is_literal(e) for e in c.expected_answer.must_not_contain), c.id
+    assert {c.family for c in appended}.isdisjoint(SEALED_TEST_FAMILIES)
+    version = json.loads(build_dataset.VERSION_PATH.read_text(encoding="utf-8"))
+    assert version["dataset_version"] == "layer-c-v4"
+    # The sealed set is the one of layer-c-v3, and so is the public part before the new cases.
+    assert version["heldout_dataset_sha256"] == HELDOUT_V3_SHA256
+    assert stable_hash([c for c in _public() if int(c["id"][3:]) < 276]) == PUBLIC_V3_SHA256
+    recorded = json.loads(build_dataset.SPLITS_PATH.read_text(encoding="utf-8"))
+    assert recorded["counts"]["test"]["cases"] == 77
+    assert recorded["counts"]["all"]["cases"] == 283
+    assert max(recorded["owner_sample"]["ids"]) < "LC-276"
+
+
 # --- generated files and hashes -----------------------------------------------------------------
 
 
@@ -230,6 +254,9 @@ def test_m6_eval08_recorded_hashes_match_the_files() -> None:
     dataset = json.loads(build_dataset.DATASET_PATH.read_text(encoding="utf-8"))
     split_file = json.loads(build_dataset.SPLITS_PATH.read_text(encoding="utf-8"))
     assert version["public_dataset_sha256"] == stable_hash(dataset)
+    assert version["dataset_sha256"] == build_dataset.dataset_hash(
+        version["public_dataset_sha256"], version["heldout_dataset_sha256"]
+    )
     assert version["splits_sha256"] == stable_hash(split_file)
     assert version["corpus_manifest_sha256"] == stable_hash(build_corpus.load_manifest())
     docs = build_corpus.manifest_documents()

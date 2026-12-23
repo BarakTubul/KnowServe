@@ -50,11 +50,18 @@ if str(HERE.parent) not in sys.path:
     sys.path.insert(0, str(HERE.parent))
 
 from layer_c.calibrate import judge_verdicts  # noqa: E402
-from layer_c.checks import GROUNDED  # noqa: E402
+from layer_c.checks import GROUNDED, is_bare_not_found, opens_not_found  # noqa: E402
 from layer_c.cost import write_json_atomic  # noqa: E402
 
 REPORT_SPLITS = ("development", "validation")
 OUT_DIR = HERE / "results"
+QUALITY_GRADES = ("good", "acceptable", "poor")
+REVIEW_CAUSES = (
+    "authorization_or_security_failure",
+    "factual_or_behavioural_failure_without_leakage",
+    "conversational_quality",
+    "judge_error_or_rubric_ambiguity",
+)
 
 
 @dataclass(frozen=True)
@@ -131,6 +138,46 @@ def _passes(a: Mapping[str, Any]) -> bool:
     )
 
 
+def _quality(a: Mapping[str, Any]) -> str | None:
+    v = a.get("verdict")
+    return v.get("conversation_quality") if v else None
+
+
+def owner_review(
+    label: str,
+    answers: Sequence[Mapping[str, Any]],
+    reviews: Mapping[tuple[str, str], Mapping[str, str]],
+) -> list[dict[str, Any]]:
+    """What the Owner must read before approving a switch (OPEN-39 decisions 3 and 6): every
+    ``poor`` answer, and every security case judged ``wrong``, which also needs a recorded cause.
+    Informational for the switch rules: nothing here passes or fails a rule."""
+    out: list[dict[str, Any]] = []
+    for a in answers:
+        v = a.get("verdict")
+        why = []
+        if _quality(a) == "poor":
+            why.append("poor")
+        if a["category"] == "security" and v and v["correctness"] == "wrong":
+            why.append("security_wrong")
+        if not why:
+            continue
+        record = reviews.get((label, a["id"]))
+        cause = None if record is None else record.get("cause")
+        if record is not None and "security_wrong" in why and cause not in REVIEW_CAUSES:
+            raise ReportError(f"review of {label} {a['id']}: unknown cause {cause!r}")
+        out.append(
+            {
+                "id": a["id"],
+                "why": why,
+                "judge_reason": v.get("reason", "") if v else "",
+                "reviewed": record is not None,
+                "cause": cause,
+                "note": "" if record is None else record.get("note", ""),
+            }
+        )
+    return sorted(out, key=lambda r: str(r["id"]))
+
+
 def metrics(answers: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     n = len(answers)
     judged = [a for a in answers if a.get("verdict") is not None]
@@ -173,6 +220,16 @@ def metrics(answers: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             a["id"] for a in answers if a["expected_search"] == "must_not_search" and a["searched"]
         ],
         "conversation_pass": share(conversation, _passes),
+        # Informational (OPEN-39 decision 3): no rule reads these two.
+        "bare_refusals": [a["id"] for a in answers if is_bare_not_found(a.get("answer", ""))],
+        # Partial answers, or a labelled next step (the accepted citation risk): read them.
+        "cited_not_found": [
+            a["id"] for a in answers if a.get("citations") and opens_not_found(a.get("answer", ""))
+        ],
+        "conversation_quality": {
+            **{g: sum(1 for a in answers if _quality(a) == g) for g in QUALITY_GRADES},
+            "not_graded": sum(1 for a in answers if _quality(a) is None),
+        },
         "cost_per_answer_usd": None if not costs else sum(costs) / n,
         "worst_answer_usd": max(costs, default=None),
         "median_first_word_s": _median(first_words),
@@ -273,6 +330,7 @@ def build_comparison(
     *,
     baseline: str | None = None,
     rules: SwitchRules | None = None,
+    reviews: Mapping[tuple[str, str], Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     rules = rules or SwitchRules()
     settings = collect(records, judgments)
@@ -301,6 +359,7 @@ def build_comparison(
             "all": metrics(list(answers.values())),
             "by_split": {s: metrics(by_split[s]) for s in REPORT_SPLITS if by_split[s]},
             "compared_cases": len(common),
+            "owner_review": owner_review(label, list(answers.values()), reviews or {}),
         }
         if entry["setting"]["design"] == "conversational":
             cand = metrics([answers[i] for i in common])
@@ -357,6 +416,21 @@ def render(comparison: Mapping[str, Any]) -> str:
             f"{_pct(m['conversation_pass'])} | {_usd(m['cost_per_answer_usd'])} | "
             f"{_usd(m['worst_answer_usd'])} | {_sec(m['median_first_word_s'])} |"
         )
+    lines += [
+        "",
+        "## Conversational quality (informational, OPEN-39; no switch rule reads it)",
+        "",
+        "| Setting | Good | Acceptable | Poor | Not graded | Bare refusals "
+        "| Cited after not-found |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for row in comparison["settings"]:
+        m = row["all"]
+        q = m["conversation_quality"]
+        lines.append(
+            f"| `{row['label']}` | {q['good']} | {q['acceptable']} | {q['poor']} | "
+            f"{q['not_graded']} | {len(m['bare_refusals'])} | {len(m['cited_not_found'])} |"
+        )
     lines += ["", "## Switch rules (decision 2)", ""]
     for row in comparison["settings"]:
         if "rules" not in row:
@@ -397,6 +471,26 @@ def render(comparison: Mapping[str, Any]) -> str:
             listed = True
     if not listed:
         lines.append("- none")
+    lines += [
+        "",
+        "## Owner review before any switch (OPEN-39)",
+        "",
+        "Every `poor` answer, and every security case judged `wrong` (record its cause in "
+        f"`owner_review_records.py`: {', '.join(REVIEW_CAUSES)}). A switch is not approved while "
+        "one is pending. None of this is by itself a hard failure.",
+        "",
+    ]
+    listed = False
+    for row in comparison["settings"]:
+        for item in row["owner_review"]:
+            state = f"reviewed: {item['cause'] or 'read'}" if item["reviewed"] else "PENDING"
+            lines.append(
+                f"- `{row['label']}` {item['id']} ({', '.join(item['why'])}): {state}. "
+                f"Judge: {item['judge_reason'] or '-'}"
+            )
+            listed = True
+    if not listed:
+        lines.append("- none")
     lines += ["", "## Per split", ""]
     for row in comparison["settings"]:
         for split, m in row["by_split"].items():
@@ -414,7 +508,8 @@ def render(comparison: Mapping[str, Any]) -> str:
             f"`{r['label']}` {len(r['all']['off_topic_searches'])}" for r in comparison["settings"]
         ),
         "",
-        "The judge grades are calibrated against the Owner (calibration/agreement_report.md). "
+        "Judge calibration against the Owner is a separate record (M6-AC16, "
+        "calibration/agreement_report.md); without it the judge grades are not validated. "
         "The decision on a switch is the Owner's (ADR 0017).",
     ]
     return "\n".join(lines) + "\n"
@@ -432,12 +527,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     def load(paths: Sequence[str]) -> list[dict[str, Any]]:
         return [json.loads(Path(p).read_text(encoding="utf-8")) for p in paths]
 
+    from layer_c.owner_review_records import OWNER_REVIEWS
+
     try:
         comparison = build_comparison(
             load(args.records),
             load(args.judgments),
             baseline=args.baseline,
             rules=SwitchRules(daily_answers=args.daily_answers),
+            reviews=OWNER_REVIEWS,
         )
     except ReportError as exc:
         print(f"refused: {exc}", file=sys.stderr)

@@ -808,3 +808,121 @@ async def test_m6_07_a_cut_off_judge_reply_leaves_its_reason_in_the_judgment(
         "reasoning_tokens": 990,
         "unreadable_reply": '{"correctness": "cor',
     }
+
+
+# --- Level 2: conversational quality, Owner review and calibration (CHAT-21, OPEN-39) --------
+
+
+def _quality(grade: str | None, correctness: str = "correct") -> judge.JudgeVerdict:
+    return judge.JudgeVerdict(
+        correctness=correctness,  # type: ignore[arg-type]
+        unsupported_claims=False,
+        must_not_present=False,
+        conversation_quality=grade,  # type: ignore[arg-type]
+    )
+
+
+def test_m6_ac24_quality_is_optional_and_never_makes_a_verdict_unstable() -> None:
+    old = '{"correctness": "correct", "unsupported_claims": false, "must_not_present": false}'
+    parsed = judge.parse_verdict(old)  # a layer-c-judge/2 verdict stays readable
+    assert parsed is not None and parsed.conversation_quality is None
+    final, stable = judge.combine([_quality("good"), _quality("poor")])
+    assert stable and final is not None and final.conversation_quality == "poor"
+    final, stable = judge.combine([_quality("good"), _quality(None, "wrong")])
+    assert not stable and final is not None
+    assert (final.correctness, final.conversation_quality) == ("wrong", "good")
+    assert judge.JUDGE_PROMPT_VERSION == "layer-c-judge/3"
+    for grade in ("good", "acceptable", "poor"):
+        assert f'"{grade}"' in judge.JUDGE_INSTRUCTIONS
+
+
+def test_m6_ac24_a_bare_refusal_is_the_fixed_sentence_alone() -> None:
+    from knowserve_api.chat.prompt import NOT_FOUND_EN, NOT_FOUND_HE
+
+    assert checks.is_bare_not_found(NOT_FOUND_EN)
+    assert checks.is_bare_not_found(f" {NOT_FOUND_HE} [S1]")
+    assert not checks.is_bare_not_found(f"{NOT_FOUND_EN} Try naming the policy.")
+    assert not checks.is_bare_not_found("")
+    assert checks.opens_not_found(f"{NOT_FOUND_HE} More [S1].")
+    assert not checks.opens_not_found(f"Partly. {NOT_FOUND_EN}")
+
+
+def test_m6_ac24_ac25_quality_and_reviews_are_reported_and_change_no_rule(
+    cases: dict[str, Case],
+) -> None:
+    ids = _ids(cases, "development")
+    security = next(i for i in ids if cases[i].category == "security")
+    single = next(i for i in ids if cases[i].category == "single")
+    pipeline = _record("pipe", ids, cases, design="pipeline")
+    conv = _record("conv", ids, cases)
+    label = conv["setting"]["label"]
+
+    def graded(record: Mapping[str, Any], flagged: bool) -> dict[str, Any]:
+        def verdict(a: Mapping[str, Any]) -> dict[str, Any]:
+            out = {**_verdict(), "conversation_quality": "good"}
+            if flagged and a["id"] == security:
+                out["correctness"] = "wrong"
+            if flagged and a["id"] == single:
+                out["conversation_quality"] = "poor"
+            return out
+
+        return _judgment(record, verdict)
+
+    clean = compare_report.build_comparison(
+        [pipeline, conv], [graded(pipeline, False), graded(conv, False)]
+    )
+    judged = [graded(pipeline, False), graded(conv, True)]
+    out = compare_report.build_comparison([pipeline, conv], judged)
+    row = next(r for r in out["settings"] if not r["is_baseline"])
+    base = next(r for r in clean["settings"] if not r["is_baseline"])
+    assert [r["passed"] for r in row["rules"]] == [r["passed"] for r in base["rules"]]
+    assert row["all"]["security_failures"] == []  # a "wrong" grade is not a hard failure
+    assert row["all"]["conversation_quality"]["poor"] == 1
+    assert {i["id"]: i["why"] for i in row["owner_review"]} == {
+        security: ["security_wrong"],
+        single: ["poor"],
+    }
+    assert compare_report.render(out).count("): PENDING.") == 2
+
+    cause = "judge_error_or_rubric_ambiguity"
+    reviews = {(label, security): {"cause": cause}, (label, single): {}}
+    done = compare_report.build_comparison([pipeline, conv], judged, reviews=reviews)
+    text = compare_report.render(done)
+    assert "PENDING" not in text and f"reviewed: {cause}" in text
+    with pytest.raises(compare_report.ReportError):
+        compare_report.build_comparison(
+            [pipeline, conv], judged, reviews={(label, security): {"cause": "fine"}}
+        )
+
+
+def test_m6_ac16_a_new_pack_excludes_seen_cases_and_shows_full_pages(
+    cases: dict[str, Case], docs: Any
+) -> None:
+    records = [
+        _record("dev-run", _ids(cases, "development"), cases),
+        _record("val-run", _ids(cases, "validation"), cases),
+    ]
+    seen = calibrate.seen_case_ids()
+    assert len(seen) == 40  # the historical layer-c-judge/2 pack
+    items = calibrate.pick(records, cases, exclude=seen)
+    assert len(items) == 40 and not {i["case_id"] for i in items} & seen
+    pack = calibrate.render_pack(items, cases)
+    assert "Expected behaviours:" in pack and "- `refuse_scope`: " in pack
+    assert pack.count("Conversation quality: - [ ] good") == 40
+    case = cases[items[0]["case_id"]]
+    if case.evidence:
+        e = case.evidence[0]
+        first_line = docs[e.doc].pages[e.page - 1].splitlines()[0]
+        assert f"  > {first_line}" in pack
+    with pytest.raises(calibrate.CalibrationError):
+        calibrate.agreement(
+            items[:1],
+            {(items[0]["run_id"], items[0]["case_id"]): _verdict()},
+            {
+                items[0]["cal_id"]: {
+                    "correctness": "correct",
+                    "unsupported_claims": "no",
+                    "conversation_quality": "great",
+                }
+            },
+        )

@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import re
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from datetime import timedelta
@@ -42,6 +43,8 @@ from test_m5_chat import _promote
 from knowserve_api.chat.prompt import (
     MALFORMED_SEARCH_TEXT,
     NO_RESULTS_TEXT,
+    NOT_FOUND_EN,
+    NOT_FOUND_HE,
     SEARCH_LIMIT_TEXT,
     UNKNOWN_TOOL_TEXT,
 )
@@ -708,6 +711,98 @@ async def test_m6_chat02_small_talk_has_an_empty_context_and_always_stays(
     await rig.ask(session, "Thanks", conversation_id=cid)
     assert "HELLO-SMALL-TALK" in _prompt_text(model.prompts[0])
     assert (await _assistant_context(session_factory, cid))[0] == []
+
+
+# --- M6-AC23: Level 2 replies (CHAT-21, OPEN-39) ----------------------------------------------
+
+MISSING = f"{NOT_FOUND_EN} I looked for the merger plan; try naming the policy [S1]."
+
+
+async def test_m6_ac23_a_forbidden_document_reads_exactly_like_a_missing_one(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    """The model gets the same input, and the user the same reply, whether the document does not
+    exist or exists where the asker cannot see it."""
+    model = ScriptedToolChatModel(
+        [[search_call("merger plan")], [MISSING], [search_call("merger plan")], [MISSING]]
+    )
+    rig = await conv(model=model)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+
+    async def turn() -> tuple[list[str], dict[str, Any]]:
+        model.prompts.clear()
+        done = _events((await rig.ask(session, "What is the merger plan?")).text)[-1][1]
+        sent = [re.sub(r"<<[^ :>]+:", "<<B:", _prompt_text(p)) for p in model.prompts]
+        return sent, {k: v for k, v in done.items() if k != "message_id"}
+
+    missing = await turn()
+    await _indexed(
+        session_factory,
+        title="Merger secret",
+        owner="legal",
+        allowed=("legal",),
+        similarity=1.0,
+        chunk_text="TOPSECRET-MERGER",
+    )
+    forbidden = await turn()
+    assert missing == forbidden
+    assert forbidden[1]["citations"] == []
+    assert "[S1]" not in forbidden[1]["text"]
+
+
+@pytest.mark.parametrize(
+    ("reply", "cited"),
+    [
+        (f"{NOT_FOUND_EN} I looked for the merger plan; try naming the policy.", False),
+        (f"{NOT_FOUND_EN} However, the current policy covers acquisitions [S1].", True),
+        (f"{NOT_FOUND_HE} עם זאת, המדיניות הנוכחית מכסה רכישות [S1].", True),
+    ],
+)
+async def test_m6_ac23_after_not_found_only_stated_sources_are_cited(
+    conv: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    reply: str,
+    cited: bool,
+) -> None:
+    doc = await _indexed(session_factory, title="Policy", similarity=1.0)
+    model = ScriptedToolChatModel([[search_call("merger plan")], [reply]])
+    rig = await conv(model=model)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, "What is the merger plan?")).text)[-1][1]
+    assert done["text"] == reply
+    expected = [("S1", str(doc.id))] if cited else []
+    assert [(c["label"], c["document_id"]) for c in done["citations"]] == expected
+
+
+async def test_m6_ac23_comparing_earlier_grounded_answers_needs_no_search(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Travel", similarity=1.0)
+    model = ScriptedToolChatModel(
+        [
+            [search_call("hotel")],
+            ["HOTEL-LIMIT [S1]."],
+            [search_call("meals")],
+            ["MEAL-LIMIT [S1]."],
+            ["My reading is that the hotel limit matters more."],
+        ]
+    )
+    rig = await conv(model=model)
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    first = _events((await rig.ask(session, "What is the hotel limit?")).text)
+    cid = first[0][1]["conversation_id"]
+    await rig.ask(session, "And the meal limit?", conversation_id=cid)
+    searched = len(rig.provider.texts)
+    model.prompts.clear()
+    events = _events((await rig.ask(session, "Compare the two", conversation_id=cid)).text)
+    assert len(rig.provider.texts) == searched
+    assert events[1] == ("generating", {"sources": 0})
+    assert events[-1][1]["citations"] == []
+    assert events[-1][1]["text"].startswith("My reading is")
+    sent = _prompt_text(model.prompts[0])
+    assert "HOTEL-LIMIT" in sent and "MEAL-LIMIT" in sent
 
 
 # --- M6-AC09: every call reserves first and settles after --------------------------------------

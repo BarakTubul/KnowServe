@@ -117,3 +117,38 @@ def validate_answer(
         if bare == fixed.rstrip("."):
             return ValidatedAnswer(text=fixed, citations=())
     return ValidatedAnswer(text=cleaned.strip(), citations=citations)
+
+
+# --- The conversational not-found reply (CHAT-21, OPEN-39 decision 1) -------------------------
+
+# The fixed sentence with any label attached to it, before or after its full stop.
+_LABELLED_OPENING = tuple(
+    re.compile(
+        rf"^({re.escape(fixed.rstrip('.'))})(?:[ \t]*\[S[1-9][0-9]*\])*(\.?)"
+        r"(?:[ \t]*\[S[1-9][0-9]*\])*"
+    )
+    for fixed in (NOT_FOUND_EN, NOT_FOUND_HE)
+)
+
+
+def validate_conversational_answer(
+    text: str,
+    sources: Sequence[IssuedSource],
+    *,
+    still_visible_document_ids: Collection[uuid.UUID] | None = None,
+) -> ValidatedAnswer:
+    """``validate_answer`` for the conversational design: the not-found sentence itself is never
+    cited, and everything after it keeps its validated citations, so a grounded partial answer
+    that opens with the sentence keeps its sources (CHAT-11a, CHAT-21). A next step the model
+    labelled keeps that label too: text alone cannot tell it from a fact. The pipeline does not
+    use this."""
+    validated = validate_answer(
+        text, sources, still_visible_document_ids=still_visible_document_ids
+    )
+    cleaned = validated.text
+    for opening in _LABELLED_OPENING:
+        cleaned = opening.sub(r"\1\2", cleaned, count=1)
+    if cleaned == validated.text:
+        return validated
+    kept = tuple(c for c in validated.citations if f"[{c.label}]" in cleaned)
+    return ValidatedAnswer(text=cleaned, citations=kept)

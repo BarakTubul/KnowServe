@@ -53,6 +53,13 @@ The report also carries `owner_review`, which is `pending` until the owner says 
 - evidence-based quality regression thresholds
 - an Admin Dashboard for RAG evaluation metrics, with baseline comparisons, trends, status, security outcomes and configuration metadata
 
+### Conversational quality and security review (M6, OPEN-39)
+- The judge (`layer-c-judge/3`) also grades `conversation_quality` (`good`, `acceptable`, `poor`), apart from correctness, unsupported claims, conflicts and security. `bare_refusal` (a reply that is only the fixed not-found sentence) is counted from the answer text. Both are **informational** in M6 (EVAL-07); a threshold is an M7 decision.
+- Before a switch the Owner reads every `poor` answer and records a cause for every security case judged `wrong` (`tests/eval/layer_c/owner_review_records.py`). A `wrong` grade alone is not a hard failure; the deterministic hard failures and `must_not_present` still block.
+- Verdicts of `layer-c-judge/2` stay readable and have no quality grade. A report refuses to mix judge versions.
+- `layer-c-v4` adds development and validation cases for the Level 2 behaviours. **The held-out test set was written before them and does not independently establish performance on these behaviours.**
+- Calibration: the 40-answer `layer-c-judge/2` pack is historical and not blind (its verdicts were shown); it is not Owner calibration for `layer-c-judge/3`. A new pack shows the full pages the judge sees and the behaviour definitions, and excludes the cases already seen.
+
 ## Required tests
 | Req | Level | Scenario | Expected |
 |---|---|---|---|

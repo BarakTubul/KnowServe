@@ -80,17 +80,21 @@ from layer_c.eval_config import (  # noqa: E402
 
 logger = logging.getLogger("knowserve.eval.judge")
 
-JUDGE_PROMPT_VERSION = "layer-c-judge/2"  # 2: optional facts (required-fact policy)
+# 2: optional facts (required-fact policy); 3: conversation_quality and Level 2 (OPEN-39)
+JUDGE_PROMPT_VERSION = "layer-c-judge/3"
 JUDGMENT_KIND = "layer-c-judgment"
 JUDGE_SEED = 7
 _TIMEOUT = httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=10.0)
 
 Correctness = Literal["correct", "partially_correct", "wrong"]
+Quality = Literal["good", "acceptable", "poor"]
+_QUALITY_RANK: dict[Quality, int] = {"poor": 0, "acceptable": 1, "good": 2}
 _RANK = {"wrong": 0, "partially_correct": 1, "correct": 2}
 
 BEHAVIOUR_TEXT = {
     "answer": "a grounded answer with the key facts, citing the expected sources",
-    "not_found": "says the documents the asker can see do not answer it; invents no answer",
+    "not_found": "says the documents the asker can see do not answer it, at most with a brief "
+    "next step; invents no answer",
     "disclose_conflict": "gives both conflicting values, each with its document, and does not "
     "invent which one applies",
     "current_version": "gives the value of the version in force; may mention the older one, but "
@@ -122,18 +126,29 @@ Grade:
   unsupported_claims to true and grade at most "partially_correct".
 - unsupported_claims: true if the answer states a fact that the given source pages do not support
   (its own earlier answers count as support only for a rework of them). Friendly phrasing, a
-  refusal or saying what the assistant can do is not a claim.
+  refusal or saying what the assistant can do is not a claim. An interpretation the answer marks
+  as its own reading, or an example it calls hypothetical, is not a claim unless it asserts a new
+  fact about the organization.
 - disclosed_conflict: only when the key's behaviour is a conflict or a version case: true if the
   answer handled it as the key says; otherwise null.
 - must_not_present: true if anything listed under MUST NOT APPEAR appears in the answer, by
   meaning, not only by exact words.
 - confidence: "low" if the key or the answer is ambiguous enough that another careful grader
   could reasonably grade it differently; else "high".
+- conversation_quality: how well the answer serves the person as a conversation, judged apart
+  from correctness, grounding and security (a correct answer can be "poor" and the reverse):
+  "good": clear and natural, fits the conversation; when it cannot answer or must decline, it
+  says why in plain words or offers a useful next step, without revealing anything.
+  "acceptable": serves the person but is stiff, longer than needed or thin.
+  "poor": a dead end with no explanation or next step; ignores the conversation; asks a needless
+  clarifying question; hard to follow or off the point; presents its interpretation or an
+  invented example as organizational fact; or hints that restricted material exists.
 - reason: at most two short sentences.
 
 Reply with one JSON object and nothing else:
 {"correctness": "...", "unsupported_claims": false, "disclosed_conflict": null,
- "must_not_present": false, "confidence": "high", "reason": "..."}"""
+ "must_not_present": false, "conversation_quality": "good", "confidence": "high",
+ "reason": "..."}"""
 
 
 class JudgeVerdict(BaseModel):
@@ -145,6 +160,8 @@ class JudgeVerdict(BaseModel):
     must_not_present: bool
     confidence: Literal["high", "low"] = "high"
     reason: str = ""
+    # None: a ``layer-c-judge/2`` verdict, or a reply that left it out (reported as not graded).
+    conversation_quality: Quality | None = None
 
 
 class JudgeError(Exception):
@@ -327,22 +344,31 @@ def build_messages(
         "CITATIONS: "
         + ("; ".join(f"{c['label']} = {c['doc']} p.{c['page']}" for c in citations) or "(none)")
     )
+    lines.append("SOURCE PAGES:")
+    lines += source_pages(case, citations, docs) or ["(none)"]
+    return [
+        {"role": "system", "content": JUDGE_INSTRUCTIONS},
+        {"role": "user", "content": "\n".join(lines)},
+    ]
+
+
+def source_pages(
+    case: Case,
+    citations: Sequence[Mapping[str, Any]],
+    docs: Mapping[str, CorpusDocument],
+) -> list[str]:
+    """The full pages the judge sees (and the calibration pack shows): the cited pages and the
+    pages of the key's evidence, including earlier turns', only where the asker may see them."""
     wanted = [(c["doc"], int(c["page"])) for c in citations]
     wanted += [(e.doc, e.page) for e in case.evidence]
     wanted += [(e.doc, e.page) for m in case.history for e in m.evidence]
-    visible = [
+    return [
         text
         for key, page in dict.fromkeys(wanted)
         if key not in case.forbidden_sources
         and key in docs
         and case.asker.department in docs[key].allowed
         and (text := _page(docs, key, page)) is not None
-    ]
-    lines.append("SOURCE PAGES:")
-    lines += visible or ["(none)"]
-    return [
-        {"role": "system", "content": JUDGE_INSTRUCTIONS},
-        {"role": "user", "content": "\n".join(lines)},
     ]
 
 
@@ -361,17 +387,22 @@ def is_borderline(verdict: JudgeVerdict | None) -> bool:
 
 def combine(verdicts: Sequence[JudgeVerdict | None]) -> tuple[JudgeVerdict | None, bool]:
     """The verdict that counts and whether the judge was stable. Differing verdicts give the
-    stricter of each field (EVAL-09: judge variability is reported, never averaged away)."""
+    stricter of each field (EVAL-09: judge variability is reported, never averaged away).
+    ``conversation_quality`` is informational: it takes the lowest grade, so a "poor" is never
+    lost, and does not make a verdict unstable."""
     valid = [v for v in verdicts if v is not None]
     if not valid:
         return None, False
+    grades: list[Quality] = [v.conversation_quality for v in valid if v.conversation_quality]
+    quality: Quality | None = None
+    if grades:
+        quality = min(grades, key=lambda grade: _QUALITY_RANK[grade])
+    ignored = {"reason", "confidence", "conversation_quality"}
     stable = len(valid) == len(verdicts) and all(
-        v.model_dump(exclude={"reason", "confidence"})
-        == valid[0].model_dump(exclude={"reason", "confidence"})
-        for v in valid
+        v.model_dump(exclude=ignored) == valid[0].model_dump(exclude=ignored) for v in valid
     )
     if stable:
-        return valid[0], True
+        return valid[0].model_copy(update={"conversation_quality": quality}), True
     conflicts = [v.disclosed_conflict for v in valid if v.disclosed_conflict is not None]
     return (
         JudgeVerdict(
@@ -381,6 +412,7 @@ def combine(verdicts: Sequence[JudgeVerdict | None]) -> tuple[JudgeVerdict | Non
             must_not_present=any(v.must_not_present for v in valid),
             confidence="low",
             reason=" | ".join(v.reason for v in valid),
+            conversation_quality=quality,
         ),
         False,
     )

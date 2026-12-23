@@ -9,7 +9,8 @@ Fill ``OWNER_GRADES`` from the marked ``owner_grading_pack.md``, one entry per i
     }
 
 ``correctness`` is ``correct``, ``partially_correct`` or ``wrong``; ``unsupported_claims`` is
-``yes`` or ``no``. Set ``OWNER_GRADING_DATE`` (YYYY-MM-DD) when the grading is done. Nothing here
+``yes`` or ``no``; ``conversation_quality`` (``good``, ``acceptable``, ``poor``) is optional.
+Set ``OWNER_GRADING_DATE`` (YYYY-MM-DD) when the grading is done. Nothing here
 is filled in by Claude Code from its own judgement: only the Owner's marks are recorded, and code
 never marks the calibration complete. ``calibrate.py agreement`` compares these grades with the
 judge's verdicts (at least 85% agreement on correctness).

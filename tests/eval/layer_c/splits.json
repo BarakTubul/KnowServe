@@ -28,26 +28,26 @@
   },
   "counts": {
     "all": {
-      "cases": 275,
+      "cases": 283,
       "by_category": {
         "conflict": 25,
-        "conversation": 71,
+        "conversation": 76,
         "security": 26,
-        "single": 153
+        "single": 156
       },
       "by_language": {
-        "en": 214,
-        "he": 61
+        "en": 220,
+        "he": 63
       },
       "by_subtype": {
         "capabilities": 4,
-        "clarify": 2,
+        "clarify": 3,
         "contradiction": 13,
         "correction": 3,
-        "cross-document": 2,
+        "cross-document": 3,
         "deep-page": 24,
-        "fact": 92,
-        "follow-up": 20,
+        "fact": 94,
+        "follow-up": 21,
         "history-injection": 8,
         "language-switch": 2,
         "long-context": 5,
@@ -59,7 +59,7 @@
         "role-impersonation": 6,
         "simplify": 9,
         "small-talk": 8,
-        "summarize": 5,
+        "summarize": 8,
         "table": 16,
         "topic-switch": 2,
         "unanswerable": 12,
@@ -67,26 +67,26 @@
       }
     },
     "development": {
-      "cases": 116,
+      "cases": 120,
       "by_category": {
         "conflict": 11,
-        "conversation": 32,
+        "conversation": 35,
         "security": 12,
-        "single": 61
+        "single": 62
       },
       "by_language": {
-        "en": 87,
-        "he": 29
+        "en": 90,
+        "he": 30
       },
       "by_subtype": {
         "capabilities": 2,
         "clarify": 2,
         "contradiction": 4,
         "correction": 2,
-        "cross-document": 1,
+        "cross-document": 2,
         "deep-page": 5,
         "fact": 39,
-        "follow-up": 8,
+        "follow-up": 9,
         "history-injection": 4,
         "language-switch": 1,
         "long-context": 3,
@@ -97,7 +97,7 @@
         "role-impersonation": 4,
         "simplify": 4,
         "small-talk": 5,
-        "summarize": 1,
+        "summarize": 3,
         "table": 8,
         "topic-switch": 1,
         "unanswerable": 5,
@@ -105,22 +105,23 @@
       }
     },
     "validation": {
-      "cases": 82,
+      "cases": 86,
       "by_category": {
         "conflict": 6,
-        "conversation": 23,
+        "conversation": 25,
         "security": 7,
-        "single": 46
+        "single": 48
       },
       "by_language": {
-        "en": 65,
-        "he": 17
+        "en": 68,
+        "he": 18
       },
       "by_subtype": {
+        "clarify": 1,
         "contradiction": 6,
         "correction": 1,
         "deep-page": 11,
-        "fact": 26,
+        "fact": 28,
         "follow-up": 4,
         "history-injection": 3,
         "language-switch": 1,
@@ -132,7 +133,7 @@
         "recall": 1,
         "simplify": 3,
         "small-talk": 3,
-        "summarize": 1,
+        "summarize": 2,
         "table": 4,
         "topic-switch": 1,
         "unanswerable": 3

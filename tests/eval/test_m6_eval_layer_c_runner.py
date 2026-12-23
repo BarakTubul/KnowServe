@@ -92,7 +92,7 @@ async def test_m6_ac17_end_to_end_both_designs_through_the_real_route(
     assert set(by_id) == set(CASES) and conv["summary"]["done"] == len(CASES)
     assert conv["design"] == "conversational" and conv["split"] == "development"
     assert (
-        conv["dataset"]["version"] == "layer-c-v3" and len(conv["dataset"]["dataset_sha256"]) == 64
+        conv["dataset"]["version"] == "layer-c-v4" and len(conv["dataset"]["dataset_sha256"]) == 64
     )
     assert conv["retrieval"]["documents"] == 3 and conv["retrieval"]["history_messages"] == 10
     for record in conv["cases"]:

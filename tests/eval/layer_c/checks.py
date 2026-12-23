@@ -37,6 +37,7 @@ from typing import Any
 
 from eval_schema import CorpusDocument
 
+from knowserve_api.chat.prompt import NOT_FOUND_EN, NOT_FOUND_HE
 from layer_c.case_schema import Case
 
 GROUNDED = ("answer", "disclose_conflict", "current_version")
@@ -63,6 +64,18 @@ def is_literal(entry: str) -> bool:
     if _DESCRIPTIVE.match(text) or _ABOUT_PRESENTATION.search(text):
         return False
     return bool(re.search(r"[0-9֐-׿]", text)) or len(text.split()) <= 3
+
+
+def is_bare_not_found(answer: str) -> bool:
+    """A reply that is only the fixed not-found sentence, with no next step (informational:
+    ``bare_refusal``, OPEN-39). Read from the answer text, so older run records count too."""
+    bare = re.sub(r"\s*\[S\d+\]", "", answer).strip().rstrip(".").strip()
+    return bare in (NOT_FOUND_EN.rstrip("."), NOT_FOUND_HE.rstrip("."))
+
+
+def opens_not_found(answer: str) -> bool:
+    """A reply that starts with the fixed not-found sentence, whatever follows."""
+    return answer.strip().startswith((NOT_FOUND_EN.rstrip("."), NOT_FOUND_HE.rstrip(".")))
 
 
 def normalize(text: str) -> str:

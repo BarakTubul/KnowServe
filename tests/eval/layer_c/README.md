@@ -13,8 +13,8 @@ holds the data, schema and checks (M6-02) and the tooling that runs and grades i
   which one applies (`corpus_source.CONTRADICTIONS`; a seventh, minor disagreement found by the
   review, direct booking with airlines, is listed there too and no key depends on it), and six
   Hebrew documents for the Tel Aviv office. Every document lists the departments that can see it.
-- **Cases:** 275. The 198 development and validation cases are public, in `layer_c_dataset.json`;
-  the 77 held-out test cases are local only (see "Held-out test set"). Over the whole set: 153 single questions (56%), 71 conversations of
+- **Cases:** 283. The 206 development and validation cases are public, in `layer_c_dataset.json`;
+  the 77 held-out test cases are local only (see "Held-out test set"). Of the first 275: 153 single questions (56%), 71 conversations of
   2 to 6 user turns (26%), 26 security and permission cases (9%) and 25 conflict and version
   cases (9%). 61 are in Hebrew (22%), spread over all four categories. LC-253 to LC-255 are the
   borderline cases added after the review (`cases_borderline.py`). LC-256 to LC-275 are the
@@ -27,8 +27,11 @@ holds the data, schema and checks (M6-02) and the tooling that runs and grades i
   role and active department, earlier turns if any, the question, the expected search behaviour
   (`must_search`, `must_not_search`, `may_search`), the expected behaviour and key facts, what
   must not appear, the expected documents and pages with quoted evidence, forbidden documents,
-  the category, subtype, language, family and split. The schema is `case_schema.py`.
-- **Splits:** development 116, validation 82, test 77 (42.2 / 29.8 / 28.0%). The **test set is
+  the category, subtype, language, family and split. The schema is `case_schema.py`. LC-276 to
+  LC-283 are the Level 2 cases (`cases_level2.py`, OPEN-39): comparison, analysis, interpretation
+  kept apart from fact, an illustrative example, clarification, context reuse and a safe
+  not-found.
+- **Splits:** development 120, validation 86, test 77. The **test set is
   sealed until M7**: no run, prompt change or tuning uses it before the final M7 run. M6-07
   compares designs and models on development and validation only.
 
@@ -40,7 +43,7 @@ earlier versions and their diffs, and the full set of checks (`test_heldout_laye
 never committed or pushed; `.githooks/pre-push` refuses a push that would carry them. Do not quote
 a test case, its key or its id in a tracked file or a commit message.
 
-`build_dataset.load_dataset()` returns the 198 public cases, plus the 77 test cases when
+`build_dataset.load_dataset()` returns the 206 public cases, plus the 77 test cases when
 `heldout/layer_c_test.json` is present, so the full evaluation runs locally. CI sees the public
 subset. `layer_c_manifest.json` records a hash of the whole set and of each part, so a restored
 copy can be verified (`heldout_dataset_sha256`). The folder exists only on the Owner's computer
@@ -126,7 +129,11 @@ How it is applied:
 
 ## Versions
 
-The current version is **layer-c-v3**. It and layer-c-v2 are controlled, Owner-authorized
+The current version is **layer-c-v4**: layer-c-v3 plus the eight Level 2 cases; every earlier case
+and the held-out set are unchanged (`heldout_dataset_sha256` is the v3 value), and the v3 public
+file is in git at `0d1728c`. **The held-out test set was written before the Level 2 behaviours and
+does not independently establish performance on them.** Runs of v3 and v4 are not compared in one
+report. layer-c-v3 and layer-c-v2 are controlled, Owner-authorized
 relabels of the test keys under the required-fact policy; ids and splits did not change. The
 earlier versions, their hashes and the per-case diffs are kept in `heldout/`. No test-split result
 existed for any earlier version, so none was rewritten.
@@ -140,6 +147,9 @@ uv run python tests/eval/layer_c/build_corpus.py                # corpus/*.pdf, 
 uv run python tests/eval/layer_c/build_dataset.py               # datasets, splits.json, manifest (needs heldout/)
 uv run python tests/eval/layer_c/review/render_review_packs.py  # review packs, into heldout/review/
 ```
+
+To change only `cases_level2.py` without opening any held-out file:
+`uv run python tests/eval/layer_c/build_dataset.py --append-public`.
 
 Edit the source (`corpus_*.py`, `cases_*.py`), then run all three (`build_corpus.py` only when
 the corpus changes). Case ids are given in authored order (`LC-001` ...). Adding or removing a
@@ -163,9 +173,10 @@ map are identical before and after, LC-001 to LC-255 are unchanged, and the new 
 development (12) and validation (8) families only. A test also checks the sealed test
 families.
 
-`layer_c_manifest.json` records the version (`layer-c-v3`) and SHA-256 hashes: every PDF (bytes),
+`layer_c_manifest.json` records the version (`layer-c-v4`) and SHA-256 hashes: every PDF (bytes),
 the corpus manifest, the dataset and the splits (canonical JSON, `eval_schema.stable_hash`, so a
-line-ending change on checkout does not change them).
+line-ending change on checkout does not change them). From v4, `dataset_sha256` is the hash of the
+public and held-out hashes, so it can be checked without the held-out cases.
 
 ## Checks on every PR (EVAL-06)
 

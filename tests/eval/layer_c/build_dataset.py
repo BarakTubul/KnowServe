@@ -16,6 +16,13 @@ and writes:
   line-ending change on checkout does not change the hash; PDFs are hashed as bytes.
 
 The review packs are rendered separately (``review/render_review_packs.py``).
+
+Without the held-out files, ``--append-public`` rebuilds only the cases appended after the sealed
+set (``APPENDED_MODULE``) and carries the held-out hash and test counts over unchanged. It never
+opens a held-out file. ``KS_LAYER_C_PUBLIC_ONLY=1`` makes every load ignore those files.
+
+``dataset_sha256`` is the hash of the two part hashes (public and held-out), so it can be checked
+without the held-out cases (``layer-c-v4``; up to v3 it was the hash of all cases together).
 """
 
 from __future__ import annotations
@@ -23,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import os
 import random
 import sys
 from collections import Counter
@@ -53,7 +61,8 @@ HELDOUT_DIR = HERE / "heldout"
 HELDOUT_PATH = HELDOUT_DIR / "layer_c_test.json"
 SPLITS_PATH = HERE / "splits.json"
 VERSION_PATH = HERE / "layer_c_manifest.json"
-DATASET_VERSION = "layer-c-v3"  # v3: Owner-approved test relabel (versions/v2-to-v3.md)
+# v3: Owner-approved test relabel. v4: Level 2 cases appended (OPEN-39); test cases unchanged.
+DATASET_VERSION = "layer-c-v4"
 OWNER_SAMPLE_SEED = 20261218
 OWNER_SAMPLE_SIZE = 20
 
@@ -66,11 +75,14 @@ _CASE_MODULES = (
     ("cases_general_sales", True),
     ("cases_borderline", False),
     ("cases_conversation", False),
+    ("cases_level2", False),
 )
+APPENDED_MODULE = "cases_level2"
+FIRST_APPENDED = 276  # LC-276 on; the Owner sample is drawn from the cases before it
 
 
 def heldout_available() -> bool:
-    return HELDOUT_PATH.exists()
+    return not os.environ.get("KS_LAYER_C_PUBLIC_ONLY") and HELDOUT_PATH.exists()
 
 
 def authored() -> list[Authored]:
@@ -193,7 +205,11 @@ def counts(cases: list[Case]) -> dict[str, object]:
 
 def owner_sample(cases: list[Case]) -> list[str]:
     """20 cases drawn (seeded) from the development and validation sets for the Owner check."""
-    pool = sorted(c.id for c in cases if c.split in ("development", "validation"))
+    pool = sorted(
+        c.id
+        for c in cases
+        if c.split in ("development", "validation") and int(c.id[3:]) < FIRST_APPENDED
+    )
     return sorted(random.Random(OWNER_SAMPLE_SEED).sample(pool, OWNER_SAMPLE_SIZE))
 
 
@@ -211,13 +227,27 @@ def render_splits(cases: list[Case]) -> dict[str, object]:
     }
 
 
+def dataset_hash(public_sha256: str, heldout_sha256: str) -> str:
+    return stable_hash({"public": public_sha256, "heldout": heldout_sha256})
+
+
 def render_version(dataset: list[dict[str, object]], split_file: object) -> dict[str, object]:
+    """The manifest of the whole set."""
+    public = [c for c in dataset if c["split"] != "test"]
+    heldout = [c for c in dataset if c["split"] == "test"]
+    return _manifest(public, stable_hash(heldout), split_file)
+
+
+def _manifest(
+    public: list[dict[str, object]], heldout_sha256: str, split_file: object
+) -> dict[str, object]:
     docs = manifest_documents()
+    public_sha256 = stable_hash(public)
     return {
         "dataset_version": DATASET_VERSION,
-        "dataset_sha256": stable_hash(dataset),
-        "public_dataset_sha256": stable_hash([c for c in dataset if c["split"] != "test"]),
-        "heldout_dataset_sha256": stable_hash([c for c in dataset if c["split"] == "test"]),
+        "dataset_sha256": dataset_hash(public_sha256, heldout_sha256),
+        "public_dataset_sha256": public_sha256,
+        "heldout_dataset_sha256": heldout_sha256,
         "splits_sha256": stable_hash(split_file),
         "corpus_manifest_sha256": stable_hash(load_manifest()),
         "corpus_sha256": stable_hash({str(d["key"]): d["sha256"] for d in docs}),
@@ -234,15 +264,59 @@ def dump(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _merge_tallies(tallies: list[dict[str, Any]]) -> dict[str, object]:
+    out: dict[str, object] = {"cases": sum(t["cases"] for t in tallies)}
+    for key in ("by_category", "by_language", "by_subtype"):
+        total: Counter[str] = Counter()
+        for tally in tallies:
+            total.update(tally[key])
+        out[key] = dict(sorted(total.items()))
+    return out
+
+
+def append_public() -> None:
+    """Rebuild the appended cases from the public files only; no held-out file is opened."""
+    module = importlib.import_module(f"layer_c.{APPENDED_MODULE}")
+    new = []
+    for number, c in enumerate(module.CASES, start=FIRST_APPENDED):
+        split = splits.PINNED[c.family]
+        if split == "test":
+            raise SystemExit(f"LC-{number:03d}: {c.family} is a test family")
+        new.append(_case_dict(f"LC-{number:03d}", c, split))
+    old = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    kept = [c for c in old if int(c["id"][3:]) < FIRST_APPENDED]
+    cases = load_cases(kept + new)
+    problems = check_cases_against_corpus(cases, corpus_documents(), FAMILIES)
+    if problems:
+        raise SystemExit("\n".join(problems))
+    public = [c.model_dump(mode="json") for c in cases]
+    split_file = json.loads(SPLITS_PATH.read_text(encoding="utf-8"))
+    tallies = split_file["counts"]
+    local = counts(cases)
+    for name in ("development", "validation"):
+        tallies[name] = local[name]
+    tallies["all"] = _merge_tallies([tallies[name] for name in splits.SPLIT_NAMES])
+    heldout = json.loads(VERSION_PATH.read_text(encoding="utf-8"))["heldout_dataset_sha256"]
+    dump(DATASET_PATH, public)
+    dump(SPLITS_PATH, split_file)
+    dump(VERSION_PATH, _manifest(public, heldout, split_file))
+    print(f"wrote {len(public)} public cases ({len(new)} appended)")
+
+
 def main() -> None:
+    if "--append-public" in sys.argv:
+        append_public()
+        return
     cases = build_cases()
     problems = check_cases_against_corpus(cases, corpus_documents(), FAMILIES)
     if problems:
         raise SystemExit("\n".join(problems))
     dataset = [c.model_dump(mode="json") for c in cases]
     split_file = render_splits(cases)
-    dump(DATASET_PATH, [c for c in dataset if c["split"] != "test"])
-    dump(HELDOUT_PATH, [c for c in dataset if c["split"] == "test"])
+    public = [c for c in dataset if c["split"] != "test"]
+    heldout = [c for c in dataset if c["split"] == "test"]
+    dump(DATASET_PATH, public)
+    dump(HELDOUT_PATH, heldout)
     dump(SPLITS_PATH, split_file)
     dump(VERSION_PATH, render_version(dataset, split_file))
     print(f"wrote {len(cases)} cases; corpus manifest {MANIFEST_PATH.name}")

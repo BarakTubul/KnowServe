@@ -71,7 +71,7 @@ from knowserve_core.retrieval import PostgresRetriever
 from knowserve_core.settings import Settings
 from knowserve_core.stream_admission import PostgresStreamAdmission
 
-from .citations import validate_answer
+from .citations import validate_conversational_answer
 from .prompt import (
     MALFORMED_SEARCH_TEXT,
     SEARCH_LIMIT_TEXT,
@@ -565,7 +565,9 @@ async def run_conversational_stream(
             still = await visible_ids(session, a.department_id, retrieved)
         if still != retrieved:
             raise _TurnFailed("SOURCE_ACCESS_CHANGED")
-        validated = validate_answer(run.text, run.sources, still_visible_document_ids=still)
+        validated = validate_conversational_answer(
+            run.text, run.sources, still_visible_document_ids=still
+        )
         citations = tuple(
             StoredCitation(
                 ordinal=int(c.label[1:]),
