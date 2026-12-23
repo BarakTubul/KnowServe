@@ -120,7 +120,9 @@ export function useChatSession({ routeConversationId, onConversationCreated, onS
         if (outcome === 'aborted') return;
       } catch (error) {
         errorCode = error instanceof ApiError ? error.code : 'NETWORK_ERROR';
-        if (!abort.signal.aborted) dispatch({ type: 'fail', code: errorCode });
+        const retryAfterSeconds =
+          error instanceof ApiError ? (error.retryAfterSeconds ?? null) : null;
+        if (!abort.signal.aborted) dispatch({ type: 'fail', code: errorCode, retryAfterSeconds });
       }
       if (controller.current === abort) controller.current = null;
       if (!abort.signal.aborted) callbacks.current.onSettled({ errorCode });

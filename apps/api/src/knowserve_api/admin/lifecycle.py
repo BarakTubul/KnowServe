@@ -1,7 +1,8 @@
 """Delete grace and restore (M5-03, docs/milestones/M5/plan.md, M5 decision 1).
 
 - ``GET /v1/admin/documents/deleted``: documents deleted within the grace period, newest deletion
-  first, with ``purge_after``.
+  first, with ``purge_after``. Cursor pages like the Admin list (``next_cursor``, ``has_more``;
+  M6-AC21), keyed on ``(deleted_at, id)``.
 - ``POST /v1/admin/documents/{id}/restore``: clears the deletion within the grace period. Restoring
   a document that is not deleted returns it unchanged (idempotent). After the grace period, or once
   the sweep removed it, the id is the uniform 404 ``DOCUMENT_NOT_FOUND``.
@@ -24,7 +25,7 @@ from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from knowserve_core import audit
@@ -36,6 +37,7 @@ from knowserve_core.models import Department, Document
 from knowserve_core.settings import Settings
 
 from ..auth.deps import get_db, require_admin
+from ..documents.router import decode_cursor, encode_cursor
 from ..schemas import DepartmentOut
 from .deps import AdminDocumentId, require_admin_csrf
 from .document_views import JobWindows, load_out
@@ -76,25 +78,40 @@ async def admin_list_deleted_documents(
     _: Annotated[Identity, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
 ) -> DeletedDocumentList:
-    """Soft-deleted documents still restorable (M5-03)."""
-    # Newest deletion first, with ``purge_after`` (M5 decision 1). The docstring above is the
-    # OpenAPI description in docs/contracts/openapi.json; change both together.
+    """Soft-deleted documents still restorable (M5-03), a cursor page (M6-AC21)."""
+    # Newest deletion first, with ``purge_after`` (M5 decision 1). The cursor is the opaque
+    # ``(deleted_at, id)`` of the last item, in the Admin list format; a malformed cursor is 422.
+    # The docstring above is the OpenAPI description in docs/contracts/openapi.json; change both
+    # together.
+    position = decode_cursor(cursor) if cursor else None
     grace_days = _settings(request).lifecycle_grace_days
+    stmt = (
+        select(Document, Department)
+        .join(Department, Department.id == Document.owner_department_id)
+        .where(
+            Document.deleted_at.is_not(None),
+            Document.deleted_at > _restorable_after(request),
+        )
+    )
+    if position is not None:
+        last_at, last_id = position
+        stmt = stmt.where(
+            or_(
+                Document.deleted_at < last_at,
+                and_(Document.deleted_at == last_at, Document.id < last_id),
+            )
+        )
     rows = (
         await db.execute(
-            select(Document, Department)
-            .join(Department, Department.id == Document.owner_department_id)
-            .where(
-                Document.deleted_at.is_not(None),
-                Document.deleted_at > _restorable_after(request),
-            )
-            .order_by(Document.deleted_at.desc(), Document.id.desc())
-            .limit(limit)
+            stmt.order_by(Document.deleted_at.desc(), Document.id.desc()).limit(limit + 1)
         )
     ).all()
+    has_more = len(rows) > limit
+    page = rows[:limit]
     items: list[DeletedDocumentOut] = []
-    for document, department in rows:
+    for document, department in page:
         assert document.deleted_at is not None
         items.append(
             DeletedDocumentOut(
@@ -108,7 +125,8 @@ async def admin_list_deleted_documents(
                 purge_after=purge_after(document.deleted_at, grace_days),
             )
         )
-    return DeletedDocumentList(items=items)
+    next_cursor = encode_cursor(items[-1].deleted_at, items[-1].document_id) if has_more else None
+    return DeletedDocumentList(items=items, next_cursor=next_cursor, has_more=has_more)
 
 
 @router.post(

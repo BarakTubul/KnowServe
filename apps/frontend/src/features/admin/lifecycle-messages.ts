@@ -53,6 +53,8 @@ export interface LifecycleCatalog {
     restoreLabel: (title: string) => string;
     restoring: string;
     restored: (title: string) => string;
+    loadMore: string;
+    loadingMore: string;
   };
 }
 
@@ -106,6 +108,8 @@ const en: LifecycleCatalog = {
     restoreLabel: (title) => `Restore "${title}"`,
     restoring: 'Restoring...',
     restored: (title) => `"${title}" was restored.`,
+    loadMore: 'Show more deleted documents',
+    loadingMore: 'Loading more...',
   },
 };
 
@@ -158,6 +162,8 @@ const he: LifecycleCatalog = {
     restoreLabel: (title) => `שחזור "${title}"`,
     restoring: 'משחזרים…',
     restored: (title) => `"${title}" שוחזר.`,
+    loadMore: 'הצגת מסמכים נוספים שנמחקו',
+    loadingMore: 'טוענים עוד…',
   },
 };
 

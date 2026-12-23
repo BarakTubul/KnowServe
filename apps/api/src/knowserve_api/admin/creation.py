@@ -119,6 +119,8 @@ class PreparedRevision:
     size_bytes: int
     now: datetime
     job_id: uuid.UUID | None = field(default=None)
+    # The uploaded file name of this version (0009, OPEN-37 point 3).
+    filename: str | None = field(default=None)
 
 
 @dataclass(frozen=True)
@@ -178,6 +180,7 @@ async def add_revision_with_job(
         id=prepared.revision_id,
         document_id=prepared.document_id,
         storage_key=prepared.storage_key,
+        filename=prepared.filename,
         status="queued",
         size_bytes=prepared.size_bytes,
         content_type="application/pdf",
@@ -323,6 +326,7 @@ class UploadService:
         data: bytes,
         apply: ApplyFn,
         count_new_document: bool = True,
+        filename: str | None = None,
     ) -> UploadOutcome:
         """Store the object and run ``apply`` in one transaction (see the module docstring).
 
@@ -349,6 +353,7 @@ class UploadService:
             storage_key=key,
             size_bytes=len(data),
             now=self._clock.now(),
+            filename=filename,
         )
         try:
             async with self._sf() as session, session.begin():
@@ -536,6 +541,7 @@ class UploadService:
             document_id=document_id,
             data=data,
             apply=apply,
+            filename=label,
         )
 
 

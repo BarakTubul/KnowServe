@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { departmentKey, identityKey, useAuth } from '@/features/auth/auth-context';
 import { useLanguage } from '@/lib/i18n/language-context';
-import { getChatStatus, getConversation } from './chat-api';
-import { chatCatalog, chatErrorMessage } from './chat-messages';
+import { getChatStatus, getConversation, type ChatStatusReason } from './chat-api';
+import { ChatAllowance } from './chat-allowance';
+import { allowanceResetTime, chatCatalog, chatErrorMessage } from './chat-messages';
 import { Composer } from './composer';
 import { MessageView } from './message-view';
 import { useChatSession } from './use-chat-session';
@@ -15,6 +16,12 @@ interface ConversationViewProps {
   conversationId: string | undefined;
   onCreated: (id: string) => void;
 }
+
+/** The conversational limits that reset at the start of the next UTC day (M6 decision 9). */
+const RESETS_AT_UTC_MIDNIGHT: ReadonlySet<ChatStatusReason> = new Set<ChatStatusReason>([
+  'user_allowance',
+  'message_cap',
+]);
 
 export const conversationsKey = (identity: ReturnType<typeof useAuth>['identity']) =>
   departmentKey(identity, 'conversations');
@@ -106,13 +113,14 @@ export function ConversationView({ conversationId, onCreated }: ConversationView
         <Alert variant="info" data-testid="chat-unavailable">
           <strong className="block">{text.unavailableTitle}</strong>
           {text.unavailable[unavailable]}
+          {RESETS_AT_UTC_MIDNIGHT.has(unavailable) && (
+            <span data-testid="chat-available-again" className="block">
+              {text.availableAgainAt(allowanceResetTime(language))}
+            </span>
+          )}
         </Alert>
       )}
-      {status.data?.available === true && (
-        <p data-testid="chat-remaining" className="text-xs text-muted-foreground">
-          {text.remaining(status.data.remaining_today, status.data.limit)}
-        </p>
-      )}
+      {status.data?.available === true && <ChatAllowance status={status.data} text={text} />}
       {!history.isError && (
         <Composer
           text={text}

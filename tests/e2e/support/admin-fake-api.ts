@@ -251,6 +251,8 @@ export class AdminFakeApi {
             deleted_at: d.deleted_at,
             purge_after: d.purge_after,
           })),
+        has_more: false,
+        next_cursor: null,
       });
     }
     const restore = /^\/v1\/admin\/documents\/([^/]+)\/restore$/.exec(path);

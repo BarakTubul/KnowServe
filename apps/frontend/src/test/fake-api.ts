@@ -154,8 +154,12 @@ export function makeDeletedDocument(
   };
 }
 
-export function deletedPage(items: DeletedDocumentFixture[] = []) {
-  return jsonResponse(200, { items });
+/** One "Recently deleted" page; a `nextCursor` means more pages follow (M6-AC21). */
+export function deletedPage(
+  items: DeletedDocumentFixture[] = [],
+  nextCursor: string | null = null,
+) {
+  return jsonResponse(200, { items, has_more: nextCursor !== null, next_cursor: nextCursor });
 }
 
 /**

@@ -141,8 +141,10 @@ async def test_m6_ac02_status_reports_each_callers_effective_mode(
     registered_status = await _status(client, registered)
     assert admin_status["mode"] == "conversational"
     assert registered_status["mode"] == "pipeline"
-    # The allowance fields stay null until M6-04 builds the allowance.
-    assert admin_status["allowance_percent_left"] is None
-    assert admin_status["messages_left"] is None
+    # M6-04 fills the allowance fields for conversational users only (OPEN-36 point 1).
+    assert admin_status["allowance_percent_left"] == 100
+    assert admin_status["messages_left"] == 200
+    assert registered_status["allowance_percent_left"] is None
+    assert registered_status["messages_left"] is None
     assert (await _put(client, admin, {"mode": "conversational_all"})).status_code == 200
     assert (await _status(client, registered))["mode"] == "conversational"

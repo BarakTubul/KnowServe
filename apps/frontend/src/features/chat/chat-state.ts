@@ -23,6 +23,8 @@ export interface ViewMessage {
   content: string;
   status: MessageStatus;
   failureCode: string | null;
+  /** Seconds from the Retry-After header of a refusal before the stream opened, if any. */
+  retryAfterSeconds: number | null;
   citations: ViewCitation[];
 }
 
@@ -52,7 +54,7 @@ export type ChatAction =
   | { type: 'generating' }
   | { type: 'delta'; text: string }
   | { type: 'done'; text: string; citations: DoneCitation[] }
-  | { type: 'fail'; code: string }
+  | { type: 'fail'; code: string; retryAfterSeconds?: number | null }
   | { type: 'stop' };
 
 function fromServer(message: ConversationMessage): ViewMessage {
@@ -62,6 +64,7 @@ function fromServer(message: ConversationMessage): ViewMessage {
     content: message.content,
     status: message.status,
     failureCode: message.failure_code ?? null,
+    retryAfterSeconds: null,
     citations: message.citations.map((c) => {
       if (c.available && c.earlier_version && c.document_id != null) {
         // Replaced since the answer: link to the current document, never to the old page (OPEN-11).
@@ -117,6 +120,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             content: action.text,
             status: 'done',
             failureCode: null,
+            retryAfterSeconds: null,
             citations: [],
           },
           {
@@ -125,6 +129,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             content: '',
             status: 'streaming',
             failureCode: null,
+            retryAfterSeconds: null,
             citations: [],
           },
         ],
@@ -155,7 +160,12 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case 'fail':
       // The partial text stays visible; only its status changes.
       return {
-        ...patchLast(state, (m) => ({ ...m, status: 'failed', failureCode: action.code })),
+        ...patchLast(state, (m) => ({
+          ...m,
+          status: 'failed',
+          failureCode: action.code,
+          retryAfterSeconds: action.retryAfterSeconds ?? null,
+        })),
         phase: 'idle',
       };
     case 'stop':

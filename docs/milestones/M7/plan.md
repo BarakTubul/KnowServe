@@ -1,10 +1,18 @@
-# M7 Evaluation and Release: draft outline
+# M7 Evaluation and Operations: draft outline
 
 **Status: draft outline, not approved.** The Owner split the old M6 into M6 Conversational Chat and M7 Evaluation and Release on 2026-12-16 (OPEN-35, decision 1). This outline collects what M7 owns so it is not lost. The detailed plan (acceptance criteria, allocation, test strategy, cost, rollback) is written and approved at the start of M7 under WF-16, after M6 merges. The source text is `../ROADMAP.md` section 8.2.
 
 ## 1. Goal
 
 Quality and release readiness are measured and recorded, not assumed. Thresholds and the final retrieval settings are approved, and production has a tested rollback, a recorded restore attempt or stated limitation, alerts and a cost report.
+
+## 1.1 Pre-decisions (OPEN-38, 2026-12-22)
+
+- **Renamed Evaluation and Operations.** The release, the whole-system security review, load testing and web security testing move to M8 (UI and Release), so they run on the final UI.
+- **Restore:** a drill to a separate Neon branch at an earlier point in time; production untouched.
+- **Rollback:** a traffic switch to the previous Cloud Run revisions and Pages deployment and back, with Owner approval on the day.
+- **Capacity:** 20 test users each send one question at once on production; about $0.02-0.05; Owner approval on the day.
+- Still decided after M6: thresholds and sample counts (OPEN-08), final retrieval values (OPEN-03), the cost decision (OPEN-10).
 
 ## 2. Where M7 starts
 

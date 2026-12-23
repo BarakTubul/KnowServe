@@ -169,10 +169,11 @@ async def test_m6_the_fake_model_records_the_tools_it_was_offered() -> None:
     assert model.tools_seen == [(), (_TOOL,)]
 
 
-def test_m6_openrouter_refuses_tools_until_m6_03() -> None:
+def test_m6_openrouter_accepts_the_tool_since_m6_03() -> None:
+    """M6-03 built the tool request (``test_m6_chat_openrouter.py``); the M6-01 refusal is gone."""
     model = OpenRouterChatModel(api_key="test-key-not-real", model="openai/gpt-6-luna")
-    with pytest.raises(NotImplementedError):
-        model.stream([PromptMessage("user", "Hi")], max_tokens=10, tools=[_TOOL])
+    body = model.request_body([PromptMessage("user", "Hi")], 10, [_TOOL])
+    assert [t["function"]["name"] for t in body["tools"]] == [SEARCH_DOCUMENTS_TOOL]
 
 
 def test_m6_prompt_messages_default_to_no_tool_fields() -> None:

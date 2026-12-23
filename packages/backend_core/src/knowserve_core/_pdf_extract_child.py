@@ -18,8 +18,22 @@ from typing import cast
 MAX_TOTAL_CHARS = 10_000_000
 
 
+# A page is right-to-left when at least this share of its letters is Hebrew or Arabic.
+RTL_SHARE = 0.3
+
+
 def _fail(code: str, detail: str = "") -> dict[str, object]:
     return {"ok": False, "code": code, "detail": detail}
+
+
+def _is_rtl(text: str) -> bool:
+    """Mostly Hebrew or Arabic letters. PyMuPDF4LLM reorders such pages (words reversed, numbers
+    glued to words); PyMuPDF's plain text keeps logical order (OPEN-37 point 5)."""
+    letters = [ch for ch in text if ch.isalpha()]
+    if not letters:
+        return False
+    rtl = sum(1 for ch in letters if "\u0590" <= ch <= "\u06ff")
+    return rtl / len(letters) >= RTL_SHARE
 
 
 def extract(data: bytes, max_pages: int) -> dict[str, object]:
@@ -52,6 +66,11 @@ def extract(data: bytes, max_pages: int) -> dict[str, object]:
         if len(chunks) != page_count:
             return _fail("INTERNAL_ERROR", "page count mismatch")
         pages = [str(page["text"]).replace("\x00", "").strip() for page in cast(list, chunks)]
+        # Right-to-left pages: plain text in logical order instead of the reordered Markdown.
+        for index in range(page_count):
+            plain = str(doc[index].get_text())
+            if _is_rtl(plain):
+                pages[index] = plain.replace("\x00", "").strip()
     finally:
         doc.close()
     if sum(len(text) for text in pages) > MAX_TOTAL_CHARS:

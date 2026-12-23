@@ -92,9 +92,13 @@ class DeletedDocumentOut(BaseModel):
 
 
 class DeletedDocumentList(BaseModel):
-    """Newest deletion first. At most ``limit`` items; the grace period keeps the list short."""
+    """Newest deletion first, a cursor page in the style of the Admin list (M6-AC21). No total
+    count. ``next_cursor`` and ``has_more`` were added in M6; a client that reads only ``items``
+    still gets the first page."""
 
     items: list[DeletedDocumentOut]
+    next_cursor: str | None = None
+    has_more: bool
 
 
 class AdminDocumentList(BaseModel):

@@ -25,7 +25,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .chat_contract import (
@@ -311,6 +311,8 @@ class DocumentRevision(Base):
         UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False
     )
     storage_key: Mapped[str] = mapped_column(Text, nullable=False)
+    # The uploaded file name of this version (0009); copied to documents.filename when live.
+    filename: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     phase: Mapped[str | None] = mapped_column(Text)
     failure_reason: Mapped[str | None] = mapped_column(Text)
@@ -496,6 +498,10 @@ class ChatMessage(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set by POST /v1/conversations/{id}/stop on a streaming answer; the stream polls it (0006).
     stop_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Conversational answers only (0009, OPEN-37 point 2): aligned arrays of every document
+    # version in front of the model when it wrote this answer. NULL for pipeline answers.
+    context_document_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
+    context_revision_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
 
 
 class ChatCitation(Base):

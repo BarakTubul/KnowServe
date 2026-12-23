@@ -199,4 +199,5 @@ async def replace_failed_document_file(
         data=data,
         apply=apply,
         count_new_document=False,
+        filename=label,
     )

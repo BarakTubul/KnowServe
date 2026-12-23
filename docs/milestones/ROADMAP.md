@@ -268,7 +268,7 @@ Open decisions: M5-00 items only (Assumption). M5 owns lifecycle-specific harden
 
 The model-driven chat with a server-side `search_documents` tool (M4 handoff, M6 item 16), the chat mode setting and staged rollout, a daily cost allowance per user, the new evaluation set (development, validation and a sealed test set), the AI judge and its calibration, the model comparison, the four auth items and two small Admin fixes. The plan is `M6/plan.md`; it is the authority for M6 (WF-16).
 
-### 8.2 M7 Evaluation and Release
+### 8.2 M7 Evaluation and Release (renamed Evaluation and Operations, OPEN-38)
 
 Everything below, minus what moved to M6: the dataset work of M6-01 (now M6-02), judge calibration (now M6-07), the model comparison (OPEN-02, now M6-07) and Actions pinning (already done in `4ec502b`; M6-09 confirms it). What stays for M7: the final run on the held-out test set, approved thresholds (OPEN-08), final retrieval values (OPEN-03), LB-39, conflicting-source quality (old M6-06), operations (rollback exercise, restore attempt, alerts, cost report), the 20-user capacity check, the remaining M5 Low findings, the final independent review and release. The task ids in the table below keep their old M6 names until the M7 plan renumbers them. A draft outline is in `M7/plan.md`; it is not approved and is replaced by the detailed M7 plan when M7 starts.
 
@@ -306,6 +306,10 @@ Security tests that start here: none new in principle; M6 re-runs every hard gat
 Owner actions: approve thresholds and baseline; run the opt-in evaluation with provider credit; approve the restore test and any production changes. Risks: evaluation spend; an AI judge that disagrees with humans (EVAL-03 needs human calibration); hardening scope grows without limit (WF-11 says debt is handled by risk).
 
 The scope of "Production hardening" in the title is an Assumption. WF-14 names the milestone but no spec lists its tasks, so this section collects the items the docs already tag M6 or leave open for the end.
+
+### 8.3 M8 UI and Release
+
+Added by the Owner on 2026-12-22 (OPEN-38). The release moves out of M7 into M8, after three additions the Owner requires before release: a UI enhancement designed in Figma, load testing, and more web security testing. M7 becomes Evaluation and Operations. Order inside M8: the UI work first, then load testing, web security testing and the whole-system security review on the final UI, then the release. Draft outline: `M8/plan.md`.
 
 ## 9. Approved decisions and assumptions (2026-11-07)
 

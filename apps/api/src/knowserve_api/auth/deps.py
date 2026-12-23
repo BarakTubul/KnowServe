@@ -19,6 +19,7 @@ from fastapi import Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowserve_core.clock import Clock
+from knowserve_core.firebase_accounts import AccountRevalidator, apply_account_status
 from knowserve_core.firebase_tokens import TokenVerifier
 from knowserve_core.identity import Identity
 from knowserve_core.ratelimit import RateLimiter
@@ -50,6 +51,11 @@ def get_clock(request: Request) -> Clock:
     return request.app.state.clock
 
 
+def get_account_revalidator(request: Request) -> AccountRevalidator | None:
+    """Firebase account re-checks (M6-08); ``None`` when not configured (tests, local)."""
+    return getattr(request.app.state, "account_revalidator", None)
+
+
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
     async with request.app.state.session_factory() as session:
         yield session
@@ -74,8 +80,9 @@ async def get_identity(
     settings: Annotated[Settings, Depends(get_settings_dep)],
     db: Annotated[AsyncSession, Depends(get_db)],
     service: Annotated[SessionService, Depends(get_session_service)],
+    revalidator: Annotated[AccountRevalidator | None, Depends(get_account_revalidator)],
 ) -> Identity:
-    """The identity of the cookie's session, or 401 UNAUTHENTICATED (AUTH-10)."""
+    """The identity of the cookie's session, or 401 UNAUTHENTICATED (AUTH-10, AUTH-33)."""
     token = request.cookies.get(settings.session_cookie_name)
     identity = await service.lookup_by_token(db, token) if token else None
     # The lookup only reads. End its transaction so the request session hands its connection back
@@ -87,6 +94,19 @@ async def get_identity(
     await db.commit()
     if identity is None:
         raise unauthenticated()
+    if revalidator is not None:
+        # At most once per uid per RECHECK_INTERVAL; the lookup holds no DB connection (the
+        # commit above released it). A disabled, deleted or reset Firebase account ends the
+        # session here (M6-08 item 1).
+        status = await revalidator.status_if_due(identity.firebase_uid)
+        if status is not None and await apply_account_status(
+            db,
+            service,
+            user_id=identity.user_id,
+            session_id=identity.session_id,
+            status=status,
+        ):
+            raise unauthenticated()
     return identity
 
 

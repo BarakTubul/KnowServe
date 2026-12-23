@@ -143,7 +143,8 @@ def test_m4_sse_events_reject_extra_fields_and_the_wrong_model() -> None:
     with pytest.raises(ValidationError):
         ErrorEvent(code="NOT_A_CODE", message="m")  # type: ignore[arg-type]
     with pytest.raises(ValidationError):
-        GeneratingEvent(sources=0)
+        GeneratingEvent(sources=-1)
+    assert GeneratingEvent(sources=0).sources == 0  # M6, OPEN-36 point 6
     with pytest.raises(TypeError):
         format_sse_event("done", DeltaEvent(text="x"))
     search = SearchingEvent(conversation_id=ID, message_id=ID)  # type: ignore[arg-type]

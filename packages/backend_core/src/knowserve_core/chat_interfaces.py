@@ -217,8 +217,11 @@ class ChatStore(Protocol):
         content: str,
         failure_code: str | None,
         citations: Sequence[StoredCitation],
+        context: Sequence[tuple[uuid.UUID, uuid.UUID]] | None = None,
     ) -> None:
-        """The shielded final save (F15). It must survive cancellation of the request task."""
+        """The shielded final save (F15). It must survive cancellation of the request task.
+        ``context`` (conversational answers only, 0009) is every (document, revision) pair in
+        front of the model; ``None`` leaves the columns NULL."""
         ...
 
 

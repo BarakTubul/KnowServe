@@ -9,7 +9,9 @@ emulator) expiry. What this module adds on top, with the injected ``Clock``:
   when ``require_fresh``. ``StaleSignIn`` is raised only after every other check passed, so an
   invalid token can never learn about it;
 * error mapping: everything wrong with the token is ``InvalidToken``; failing to fetch Google's
-  keys is ``VerifierUnavailable`` (fail closed).
+  keys is ``VerifierUnavailable`` (fail closed);
+* a cached, single-flight, backed-off certificate fetch (``firebase_certs``, M6-08), installed
+  into the SDK's token verifier, so request volume or unknown ``kid``s cannot multiply fetches.
 
 Providers and ``email_verified`` are NOT judged here; each endpoint decides (auth-session.md).
 
@@ -35,11 +37,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import firebase_admin
-from firebase_admin import auth, credentials
+from firebase_admin import _token_gen, auth, credentials
 from google.auth import credentials as google_credentials
 from google.auth import exceptions as google_exceptions
 
 from .clock import Clock, SystemClock
+from .firebase_certs import CachedCertificateRequest
 from .firebase_tokens import InvalidToken, StaleSignIn, VerifiedToken, VerifierUnavailable
 from .settings import Settings
 
@@ -81,6 +84,21 @@ def _epoch_claim(claims: dict[str, Any], name: str) -> datetime:
         raise InvalidToken(f"malformed claim: {name}") from exc
 
 
+def _install_certificate_cache(app: firebase_admin.App, request: CachedCertificateRequest) -> None:
+    """Make the SDK's ID-token verifier fetch Google's certificates through ``request``.
+
+    The SDK exposes no public option for its certificate transport, so this sets the request
+    object of the app's token verifier (firebase-admin 7.x, pinned in ``uv.lock``). A layout change
+    in a future SDK fails closed here instead of silently losing the cache; a test pins it.
+    """
+    client = auth._get_client(app)  # pyright: ignore[reportPrivateUsage]
+    verifier = getattr(client, "_token_verifier", None)
+    if verifier is None or not hasattr(verifier, "request"):
+        logger.error("firebase-admin token verifier layout changed; refusing to verify")
+        raise VerifierUnavailable("certificate cache could not be installed")
+    verifier.request = request
+
+
 class FirebaseTokenVerifier:
     def __init__(self, settings: Settings, clock: Clock | None = None) -> None:
         emulator_host = settings.firebase_auth_emulator_host or None
@@ -98,6 +116,10 @@ class FirebaseTokenVerifier:
         self._app_name = f"knowserve-verifier-{uuid.uuid4().hex}"
         self._app: firebase_admin.App | None = None
         self._lock = threading.Lock()
+        # One certificate cache per verifier, shared by every verification (M6-08 item 4).
+        self._cert_request = CachedCertificateRequest(
+            _token_gen.CertificateFetchRequest(_HTTP_TIMEOUT_SECONDS)
+        )
         if emulator_host:
             os.environ[EMULATOR_ENV_VAR] = emulator_host
 
@@ -116,11 +138,17 @@ class FirebaseTokenVerifier:
             if self._app is None:
                 if not self._project_id:
                     raise VerifierUnavailable("KS_FIREBASE_PROJECT_ID is not configured")
-                self._app = firebase_admin.initialize_app(
+                app = firebase_admin.initialize_app(
                     _NoCredential(),
                     {"projectId": self._project_id, "httpTimeout": _HTTP_TIMEOUT_SECONDS},
                     name=self._app_name,
                 )
+                try:
+                    _install_certificate_cache(app, self._cert_request)
+                except Exception:
+                    firebase_admin.delete_app(app)
+                    raise
+                self._app = app
             return self._app
 
     async def verify(self, id_token: str, *, require_fresh: bool = True) -> VerifiedToken:

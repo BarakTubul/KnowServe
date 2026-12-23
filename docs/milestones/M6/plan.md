@@ -101,7 +101,7 @@ From the M4 handoff "Deferred to M6" table: item 1 (model comparison, OPEN-02), 
 ### 7.2 Chat
 
 - One `search_documents(query: string)` tool. Inside: the existing Authorized Retriever with the session's department and permissions, threshold and `top_k` from settings. The tool result is a numbered list of chunks (`[S1]`...), each tied to its chunk id for citation validation.
-- The loop: model call → optional tool call → search → model call, at most 2 searches; streaming starts with the final answer. The SSE events stay `searching`, `generating`, `delta`, `done`, `error`; `searching` may appear 0 to 2 times (contract note, no new event).
+- The loop: model call → optional tool call → search → model call, at most 2 searches; streaming starts with the final answer. The SSE events stay `searching`, `generating`, `delta`, `done`, `error`; `searching` is sent once, first, whatever the number of searches (0 to 2), and `generating` may report 0 sources (OPEN-36 point 6, `contracts/chat-api.md`).
 - A new system prompt for the company-documents assistant (decision 8).
 - History: the last 10 messages, answers only (setting `chat_history_messages` = 10 for conversational mode; the pipeline keeps 6).
 - The mode is read per message, like the chat state.
@@ -118,7 +118,7 @@ From the M4 handoff "Deferred to M6" table: item 1 (model comparison, OPEN-02), 
 
 ### 7.5 Frontend
 
-- Chat: the allowance as a percentage; several `searching` events in one answer.
+- Chat: the allowance as a percentage and messages left (conversational users), the question count kept for pipeline users; `generating` with 0 sources; the two new refusal reasons.
 - Admin: the chat mode control.
 - Admin documents: the current revision's file name; paging in "Recently deleted".
 
@@ -143,7 +143,7 @@ From the M4 handoff "Deferred to M6" table: item 1 (model comparison, OPEN-02), 
 | M6-02 | Evaluation set: corpus, about 250 questions with conversations and Hebrew, splits, hashes, reviewer-agent check, Owner check | plan approval (schema from M6-01) | Evaluation | L |
 | M6-03 | Conversational chat backend: tool loop, `search_documents`, history, prompt, mode routing, budget per call | M6-01 | Backend-Chat | L |
 | M6-04 | Daily cost allowance and message cap, quota API | M6-01 | Backend-Limits | M |
-| M6-05 | Frontend: allowance display, Admin chat mode control, multiple searching events | M6-01 (mocks from the OpenAPI) | Frontend | M |
+| M6-05 | Frontend: allowance display, Admin chat mode control, 0-source answers | M6-01 (mocks from the OpenAPI) | Frontend | M |
 | M6-06 | Evaluation tooling: multi-turn runner, judge client, calibration flow, cost estimate and cap | M6-01, M6-02 | Evaluation | M |
 | M6-07 | Paid runs: judge calibration with the Owner's grades, pipeline vs conversational, model comparison, switch rules, allowance values from measured costs, ADR 0017 | M6-03, M6-06 | Evaluation + Owner | M |
 | M6-08 | The four auth items | plan approval | Backend-Auth | M |
@@ -278,40 +278,19 @@ Files more than one slice touches: `chat/stream.py` M6-03 only (M6-04 adds the a
 - **Chat model:** `stream(messages, *, max_tokens, tools=())`; a stream may end with one `ChatToolCalls`; `PromptMessage` carries `tool_calls` or `tool_call_id`. `OpenRouterChatModel` refuses tools until M6-03.
 - **Still open, for M6-03:** the exact tool-call format OpenRouter returns for each candidate model, and whether the final answer streams after a tool call for all of them (checked in M6-07's first paid run).
 
-## 18. Status and how to pick up (updated 2026-12-19)
+## 18. Status and how to pick up (2026-12-17)
 
-Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, so no CI has run on it). The six task branches below are not combined into it yet.
+Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, so no CI has run on it).
 
 | Step | State |
 |---|---|
 | Plan (`17494da`) | Approved by the Owner on 2026-12-16 |
 | M6-01 contracts (`497cbd5`) | Built and checked locally: full Python suite 1,638 passed; one-connection API run 814 passed, 2 skipped; ruff and pyright clean; frontend lint, format, types and 333 tests clean |
-| Owner review of the M6-01 contracts | OPEN-36. The seven points are below; the six parallel tasks started on them |
-| M6-02, M6-03, M6-04, M6-05, M6-08, M6-09 | **All six finished** and reported to the Owner, each on its own worktree branch (not yet pushed or combined) |
-| M6-06 | Not started; can start now that M6-02 is done |
-| M6-07, M6-10, M6-11 | Not started |
+| Owner review of the M6-01 contracts | **Approved by the Owner on 2026-12-17 (OPEN-36)**, all seven points as built |
+| M6-02, M6-03, M6-04, M6-05, M6-08, M6-09 | Started 2026-12-17 in parallel, each in its own worktree branched from `claude/m6` |
+| M6-06, M6-07, M6-10, M6-11 | Not started (they depend on the tasks above or on the evaluation key) |
 
-**M6-03 (conversational chat backend), checked by the Owner:** its 96 tests pass and it touches only chat files.
-- Users get the pipeline or the conversational chat according to the mode. The pipeline code is unchanged, and the M4 and M5 chat tests still pass.
-- `search_documents` takes only a query, at most 2 searches; a malformed or unknown tool call runs no search.
-- Only citations from the message's own searches are kept, and only for documents the user can still see.
-- The model sees the last 10 messages, questions and answers only; search results are never stored.
-- New system instructions: a company-documents assistant only.
-- Every model call holds its worst case first. Stop, revalidation, errors and the 90-second limit behave as in the pipeline chat.
-- OpenRouter tool support is in; the exact tool-call format of each model is confirmed in the first paid run (M6-07).
-- Database slip, harmless: two early test runs used the default test database instead of the agent's own. No other agent used that database, so nothing was affected.
-
-**Fixes the Owner makes while combining the branches into `claude/m6`:**
-- The shared contract still rejects "0 sources", which point 6 allows; relax it in the shared file.
-- If the allowance runs out partway through an answer, the answer ends with a general error that includes the retry time. Accepted for now; the M6-10 review checks it.
-
-**Decisions waiting for the user (none blocks combining the six branches):**
-1. Off-topic requests (refines decision 8): refuse without searching, with borderline requests still required to search (recommended), or allow a search first.
-2. History rule for answers with no citations. The pipeline rule (kept by M6-03) leaves them out of the history so that not-found answers are not repeated, but in a conversation it breaks follow-ups: "Summarize the travel policy" (cited) → "Explain that more simply" (reworked, no citations) → "Shorter please" shortens the first answer, because the model never saw the second.
-3. File name after replace (M6-09): a migration `0009`, or leave it as a known gap.
-4. The four M6-08 auth decisions.
-
-**The seven contract points waiting for the Owner (OPEN-36):**
+**The seven contract points (OPEN-36, approved 2026-12-17):**
 1. The cost allowance applies only to users answered by the conversational design. Users still on the pipeline keep today's question counts (Demo 20, Registered 100, Admin 100, and 100 a day for everyone together). The $0.20 global ceiling covers both designs.
 2. Each model call first holds its worst-case cost (9,000 input plus 700 output tokens, about $0.00125), so an answer with two searches holds up to about $0.0038 while it runs and settles to the real cost (about $0.0006) right after. The last few cents of an allowance can therefore be refused. The allowance values are placeholders until M6-07 measures real costs.
 3. An unreadable or missing mode counts as `pipeline` (chat keeps working on the tested design); an unreadable chat state still counts as `disabled`.
@@ -320,7 +299,7 @@ Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, 
 6. No new SSE events: `searching` once, `generating` once when the answer starts, possibly with 0 sources.
 7. The changed requirement texts: CHAT-02, CHAT-06, CHAT-07, CHAT-16, CHAT-20, AUTH-36 and EVAL-01 (section 6).
 
-**Next:** combine the six branches into `claude/m6` with the fixes above and run the full checks (Python, one-connection API run, ruff, pyright, frontend) while the user goes through the four decisions. Then M6-06 (needs M6-02); the paid runs in M6-07 wait for the Owner's evaluation key (section 12.2, item 3); then the M6-10 review and M6-11.
+**Next:** M6-02, M6-03, M6-04, M6-05, M6-08 and M6-09 in parallel, each in its own worktree branched from `claude/m6` (section 9). M6-06 follows M6-02; the paid runs in M6-07 wait for the Owner's evaluation key (section 12.2, item 3).
 
 **To pick up on another computer:** `git fetch origin`, then `git worktree add WORKTREES/m6 claude/m6` (or check the branch out), and read this section and OPEN-36. Local-only items that do not travel with the repository: the Terraform `terraform.tfvars` and `backend.hcl` (git-ignored, see the M4 deploy notes), the user environment variables holding tokens, and the scheduled reminders in the Claude desktop app.
 
@@ -334,3 +313,8 @@ Branch `claude/m6` (pushed so work can continue on another computer; no PR yet, 
 ## Related docs
 
 `../ROADMAP.md` (section 8), `../M7/plan.md` (outline), `../M4/handoff.md` (Deferred to M6), `../M5/handoff.md`, `../../backend/chat.md`, `../../backend/auth.md`, `../../contracts/chat-api.md`, `../../cross-cutting/evaluation.md`, `../../adr/0013-m4-chat-model.md`, `../../adr/0014-m4-retrieval-parameters-and-threshold-benchmark.md`, `../../adr/0015-m4-budget-reservation-and-stream-admission.md`, `../../adr/0016-m4-ai-chat-state-and-emergency-override.md`, `../../open-decisions.md`
+
+### 18.1 Decisions from the parallel tasks (2026-12-22, OPEN-37)
+
+Off-topic: no search, say it is off-topic. History: keep every completed answer. File name after replace: migration `0009` in M6. Firebase re-check: `roles/firebaseauth.viewer` via Terraform, fail open, 5-minute interval (OPEN-26 O2 amended). Sign-up enumeration: accepted limitation. Hebrew extraction: one-day time-boxed fix in M6, else known failures and M7. Follow-up work: answer-key fixes from the independent review plus the off-topic change, the history rule in `chat/conversational.py`, the off-topic instruction in `chat/prompt.py`, migration `0009`, the Terraform grant, the Hebrew time-box.
+- **2026-12-22, switch rule 6 (Owner):** "within the $0.20 daily ceiling" is judged on the average cost per answer times the daily answer volume (default 100), not the most expensive answer; spikes are bounded by the per-call worst-case reservation in production.

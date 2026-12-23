@@ -452,3 +452,73 @@ describe('FE-ADM-08 delete with the restore window and Recently deleted (M5-AC16
     ).toBeInTheDocument();
   });
 });
+
+describe('M6-AC21 Recently deleted pages past 100 documents (FE-ADM-08)', () => {
+  const deletedDocs = (count: number, from = 0) =>
+    Array.from({ length: count }, (_, index) => {
+      const n = String(from + index).padStart(12, '0');
+      return makeDeletedDocument({
+        document_id: `dddddddd-dddd-4ddd-8ddd-${n}`,
+        title: `Deleted ${from + index}`,
+      });
+    });
+
+  function pagedDeleted(
+    first: ReturnType<typeof deletedDocs>,
+    second: ReturnType<typeof deletedDocs>,
+  ) {
+    return (request: Request) => {
+      const query = new URL(request.url).searchParams;
+      expect(query.get('limit')).toBe('100');
+      return query.get('cursor') === 'page-2'
+        ? deletedPage(second)
+        : deletedPage(first, second.length > 0 ? 'page-2' : null);
+    };
+  }
+
+  it('m6_ac21_fe_adm_08_exactly_100_deleted_documents_show_no_load_more', async () => {
+    const api = base({
+      [ADMIN_LIST]: () => adminPage([]),
+      [ADMIN_DELETED]: pagedDeleted(deletedDocs(100), []),
+    });
+    renderApp('/admin/documents');
+    const section = within(await screen.findByTestId('recently-deleted'));
+    await waitFor(() => expect(section.getAllByTestId('deleted-document')).toHaveLength(100));
+    expect(section.queryByTestId('deleted-load-more')).not.toBeInTheDocument();
+    expect(api.count(ADMIN_DELETED)).toBe(1);
+  });
+
+  it('m6_ac21_fe_adm_08_the_101st_deleted_document_appears_after_load_more', async () => {
+    const api = base({
+      [ADMIN_LIST]: () => adminPage([]),
+      [ADMIN_DELETED]: pagedDeleted(deletedDocs(100), deletedDocs(1, 100)),
+    });
+    const { user } = renderApp('/admin/documents');
+    const section = within(await screen.findByTestId('recently-deleted'));
+    await waitFor(() => expect(section.getAllByTestId('deleted-document')).toHaveLength(100));
+    expect(section.queryByText('Deleted 100')).not.toBeInTheDocument();
+
+    await user.click(section.getByRole('button', { name: en.deleted.loadMore }));
+
+    await waitFor(() => expect(section.getAllByTestId('deleted-document')).toHaveLength(101));
+    expect(section.getByText('Deleted 100')).toBeInTheDocument();
+    expect(section.queryByTestId('deleted-load-more')).not.toBeInTheDocument();
+    const cursors = api.calls
+      .filter((call) => call.key === ADMIN_DELETED)
+      .map((call) => new URL(call.request.url).searchParams.get('cursor'));
+    expect(cursors).toEqual([null, 'page-2']);
+  });
+
+  it('m6_ac21_fe_adm_08_load_more_is_in_hebrew_when_hebrew_is_chosen', async () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'he');
+    base({
+      [ADMIN_LIST]: () => adminPage([]),
+      [ADMIN_DELETED]: pagedDeleted(deletedDocs(100), deletedDocs(1, 100)),
+    });
+    const { user } = renderApp('/admin/documents');
+    const section = within(await screen.findByTestId('recently-deleted'));
+    const more = await section.findByRole('button', { name: he.deleted.loadMore });
+    await user.click(more);
+    await waitFor(() => expect(section.getAllByTestId('deleted-document')).toHaveLength(101));
+  });
+});

@@ -91,7 +91,7 @@ export interface paths {
         };
         /**
          * Admin List Deleted Documents
-         * @description Soft-deleted documents still restorable (M5-03).
+         * @description Soft-deleted documents still restorable (M5-03), a cursor page (M6-AC21).
          */
         get: operations["admin_list_deleted_documents"];
         put?: never;
@@ -992,11 +992,17 @@ export interface components {
         };
         /**
          * DeletedDocumentList
-         * @description Newest deletion first. At most ``limit`` items; the grace period keeps the list short.
+         * @description Newest deletion first, a cursor page in the style of the Admin list (M6-AC21). No total
+         *     count. ``next_cursor`` and ``has_more`` were added in M6; a client that reads only ``items``
+         *     still gets the first page.
          */
         DeletedDocumentList: {
+            /** Has More */
+            has_more: boolean;
             /** Items */
             items: components["schemas"]["DeletedDocumentOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * DeletedDocumentOut
@@ -1616,6 +1622,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

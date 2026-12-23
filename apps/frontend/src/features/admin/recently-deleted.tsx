@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -70,6 +70,8 @@ function DeletedRow({
 /**
  * "Recently deleted" (FE-ADM-08, M5-03): documents deleted within the grace period, with the date they
  * are removed for good and a Restore action. A restore refetches this list and the document list.
+ * Pages of 100 follow the server's cursor with a "show more" button, as the document list does
+ * (M6-AC21).
  */
 export function RecentlyDeleted() {
   const { identity } = useAuth();
@@ -77,12 +79,14 @@ export function RecentlyDeleted() {
   const text = lifecycleCatalog(language).deleted;
   const [restored, setRestored] = useState<string | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
-  const deleted = useQuery({
+  const deleted = useInfiniteQuery({
     queryKey: deletedDocumentsKey(identity),
-    queryFn: () => listDeletedDocuments(),
+    queryFn: ({ pageParam }) => listDeletedDocuments(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.has_more && last.next_cursor ? last.next_cursor : undefined),
     enabled: identity !== null,
   });
-  const items = deleted.data?.items ?? [];
+  const items = deleted.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <section
@@ -135,6 +139,17 @@ export function RecentlyDeleted() {
             />
           ))}
         </ul>
+      )}
+      {deleted.hasNextPage && (
+        <Button
+          variant="outline"
+          className="self-start"
+          data-testid="deleted-load-more"
+          disabled={deleted.isFetchingNextPage}
+          onClick={() => void deleted.fetchNextPage()}
+        >
+          {deleted.isFetchingNextPage ? text.loadingMore : text.loadMore}
+        </Button>
       )}
     </section>
   );

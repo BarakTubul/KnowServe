@@ -215,7 +215,9 @@ class SearchingEvent(_Event):
 
 
 class GeneratingEvent(_Event):
-    sources: int = Field(ge=1)
+    # 0 is allowed since M6 (OPEN-36 point 6): a conversational answer may use no search.
+    # The pipeline still always reports at least 1, because it only generates with sources.
+    sources: int = Field(ge=0)
 
 
 class DeltaEvent(_Event):

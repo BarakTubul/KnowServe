@@ -883,18 +883,34 @@
         "type": "object"
       },
       "DeletedDocumentList": {
-        "description": "Newest deletion first. At most ``limit`` items; the grace period keeps the list short.",
+        "description": "Newest deletion first, a cursor page in the style of the Admin list (M6-AC21). No total\ncount. ``next_cursor`` and ``has_more`` were added in M6; a client that reads only ``items``\nstill gets the first page.",
         "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DeletedDocumentOut"
             },
             "title": "Items",
             "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_more"
         ],
         "title": "DeletedDocumentList",
         "type": "object"
@@ -2065,7 +2081,7 @@
     },
     "/v1/admin/documents/deleted": {
       "get": {
-        "description": "Soft-deleted documents still restorable (M5-03).",
+        "description": "Soft-deleted documents still restorable (M5-03), a cursor page (M6-AC21).",
         "operationId": "admin_list_deleted_documents",
         "parameters": [
           {
@@ -2078,6 +2094,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],

@@ -103,7 +103,10 @@ _REINDEX_REVISION = text(
 # statement alone can never overwrite a revision it did not expect.
 _SET_POINTER = text(
     """
-    UPDATE documents SET current_revision_id = :revision_id, updated_at = now()
+    UPDATE documents SET current_revision_id = :revision_id, updated_at = now(),
+      -- the live version's file name (0009); a version from before 0009 keeps the old name
+      filename = COALESCE(
+        (SELECT r.filename FROM document_revisions r WHERE r.id = :revision_id), filename)
     WHERE id = :id AND deleted_at IS NULL
       AND current_revision_id IS NOT DISTINCT FROM :expected
     """

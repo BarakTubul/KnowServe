@@ -28,6 +28,8 @@ function setting(state: State, override = false) {
     state,
     emergency_override_active: override,
     updated_at: '2026-11-20T09:00:00Z',
+    mode: 'pipeline',
+    mode_updated_at: null,
   });
 }
 

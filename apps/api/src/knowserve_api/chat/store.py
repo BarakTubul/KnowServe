@@ -177,6 +177,7 @@ class PostgresChatStore:
         content: str,
         failure_code: str | None,
         citations: Sequence[StoredCitation],
+        context: Sequence[tuple[uuid.UUID, uuid.UUID]] | None = None,
     ) -> None:
         """The shielded final save (F15). The work runs in its own task with its own session, so
         cancelling the caller cannot interrupt it (the caller still gets ``CancelledError``). The
@@ -185,7 +186,15 @@ class PostgresChatStore:
         call, or a call after the stale repair, does nothing."""
         factory = self._own_factory(session)
         task = asyncio.ensure_future(
-            self._finish(factory, message_id, status, content, failure_code, tuple(citations))
+            self._finish(
+                factory,
+                message_id,
+                status,
+                content,
+                failure_code,
+                tuple(citations),
+                None if context is None else tuple(context),
+            )
         )
         self._background.add(task)
         task.add_done_callback(self._background.discard)
@@ -212,13 +221,23 @@ class PostgresChatStore:
         content: str,
         failure_code: str | None,
         citations: tuple[StoredCitation, ...],
+        context: tuple[tuple[uuid.UUID, uuid.UUID], ...] | None = None,
     ) -> None:
         now = self._clock.now()
+        values: dict[str, object] = {
+            "status": status,
+            "content": content,
+            "failure_code": failure_code,
+            "completed_at": now,
+        }
+        if context is not None:
+            values["context_document_ids"] = [d for d, _ in context]
+            values["context_revision_ids"] = [r for _, r in context]
         async with factory() as own, own.begin():
             conversation_id = await own.scalar(
                 update(ChatMessage)
                 .where(ChatMessage.id == message_id, ChatMessage.status == "streaming")
-                .values(status=status, content=content, failure_code=failure_code, completed_at=now)
+                .values(**values)
                 .returning(ChatMessage.conversation_id)
             )
             if conversation_id is None:

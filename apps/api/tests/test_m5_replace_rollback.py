@@ -781,3 +781,25 @@ async def test_m5_ac05_replace_racing_a_rollback_leaves_one_coherent_outcome(
             for revision, (_, superseded, _) in final["revisions"].items()
             if revision != candidate
         )
+
+
+# --- M6 (OPEN-37 point 3, migration 0009): the live version's file name -------------------------
+
+
+async def test_m6_the_file_name_follows_the_live_version_through_replace_and_rollback(
+    client: httpx.AsyncClient,
+    admin: Any,
+    clock: FakeClock,
+    session_factory: Factory,
+    store: FakeObjectStore,
+) -> None:
+    doc_id, first, second = await replaced_and_promoted(
+        client, admin, clock, session_factory, store
+    )
+    assert (await detail(client, admin, doc_id))["filename"] == "new.pdf"
+    listing = (await call(client, "GET", "/v1/admin/documents", admin)).json()["items"]
+    assert [item["filename"] for item in listing] == ["new.pdf"]
+    response = await rollback(client, admin, doc_id, first)
+    assert response.status_code == 200, response.text
+    assert response.json()["filename"] == "leave.pdf"
+    assert (await detail(client, admin, doc_id))["filename"] == "leave.pdf"

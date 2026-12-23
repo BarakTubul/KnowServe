@@ -1,9 +1,13 @@
 """The OpenRouter chat model (M4-03b; ADR 0013, plan 12.3, F17).
 
 A thin httpx streaming client for the OpenRouter chat completions API behind the ``ChatModel``
-protocol. It sends no tools, no function calling and no temperature, and a fixed model and reasoning
-effort from configuration. Closing the iterator or cancelling the consuming task closes the
-response, which closes the upstream connection (CHAT-12). The first-token and total timeouts belong
+protocol. It sends no temperature, and a fixed model and reasoning effort from configuration. The
+pipeline passes no tools, so its request carries none. The conversational design (M6-03, CHAT-16)
+passes the one ``search_documents`` tool in the OpenAI chat-completions ``tools`` format; the
+streamed ``tool_calls`` fragments are joined by index and yielded as one ``ChatToolCalls`` before
+the usage. The exact tool-call format per candidate model is checked in M6-07's first paid run.
+Closing the iterator or cancelling the consuming task closes the response, which closes the
+upstream connection (CHAT-12). The first-token and total timeouts belong
 to the caller. Errors carry a class name and a status, never prompt or answer text. The API key
 travels only in the Authorization header and is never logged.
 """
@@ -21,8 +25,10 @@ from .chat_interfaces import (
     ChatDelta,
     ChatModelError,
     ChatStreamItem,
+    ChatToolCalls,
     ChatUsage,
     PromptMessage,
+    ToolCallRequest,
     ToolSpec,
 )
 
@@ -30,6 +36,12 @@ logger = logging.getLogger("knowserve.chat_openrouter")
 
 # Safety bounds only. The caller's first-token and total timeouts are the real limits.
 _TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
+
+# Bounds on what a stream may ask for: more calls than this, or longer arguments, are a broken or
+# hostile stream. A call over the argument bound keeps an empty argument text, which the caller
+# parses as malformed (no search).
+MAX_TOOL_CALLS = 8
+MAX_TOOL_ARGUMENT_CHARS = 8000
 
 
 def _error_for_status(status: int) -> ChatModelError:
@@ -86,16 +98,34 @@ class OpenRouterChatModel:
     def __repr__(self) -> str:  # never show the key
         return f"OpenRouterChatModel(model={self._model!r})"
 
-    def request_body(self, messages: Sequence[PromptMessage], max_tokens: int) -> dict[str, Any]:
-        return {
+    def request_body(
+        self,
+        messages: Sequence[PromptMessage],
+        max_tokens: int,
+        tools: Sequence[ToolSpec] = (),
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
             "model": self._model,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "messages": [_message(m) for m in messages],
             "stream": True,
             "stream_options": {"include_usage": True},
             "max_tokens": max_tokens,
             "reasoning_effort": self._effort,
             "provider": {"allow_fallbacks": False},
         }
+        if tools:
+            body["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": t.name,
+                        "description": t.description,
+                        "parameters": t.parameters,
+                    },
+                }
+                for t in tools
+            ]
+        return body
 
     def stream(
         self,
@@ -104,15 +134,12 @@ class OpenRouterChatModel:
         max_tokens: int,
         tools: Sequence[ToolSpec] = (),
     ) -> AsyncIterator[ChatStreamItem]:
-        if tools:
-            # The tool-calling request and the ChatToolCalls parsing are M6-03. The pipeline never
-            # passes tools, so this is unreachable until the conversational design is built.
-            raise NotImplementedError("tool calls are built in M6-03")
-        return self._run(self.request_body(messages, max_tokens))
+        return self._run(self.request_body(messages, max_tokens, tools))
 
     async def _run(self, body: dict[str, Any]) -> AsyncIterator[ChatStreamItem]:
         headers = {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
         usage: ChatUsage | None = None
+        calls = _ToolCallCollector()
         try:
             async with httpx.AsyncClient(timeout=_TIMEOUT, transport=self._transport) as client:
                 async with client.stream("POST", self._url, json=body, headers=headers) as resp:
@@ -136,6 +163,8 @@ class OpenRouterChatModel:
                             if choice.get("finish_reason") == "error":
                                 raise ChatModelError("provider_stream_error")
                             delta = choice.get("delta")
+                            if isinstance(delta, dict):
+                                calls.add(delta.get("tool_calls"))
                             text = delta.get("content") if isinstance(delta, dict) else None
                             if isinstance(text, str):
                                 text = clean_model_text(text)
@@ -150,8 +179,79 @@ class OpenRouterChatModel:
         except httpx.HTTPError as exc:
             logger.warning("chat model failed kind=provider_unreachable")
             raise ChatModelError("provider_unreachable") from exc
+        requested = calls.result()
+        if requested:
+            yield ChatToolCalls(requested)
         if usage is not None:
             yield usage
+
+
+def _message(message: PromptMessage) -> dict[str, Any]:
+    """One prompt message in the chat-completions format. Only an assistant message that asked
+    for tools carries ``tool_calls``, and only a ``tool`` message carries ``tool_call_id``."""
+    out: dict[str, Any] = {"role": message.role, "content": message.content}
+    if message.tool_calls:
+        out["content"] = message.content or None
+        out["tool_calls"] = [
+            {
+                "id": call.call_id,
+                "type": "function",
+                "function": {"name": call.name, "arguments": call.arguments},
+            }
+            for call in message.tool_calls
+        ]
+    if message.tool_call_id is not None:
+        out["tool_call_id"] = message.tool_call_id
+    return out
+
+
+class _ToolCallCollector:
+    """Joins the streamed ``tool_calls`` fragments by their ``index``: the first fragment of a call
+    carries its id and name, the following ones pieces of the JSON argument text."""
+
+    def __init__(self) -> None:
+        self._calls: dict[int, dict[str, str]] = {}
+        self._too_long: set[int] = set()
+
+    def add(self, fragments: object) -> None:
+        if not isinstance(fragments, list):
+            return
+        for position, fragment in enumerate(fragments):
+            if not isinstance(fragment, dict):
+                continue
+            index = fragment.get("index", position)
+            if not isinstance(index, int) or isinstance(index, bool) or index < 0:
+                continue
+            if index not in self._calls:
+                if len(self._calls) >= MAX_TOOL_CALLS:
+                    continue
+                self._calls[index] = {"id": "", "name": "", "arguments": ""}
+            call = self._calls[index]
+            call_id = fragment.get("id")
+            if isinstance(call_id, str) and call_id and not call["id"]:
+                call["id"] = call_id[:200]
+            function = fragment.get("function")
+            if not isinstance(function, dict):
+                continue
+            name = function.get("name")
+            if isinstance(name, str) and name and not call["name"]:
+                call["name"] = name[:200]
+            piece = function.get("arguments")
+            if isinstance(piece, str) and index not in self._too_long:
+                call["arguments"] += piece
+                if len(call["arguments"]) > MAX_TOOL_ARGUMENT_CHARS:
+                    call["arguments"] = ""
+                    self._too_long.add(index)
+
+    def result(self) -> tuple[ToolCallRequest, ...]:
+        return tuple(
+            ToolCallRequest(
+                call_id=call["id"] or f"call_{index}",
+                name=call["name"],
+                arguments=call["arguments"],
+            )
+            for index, call in sorted(self._calls.items())
+        )
 
 
 def _data_of(line: str) -> str | None:

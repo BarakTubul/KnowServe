@@ -13,7 +13,7 @@ commits (session creation happens together with the ``users`` row and the audit 
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -111,6 +111,25 @@ class SessionService:
             .values(revoked_at=now)
         )
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+    async def revoke_created_before(
+        self, db: AsyncSession, user_id: uuid.UUID, cutoff: datetime
+    ) -> list[uuid.UUID]:
+        """Revoke the user's live sessions created before ``cutoff`` (Firebase token revocation,
+        M6-08). Returns the ids revoked."""
+        now = self._clock.now()
+        result = await db.execute(
+            update(Session)
+            .where(
+                Session.user_id == user_id,
+                Session.revoked_at.is_(None),
+                Session.expires_at > now,
+                Session.created_at < cutoff,
+            )
+            .values(revoked_at=now)
+            .returning(Session.id)
+        )
+        return list(result.scalars().all())
 
     async def set_active_department(
         self,
