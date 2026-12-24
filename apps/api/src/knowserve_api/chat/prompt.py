@@ -267,6 +267,17 @@ def search_tool() -> ToolSpec:
 def conversational_system_prompt(boundary: str, *, max_searches: int) -> str:
     """The Level 2 conversational organizational assistant (decision 8, CHAT-21, OPEN-39).
     Structure is pinned by unit tests. The pipeline prompt (``system_prompt``) is separate."""
+    # Retrieval misses across languages (development diagnosis, 2026-12-24): use the second search.
+    cross_language = (
+        "The documents are in Hebrew or English, and a search mostly finds its own language. If "
+        "your first search for an organizational question does not give enough evidence to answer "
+        "it, then before you say you did not find it or answer only in part, search once more "
+        "with the query translated into the other of those two languages. Do not search again "
+        "when the first results already answer the question. A higher place in the results does "
+        "not make a source current or authoritative. "
+        if max_searches >= 2
+        else ""
+    )
     return (
         "You are the company-documents assistant of this organization: you hold a natural "
         "conversation about organizational matters. You reach the organization's documents only "
@@ -303,8 +314,8 @@ def conversational_system_prompt(boundary: str, *, max_searches: int) -> str:
         "first.\n"
         f"6. You may call search_documents at most {max_searches} times per answer, with only a "
         "short query. You cannot choose a department, a user, a permission or a document set: "
-        "the system decides which documents you can search. After the limit, answer with what "
-        "you have.\n"
+        f"the system decides which documents you can search. {cross_language}After the limit, "
+        "answer with what you have.\n"
         "7. Cite every claim taken from search results with its label in square brackets, such "
         "as [S1]. Use only labels from this turn's search results. Never write a document id. "
         "If sources contradict each other, describe the difference and cite each source.\n"

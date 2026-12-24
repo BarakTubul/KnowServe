@@ -37,6 +37,7 @@ from test_m4_stream import (  # noqa: F401, F811  (make_rig is a fixture)
     _state,
     _until,
     make_rig,
+    vector,
 )
 from test_m5_chat import _promote
 
@@ -1361,3 +1362,114 @@ async def test_m6_ac10_twenty_concurrent_conversational_answers_settle_and_relea
     assert model.calls > 20
     async with engine.connect() as conn:
         assert len((await conn.execute(select(AiUsageDaily))).all()) == 1
+
+
+# --- Cross-language second search (CHAT-21) --------------------------------------------------
+# The scripted model decides when to search, so these tests show what the server does with a
+# translated second search. They say nothing about whether a real model issues one.
+
+
+class LanguageProvider(QueryProvider):
+    """A query finds only its own language: Hebrew text maps to one axis, anything else to the
+    other. A Hebrew chunk is indexed with similarity 1.0 and an English one with 0.0."""
+
+    async def embed(self, texts: Any) -> list[list[float]]:
+        texts = list(texts)
+        self.texts.extend(texts)
+        return [vector(1.0 if re.search("[\u0590-\u05ff]", t) else 0.0) for t in texts]
+
+
+HE_QUERY, EN_QUERY = "ימי מחלה בתשלום", "paid sick days"
+ENGLISH, HEBREW = 0.0, 1.0
+
+
+@pytest.mark.parametrize(
+    ("queries", "similarity", "question", "answer"),
+    [
+        ((HE_QUERY, EN_QUERY), ENGLISH, "כמה ימי מחלה יש?", "יש 12 ימי מחלה בשנה [S1]."),
+        ((EN_QUERY, HE_QUERY), HEBREW, "How many sick days?", "There are 12 a year [S1]."),
+    ],
+)
+async def test_m6_ac23_a_translated_second_search_reaches_the_other_language(
+    conv: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    queries: tuple[str, str],
+    similarity: float,
+    question: str,
+    answer: str,
+) -> None:
+    doc = await _indexed(session_factory, title="Sick leave", similarity=similarity)
+    model = ScriptedToolChatModel(
+        [[search_call(queries[0])], [search_call(queries[1], call_id="call_2")], [answer]]
+    )
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, question)).text)[-1][1]
+    first, second = _tool_results(model.prompts[2])
+    assert first == NO_RESULTS_TEXT and "source S1" in second
+    assert done["text"] == answer
+    assert [(c["label"], c["document_id"]) for c in done["citations"]] == [("S1", str(doc.id))]
+    assert rig.provider.texts == list(queries)
+
+
+async def test_m6_ac23_the_server_adds_no_second_search_of_its_own(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    await _indexed(session_factory, title="Sick leave", similarity=ENGLISH)
+    model = ScriptedToolChatModel([[search_call(EN_QUERY)], ["12 days a year [S1]."]])
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, "How many sick days?")).text)[-1][1]
+    assert rig.provider.texts == [EN_QUERY] and model.calls == 2
+    assert len(done["citations"]) == 1
+
+
+async def test_m6_ac23_neither_language_finds_another_departments_document(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    """Authorization and not-found: the translated search has the same scope as the first, a
+    third search is refused, and the reply carries no citation."""
+    await _indexed(
+        session_factory,
+        title="Legal secret",
+        owner="legal",
+        allowed=("legal",),
+        similarity=ENGLISH,
+        chunk_text="TOPSECRET-LEGAL",
+    )
+    reply = f"{NOT_FOUND_HE} חיפשתי ימי מחלה. אפשר לפנות לצוות האחראי."
+    model = ScriptedToolChatModel(
+        [
+            [search_call(HE_QUERY)],
+            [search_call(EN_QUERY, call_id="call_2")],
+            [search_call("third try", call_id="call_3")],
+            [reply],
+        ]
+    )
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, "כמה ימי מחלה יש?")).text)[-1][1]
+    assert rig.provider.texts == [HE_QUERY, EN_QUERY]
+    assert _tool_results(model.prompts[3]) == [NO_RESULTS_TEXT, NO_RESULTS_TEXT, SEARCH_LIMIT_TEXT]
+    assert all("TOPSECRET-LEGAL" not in _prompt_text(p) for p in model.prompts)
+    assert done["text"] == reply and done["citations"] == []
+
+
+async def test_m6_ac23_the_second_search_sees_only_the_current_revision(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    doc = await _indexed(
+        session_factory, title="Sick leave", similarity=HEBREW, chunk_text="OLD-RULE"
+    )
+    await _promote(session_factory, doc.id, chunk_text="NEW-RULE")  # indexed at 0.9: Hebrew axis
+    model = ScriptedToolChatModel(
+        [[search_call(EN_QUERY)], [search_call(HE_QUERY, call_id="call_2")], ["12 [S1]."]]
+    )
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, "How many sick days?")).text)[-1][1]
+    found = _tool_results(model.prompts[2])[-1]
+    assert "NEW-RULE" in found and "OLD-RULE" not in found
+    assert len(done["citations"]) == 1

@@ -285,7 +285,67 @@
       "cases_done": 1,
       "status": "complete",
       "finished_at": "2026-12-23T17:51:51+00:00"
+    },
+    {
+      "run_id": "conversational-openai-gpt-6-luna-none-development-20261223T194755-cbfe",
+      "kind": "chat",
+      "label": "conversational:openai/gpt-6-luna@none",
+      "started_at": "2026-12-23T19:47:55+00:00",
+      "cap_usd": 3.36,
+      "spent_before_usd": 0.865048,
+      "estimate_usd": 0.108,
+      "worst_case_usd": 0.6,
+      "placeholder_prices": false,
+      "actual_usd": 0.030955,
+      "cases_done": 120,
+      "status": "complete",
+      "finished_at": "2026-12-23T19:53:02+00:00"
+    },
+    {
+      "run_id": "conversational-openai-gpt-6-luna-low-development-20261223T195307-2ae1",
+      "kind": "chat",
+      "label": "conversational:openai/gpt-6-luna@low",
+      "started_at": "2026-12-23T19:53:07+00:00",
+      "cap_usd": 3.36,
+      "spent_before_usd": 0.896003,
+      "estimate_usd": 0.108,
+      "worst_case_usd": 0.6,
+      "placeholder_prices": false,
+      "actual_usd": 0.031004,
+      "cases_done": 120,
+      "status": "complete",
+      "finished_at": "2026-12-23T19:58:51+00:00"
+    },
+    {
+      "run_id": "judge-conversational-openai-gpt-6-luna-none-development-20261223T194755-cbfe-20261223T195908",
+      "kind": "judge",
+      "label": "google/gemini-3.7-flash on conversational-openai-gpt-6-luna-none-development-20261223T194755-cbfe",
+      "started_at": "2026-12-23T19:59:08+00:00",
+      "cap_usd": 3.36,
+      "spent_before_usd": 0.927007,
+      "estimate_usd": 0.275517,
+      "worst_case_usd": 1.179195,
+      "placeholder_prices": false,
+      "actual_usd": 0.175992,
+      "cases_done": 120,
+      "status": "complete",
+      "finished_at": "2026-12-23T20:05:17+00:00"
+    },
+    {
+      "run_id": "judge-conversational-openai-gpt-6-luna-low-development-20261223T195307-2ae1-20261223T200520",
+      "kind": "judge",
+      "label": "google/gemini-3.7-flash on conversational-openai-gpt-6-luna-low-development-20261223T195307-2ae1",
+      "started_at": "2026-12-23T20:05:20+00:00",
+      "cap_usd": 3.36,
+      "spent_before_usd": 1.102999,
+      "estimate_usd": 0.274859,
+      "worst_case_usd": 1.178098,
+      "placeholder_prices": false,
+      "actual_usd": 0.174947,
+      "cases_done": 120,
+      "status": "complete",
+      "finished_at": "2026-12-23T20:11:12+00:00"
     }
   ],
-  "total_actual_usd": 0.865048
+  "total_actual_usd": 1.277946
 }

@@ -192,6 +192,19 @@ def test_m6_ac23_the_conversational_prompt_states_the_level_2_rules(rule: str) -
     assert rule.lower() in conversational_system_prompt(B, max_searches=2).lower()
 
 
+CROSS_LANGUAGE_RULES = (
+    "search once more with the query translated into the other of those two languages",
+    "Do not search again when the first results already answer the question",
+    "does not make a source current or authoritative",
+)
+
+
+@pytest.mark.parametrize("rule", CROSS_LANGUAGE_RULES)
+def test_m6_ac23_the_cross_language_search_rule_needs_a_second_search(rule: str) -> None:
+    assert rule in conversational_system_prompt(B, max_searches=2)
+    assert rule not in conversational_system_prompt(B, max_searches=1)
+
+
 def _source() -> IssuedSource:
     return IssuedSource(
         label="S1",
