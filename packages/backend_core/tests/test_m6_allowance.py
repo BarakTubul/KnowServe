@@ -622,11 +622,13 @@ async def test_m6_auth36_a_new_utc_day_starts_fresh_counters(
         )
         assert (spent.reason, spent.retry_after_seconds) == ("user_allowance", 30)
         before = await service.snapshot(session, user_id=user.id, kind="demo")
+        await session.commit()  # the read holds a connection, and a pool of one has no other
         assert (before.percent_left, before.messages_left) == (0, 0)
 
         clock.advance(seconds=31)  # 00:00:01 the next UTC day
         after = await service.snapshot(session, user_id=user.id, kind="demo")
         assert (after.percent_left, after.messages_left) == (100, 1)
+        await session.commit()
         assert (await service.admit_message(session, user_id=user.id, kind="demo")).allowed
         renewed = await service.reserve_call(
             session, user_id=user.id, kind="demo", worst_case_micro_usd=WORST
@@ -646,6 +648,7 @@ async def test_m6_ac12_snapshot_reports_percent_and_messages_left_and_consumes_n
     async with session_factory() as session:
         fresh = await service.snapshot(session, user_id=user.id, kind="registered")
         assert (fresh.percent_left, fresh.messages_left) == (100, 200)
+        await session.commit()  # the read holds a connection, and a pool of one has no other
         await service.admit_message(session, user_id=user.id, kind="registered")
         await service.reserve_call(
             session, user_id=user.id, kind="registered", worst_case_micro_usd=WORST
@@ -653,6 +656,7 @@ async def test_m6_ac12_snapshot_reports_percent_and_messages_left_and_consumes_n
         # While held, the reservation counts: 47,850 of 50,000 left is 95.7%, shown as 95.
         held = await service.snapshot(session, user_id=user.id, kind="registered")
         assert (held.percent_left, held.messages_left) == (95, 199)
+        await session.commit()
         await service.settle_call(
             session, user_id=user.id, reserved_micro_usd=WORST, actual_micro_usd=600
         )

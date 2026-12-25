@@ -198,7 +198,7 @@ class ScriptedToolChatModel:
                 self.cancelled += 1
 
 
-def build_chat_model(settings: Settings) -> ChatModel:
+def build_chat_model(settings: Settings, *, reasoning_effort: str | None = None) -> ChatModel:
     """The chat model for this process. The fake is refused in production (M4-AC25); the settings
     validator refuses it first, and this repeats the check at the point of use."""
     if settings.llm_provider == "fake":
@@ -213,5 +213,5 @@ def build_chat_model(settings: Settings) -> ChatModel:
         api_key=settings.openrouter_api_key.get_secret_value(),
         model=settings.chat_model,
         base_url=settings.openrouter_base_url,
-        reasoning_effort=settings.chat_reasoning_effort,
+        reasoning_effort=reasoning_effort or settings.chat_reasoning_effort,
     )

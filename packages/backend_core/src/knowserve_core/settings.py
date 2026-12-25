@@ -162,7 +162,9 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # ADR 0013. Changing the model is a material change under the benchmark policy (TEST-19).
     chat_model: str = "openai/gpt-6-luna"
-    chat_reasoning_effort: str = Field(default="none", min_length=1)
+    chat_reasoning_effort: str = Field(default="none", min_length=1)  # the pipeline
+    # The conversational chat only, so changing it never changes the pipeline or a rollback to it.
+    chat_conversational_reasoning_effort: str = Field(default="none", min_length=1)
     chat_max_output_tokens: int = Field(default=700, ge=1)
     # The question limit is also fixed in the request schema; this value may only lower it.
     chat_max_question_chars: int = Field(default=2000, ge=1, le=2000)

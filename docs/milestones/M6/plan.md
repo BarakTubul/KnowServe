@@ -43,6 +43,21 @@ From the M4 handoff "Deferred to M6" table: item 1 (model comparison, OPEN-02), 
 - A general-purpose assistant (decision 8), hybrid search and rerankers (DEF-02).
 - The departments list on the Documents screen: closed as covered by the M5 library note (decision 7).
 
+### Scope decision, 2026-12-25 (OPEN-44)
+
+M6 delivers a credible organizational assistant demo: conversational RAG, authorization, grounding,
+citations and bilingual retrieval, with every security hard gate unchanged. Comprehensive conflict
+handling and policy-supersession support are **deferred to a later milestone**.
+
+Known limitations to carry into ADR 0017 and the handoff:
+- Two documents that disagree may produce an answer with only one side (CHAT-08 is not reliably
+  met; it was already accepted for M4 under OPEN-33).
+- With both editions of a policy uploaded, the replacement statement often does not reach the model.
+  Operating rule: upload the new edition, then delete the old document.
+- The judge is provisional: the 85% human calibration (M6-AC16) is not met (OPEN-43).
+- The off-topic classification can refuse a company question without searching, or accept an
+  out-of-scope task (OPEN-46: LC-004, LC-253, LC-248).
+
 ## 4. Definition of Done
 
 1. Every acceptance criterion in section 5 has its evidence: tests named with requirement ids, a recorded evaluation report, or a recorded production check.

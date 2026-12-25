@@ -107,7 +107,11 @@ def get_chat_runtime(request: Request, settings: Settings) -> ChatRuntime:
     if runtime is None:
         try:
             runtime = ChatRuntime(
-                model=build_chat_model(settings), embedder=build_query_embedder(settings)
+                model=build_chat_model(settings),
+                conversational_model=build_chat_model(
+                    settings, reasoning_effort=settings.chat_conversational_reasoning_effort
+                ),
+                embedder=build_query_embedder(settings),
             )
         except Exception as exc:
             logger.error("chat runtime unavailable", extra={"error_class": type(exc).__name__})

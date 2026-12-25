@@ -217,6 +217,9 @@ class ChatRuntime:
 
     model: ChatModel
     embedder: QueryEmbedder
+    # The conversational chat's own model client, with its own reasoning effort. ``None`` uses
+    # ``model`` (tests and the evaluation, which run one design per process).
+    conversational_model: ChatModel | None = None
 
 
 async def admit(

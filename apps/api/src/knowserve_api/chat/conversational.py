@@ -59,6 +59,7 @@ from knowserve_core.chat_contract import (
     parse_translated_query,
 )
 from knowserve_core.chat_interfaces import (
+    AllowanceDecision,
     ChatDelta,
     ChatToolCalls,
     ChatUsage,
@@ -115,6 +116,7 @@ class _Call:
     reserved_micro_usd: int
     usage: ChatUsage | None = None
     produced: bool = False  # it sent text or asked for a tool
+    text_then_tool: bool = False  # it wrote text and then asked for a tool
     settled: bool = False
 
 
@@ -128,6 +130,7 @@ class _ConversationalRun:
     allowance: CostAllowanceService
     sources: list[IssuedSource] = field(default_factory=list)
     history_context: set[tuple[uuid.UUID, uuid.UUID]] = field(default_factory=set)
+    history_documents: set[uuid.UUID] = field(default_factory=set)
     _labels: dict[uuid.UUID, str] = field(default_factory=dict)
     text: str = ""
     first_token_at: float | None = None
@@ -140,6 +143,9 @@ class _ConversationalRun:
     any_usage: bool = False
     finalized: bool = False
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # One reservation or settlement at a time: a turn that is being closed waits for the one in
+    # flight, so it never misses a hold and never releases one twice.
+    _money: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     # --- sources ----------------------------------------------------------------------------
 
@@ -168,6 +174,11 @@ class _ConversationalRun:
     @property
     def retrieved_documents(self) -> set[uuid.UUID]:
         return {s.document_id for s in self.sources}
+
+    @property
+    def documents_in_play(self) -> set[uuid.UUID]:
+        """Every document in front of the model: this turn's searches and the reused history."""
+        return self.retrieved_documents | self.history_documents
 
     def context(self) -> tuple[tuple[uuid.UUID, uuid.UUID], ...]:
         """Every (document, revision) pair in front of the model this turn: the history's
@@ -200,19 +211,42 @@ class _ConversationalRun:
             self.reasoning_tokens += call.usage.reasoning_tokens
         return actual
 
-    async def settle_current(self, session: AsyncSession) -> None:
-        """Swap the open call's reservation for its real cost (M6-AC09)."""
-        call = self.current
-        if call is None or call.settled:
-            return
-        call.settled = True
-        actual = self._account(call)
-        await self.allowance.settle_call(
-            session,
-            user_id=self.admitted.identity.user_id,
-            reserved_micro_usd=call.reserved_micro_usd,
-            actual_micro_usd=actual,
-        )
+    async def reserve_next(self) -> AllowanceDecision:
+        """Reserve the next call and remember it, even if the caller is cancelled meanwhile."""
+        return await asyncio.shield(asyncio.ensure_future(self._reserve_next()))
+
+    async def _reserve_next(self) -> AllowanceDecision:
+        async with self._money:
+            async with self.factory() as session:
+                decision = await self.allowance.reserve_call(
+                    session,
+                    user_id=self.admitted.identity.user_id,
+                    kind=self.admitted.identity.kind,
+                    worst_case_micro_usd=conversational_worst_case_micro_usd(self.settings),
+                )
+            if decision.allowed:
+                self.current = _Call(reserved_micro_usd=decision.reserved_micro_usd)
+            return decision
+
+    async def settle_current(self) -> None:
+        """Swap the open call's reservation for its real cost (M6-AC09). The call counts as
+        settled only once the swap is saved, so a failed one is tried again at the end."""
+        await asyncio.shield(asyncio.ensure_future(self._settle_current()))
+
+    async def _settle_current(self) -> None:
+        async with self._money:
+            call = self.current
+            if call is None or call.settled:
+                return
+            async with self.factory() as session:
+                await self.allowance.settle_call(
+                    session,
+                    user_id=self.admitted.identity.user_id,
+                    reserved_micro_usd=call.reserved_micro_usd,
+                    actual_micro_usd=self._cost_of(call),
+                )
+            call.settled = True
+            self._account(call)
 
     # --- the one terminal path --------------------------------------------------------------
 
@@ -264,7 +298,7 @@ class _ConversationalRun:
             except Exception as exc:
                 logger.error("chat message save failed", extra={"error_class": type(exc).__name__})
             try:
-                await self.settle_current(session)
+                await self.settle_current()
             except Exception as exc:
                 logger.error(
                     "chat budget settlement failed", extra={"error_class": type(exc).__name__}
@@ -328,6 +362,7 @@ async def run_conversational_stream(
     now: Callable[[], float] = time.monotonic,
 ) -> AsyncGenerator[str, None]:
     a = admitted
+    model = runtime.conversational_model or runtime.model
     allowance = allowance_module.get_cost_allowance_service(settings, clock)
     run = _ConversationalRun(a, settings, clock, factory, store, allowance)
     run.current = _Call(reserved_micro_usd=a.reserved_micro_usd)
@@ -376,14 +411,15 @@ async def run_conversational_stream(
             raise _TurnFailed("RETRIEVAL_FAILED") from None
 
     async def revalidate() -> None:
-        """The gate and the visibility of every document the turn retrieved (CHAT-13, CHAT-20)."""
-        retrieved = run.retrieved_documents
+        """The gate, and the visibility of every document in front of the model: this turn's
+        searches and the reused history (CHAT-13, CHAT-20)."""
+        in_play = run.documents_in_play
         async with factory() as session:
             decision = await gate.check(session, a.identity)
-            still = await visible_ids(session, a.department_id, retrieved)
+            still = await visible_ids(session, a.department_id, in_play)
         if not decision.allowed:
             raise _TurnFailed("AI_UNAVAILABLE")
-        if still != retrieved:
+        if still != in_play:
             raise _TurnFailed("SOURCE_ACCESS_CHANGED")
 
     try:
@@ -396,8 +432,8 @@ async def run_conversational_stream(
             current_for_history = await visible_current_revisions(session, a.department_id, cited)
         # The lineage of the history the model sees (OPEN-37 point 2): recorded with the answer
         # so a later turn drops it once any of these versions is revoked or replaced.
-        run.history_context = {
-            pair
+        reused = [
+            m
             for m in select_history(
                 a.history,
                 limit=settings.chat_conversational_history_messages,
@@ -405,8 +441,10 @@ async def run_conversational_stream(
                 current_revision_ids=set(current_for_history.values()),
             )
             if m.role == "assistant"
-            for pair in m.lineage
-        }
+        ]
+        run.history_context = {pair for m in reused for pair in m.lineage}
+        # Watched while the answer streams, like the documents this turn retrieves (CHAT-13).
+        run.history_documents = {d for m in reused for d in m.lineage_document_ids}
         messages, boundary = build_conversational_prompt(
             question=a.question,
             history=a.history,
@@ -422,13 +460,7 @@ async def run_conversational_stream(
                 raise _Stopped
             if run.calls > 0:
                 await revalidate()
-                async with factory() as session:
-                    decision = await allowance.reserve_call(
-                        session,
-                        user_id=a.identity.user_id,
-                        kind=a.identity.kind,
-                        worst_case_micro_usd=conversational_worst_case_micro_usd(settings),
-                    )
+                decision = await run.reserve_next()
                 if not decision.allowed:
                     logger.warning("chat call refused", extra={"reason": decision.reason})
                     if decision.reason == "budget":
@@ -436,7 +468,6 @@ async def run_conversational_stream(
                     raise _TurnFailed(
                         "AI_UNAVAILABLE", _limit_message(decision.retry_after_seconds)
                     )
-                run.current = _Call(reserved_micro_usd=decision.reserved_micro_usd)
             call = run.current
             assert call is not None
             call_start = now()
@@ -452,9 +483,7 @@ async def run_conversational_stream(
             queue: asyncio.Queue[Any] = asyncio.Queue()
             pump = asyncio.ensure_future(
                 _pump(
-                    runtime.model.stream(
-                        messages, max_tokens=settings.chat_max_output_tokens, tools=tools
-                    ),
+                    model.stream(messages, max_tokens=settings.chat_max_output_tokens, tools=tools),
                     queue,
                 )
             )
@@ -496,19 +525,24 @@ async def run_conversational_stream(
                     raise _TurnFailed("GENERATION_FAILED")
                 if isinstance(item, ChatDelta) and item.text:
                     call.produced = True
-                    if not generating_sent:
+                    if not run.text and not item.text.strip():
+                        pass  # blank lines before a search or before the answer are not the answer
+                    elif not generating_sent:
                         # The final answer starts: streaming begins here (plan 7.2).
                         generating_sent = True
                         yield _event("generating", GeneratingEvent(sources=len(run.sources)))
-                    if run.first_token_at is None:
-                        run.first_token_at = current
-                    run.text += item.text
-                    buffer += item.text
+                    if run.text or item.text.strip():
+                        if run.first_token_at is None:
+                            run.first_token_at = current
+                        run.text += item.text
+                        buffer += item.text
                 elif isinstance(item, ChatToolCalls):
                     call.produced = True
                     if run.text:
-                        # The answer has started; a tool call after it is not run.
-                        logger.warning("chat tool call after answer text ignored")
+                        # The text was written before the model had what it asked for, so it
+                        # must not be saved as an answer (CHAT-11). Fail once the call ends.
+                        logger.warning("chat tool call after answer text")
+                        call.text_then_tool = True
                     else:
                         requested = item.calls
                 elif isinstance(item, ChatUsage):
@@ -535,9 +569,10 @@ async def run_conversational_stream(
 
             await _stop(pump)
             pump = None
-            async with factory() as session:
-                await run.settle_current(session)
+            await run.settle_current()
 
+            if call.text_then_tool:
+                raise _TurnFailed("GENERATION_FAILED")
             if run.text.strip():
                 break  # the final answer
             if not requested:
@@ -571,10 +606,10 @@ async def run_conversational_stream(
         if buffer:
             yield _event("delta", DeltaEvent(text=buffer))
             buffer = ""
-        retrieved = run.retrieved_documents
+        in_play = run.documents_in_play
         async with factory() as session:
-            still = await visible_ids(session, a.department_id, retrieved)
-        if still != retrieved:
+            still = await visible_ids(session, a.department_id, in_play)
+        if still != in_play:
             raise _TurnFailed("SOURCE_ACCESS_CHANGED")
         validated = validate_conversational_answer(
             run.text, run.sources, still_visible_document_ids=still
@@ -614,7 +649,8 @@ async def run_conversational_stream(
         await _stop(pump)
         await run.finalize(status="aborted", outcome="aborted", content=run.text)
     except _TurnFailed as failure:
-        if buffer:
+        # Text not yet sent is dropped when a source was withdrawn (CHAT-13).
+        if buffer and failure.code != "SOURCE_ACCESS_CHANGED":
             yield _event("delta", DeltaEvent(text=buffer))
             buffer = ""
         await _stop(pump)

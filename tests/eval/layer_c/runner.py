@@ -362,6 +362,7 @@ def eval_settings(setting: ModelSetting, overrides: Mapping[str, Any] | None = N
         **EVAL_LIMIT_OVERRIDES,
         "chat_model": setting.model_id,
         "chat_reasoning_effort": setting.reasoning_effort,
+        "chat_conversational_reasoning_effort": setting.reasoning_effort,
         **(overrides or {}),
     }
     return Settings(
