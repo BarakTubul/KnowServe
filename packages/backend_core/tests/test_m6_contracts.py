@@ -23,6 +23,7 @@ from knowserve_core.chat_contract import (
     effective_chat_mode,
     parse_ai_chat_mode,
     parse_search_query,
+    parse_translated_query,
 )
 from knowserve_core.chat_interfaces import ChatDelta, PromptMessage, ToolSpec
 from knowserve_core.chat_model import FakeChatModel
@@ -115,14 +116,35 @@ async def test_m6_ac01_the_database_refuses_an_unknown_mode(engine: AsyncEngine)
             )
 
 
+@pytest.mark.parametrize(
+    ("query", "translated", "expected"),
+    [
+        ("sick days", " ימי מחלה ", "ימי מחלה"),
+        ("ימי מחלה", "sick days", "sick days"),
+        ("sick days", "paid sick days", None),  # not the other language
+        ("ימי מחלה", "ימי היעדרות", None),
+        ("sick days", "", None),
+        ("sick days", 7, None),
+        ("sick days", None, None),
+    ],
+)
+def test_m6_ac23_the_translated_query_is_used_only_in_the_other_language(
+    query: str, translated: object, expected: str | None
+) -> None:
+    arguments = {"query": query, "translated_query": translated}
+    assert parse_translated_query(arguments, query) == expected
+    assert parse_translated_query("not json", query) is None
+
+
 # --- the search tool (M6-AC04) -------------------------------------------------------------------
 
 
-def test_m6_ac04_the_tool_takes_only_a_query() -> None:
+def test_m6_ac04_the_tool_takes_only_a_query_and_its_translation() -> None:
     assert SEARCH_DOCUMENTS_TOOL == "search_documents"
     assert SEARCH_DOCUMENTS_PARAMETERS["required"] == ["query"]
     assert SEARCH_DOCUMENTS_PARAMETERS["additionalProperties"] is False
-    assert list(SEARCH_DOCUMENTS_PARAMETERS["properties"]) == ["query"]  # type: ignore[call-overload]
+    properties = list(SEARCH_DOCUMENTS_PARAMETERS["properties"])  # type: ignore[call-overload]
+    assert properties == ["query", "translated_query"]
 
 
 @pytest.mark.parametrize(

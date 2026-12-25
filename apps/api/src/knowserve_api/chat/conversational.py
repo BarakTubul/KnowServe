@@ -6,8 +6,9 @@ search, model call, with at most ``KS_CHAT_MAX_SEARCHES_PER_ANSWER`` searches. E
 can touch stays on the server:
 
 - A search runs the Authorized Retriever with the session's department and the configured
-  ``top_k`` and threshold. The model supplies only the query text (``parse_search_query``), so
-  neither tool arguments nor message text can widen it (CHAT-04, CHAT-09).
+  ``top_k`` and threshold. The model supplies only the query text and, optionally, its translation
+  (``parse_search_query``, ``parse_translated_query``). The translation adds at most two passages
+  to the ``top_k``, so neither tool arguments nor message text can widen it (CHAT-04, CHAT-09).
 - Search results are numbered sources (``S1``...) tied to chunk ids. Citations are validated
   against this turn's sources only and the documents still visible at the end (CHAT-11); no search
   means no citation.
@@ -39,6 +40,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from knowserve_api.chat.merge import merge_bilingual
 from knowserve_core import allowance as allowance_module
 from knowserve_core.ai_budget import PostgresAiBudget, estimate_cost_micro_usd
 from knowserve_core.ai_settings import PostgresAiGate
@@ -54,6 +56,7 @@ from knowserve_core.chat_contract import (
     StreamErrorCode,
     UsageOutcome,
     parse_search_query,
+    parse_translated_query,
 )
 from knowserve_core.chat_interfaces import (
     ChatDelta,
@@ -340,21 +343,28 @@ async def run_conversational_stream(
     buffer = ""
     generating_sent = False
 
-    async def search(query: str) -> list[RetrievedChunk]:
+    async def search(query: str, translated: str | None) -> list[RetrievedChunk]:
         """The Authorized Retriever, scoped by the session only (CHAT-04, CHAT-09)."""
 
         async def work() -> list[RetrievedChunk]:
-            vector = await runtime.embedder.embed(query)
+            queries = [query] if translated is None else [query, translated]
+            vectors = await runtime.embedder.embed_many(queries)
             async with factory() as session:
-                return await PostgresRetriever().retrieve(
-                    session,
-                    department_id=a.department_id,
-                    query_vector=vector,
-                    embedding_model=runtime.embedder.model,
-                    dimensions=runtime.embedder.dimensions,
-                    top_k=settings.retrieval_top_k,
-                    min_similarity=settings.retrieval_min_similarity,
-                )
+                found = [
+                    await PostgresRetriever().retrieve(
+                        session,
+                        department_id=a.department_id,
+                        query_vector=vector,
+                        embedding_model=runtime.embedder.model,
+                        dimensions=runtime.embedder.dimensions,
+                        top_k=settings.retrieval_top_k,
+                        min_similarity=settings.retrieval_min_similarity,
+                    )
+                    for vector in vectors
+                ]
+            if translated is None:
+                return found[0]
+            return merge_bilingual(found[0], found[1])
 
         try:
             return await asyncio.wait_for(work(), max(0.01, deadline - now()))
@@ -552,7 +562,8 @@ async def run_conversational_stream(
                         result = SEARCH_LIMIT_TEXT
                     else:
                         searches += 1
-                        chunks = await search(query)
+                        translated = parse_translated_query(tool_call.arguments, query)
+                        chunks = await search(query, translated)
                         result = format_search_results(run.issue(chunks), boundary)
                 messages.append(PromptMessage("tool", result, tool_call_id=tool_call.call_id))
 

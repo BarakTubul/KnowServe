@@ -9,6 +9,7 @@ Nothing here talks to a database, a provider or the network.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Literal
@@ -83,7 +84,15 @@ SEARCH_DOCUMENTS_PARAMETERS: dict[str, object] = {
             "description": "What to look for in the company documents, as a question or phrase.",
             "minLength": 1,
             "maxLength": SEARCH_QUERY_MAX_CHARS,
-        }
+        },
+        "translated_query": {
+            "type": "string",
+            "description": (
+                "The same query translated into the other document language: Hebrew if query "
+                "is in English, English if query is in Hebrew."
+            ),
+            "maxLength": SEARCH_QUERY_MAX_CHARS,
+        },
     },
     "required": ["query"],
     "additionalProperties": False,
@@ -107,6 +116,28 @@ def parse_search_query(arguments: object) -> str | None:
     if not query:
         return None
     return query[:SEARCH_QUERY_MAX_CHARS]
+
+
+_HEBREW = re.compile("[\u0590-\u05ff]")
+
+
+def parse_translated_query(arguments: object, query: str) -> str | None:
+    """The optional translation of ``query``, or ``None`` when it is absent or unusable: not text,
+    empty, or not in the other language (Hebrew letters in exactly one of the two)."""
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return None
+    if not isinstance(arguments, dict):
+        return None
+    translated = arguments.get("translated_query")
+    if not isinstance(translated, str):
+        return None
+    translated = translated.strip()[:SEARCH_QUERY_MAX_CHARS]
+    if not translated or bool(_HEBREW.search(translated)) == bool(_HEBREW.search(query)):
+        return None
+    return translated
 
 
 # Why chat is or is not available, as the status route reports it (CHAT-17, CHAT-20).

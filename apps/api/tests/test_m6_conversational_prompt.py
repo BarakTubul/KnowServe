@@ -192,17 +192,21 @@ def test_m6_ac23_the_conversational_prompt_states_the_level_2_rules(rule: str) -
     assert rule.lower() in conversational_system_prompt(B, max_searches=2).lower()
 
 
-CROSS_LANGUAGE_RULES = (
-    "search once more with the query translated into the other of those two languages",
-    "Do not search again when the first results already answer the question",
-    "does not make a source current or authoritative",
-)
+CROSS_LANGUAGE_RULES = ("search once more in the other language",)
 
 
 @pytest.mark.parametrize("rule", CROSS_LANGUAGE_RULES)
-def test_m6_ac23_the_cross_language_search_rule_needs_a_second_search(rule: str) -> None:
+def test_m6_ac23_the_fallback_search_rule_needs_a_second_search(rule: str) -> None:
     assert rule in conversational_system_prompt(B, max_searches=2)
     assert rule not in conversational_system_prompt(B, max_searches=1)
+
+
+@pytest.mark.parametrize("max_searches", [1, 2])
+def test_m6_ac23_the_prompt_asks_for_both_languages_in_one_search(max_searches: int) -> None:
+    prompt = conversational_system_prompt(B, max_searches=max_searches)
+    assert "also give translated_query" in prompt
+    assert "Do not search again when the results already answer the question" in prompt
+    assert "does not make a source current or authoritative" in prompt
 
 
 def _source() -> IssuedSource:

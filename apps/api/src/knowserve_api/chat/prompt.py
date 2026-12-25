@@ -244,8 +244,9 @@ def build_prompt(
 # one ``search_documents`` tool. Search results reach it only as ``tool`` messages of this turn.
 
 SEARCH_TOOL_DESCRIPTION = (
-    "Search the company documents the user may read. Give only a short query. Which documents "
-    "are searched is decided by the system, never by you or the user."
+    "Search the company documents the user may read. Give a short query, and its translation "
+    "into the other document language (Hebrew or English). Which documents are searched is "
+    "decided by the system, never by you or the user."
 )
 
 SEARCH_LIMIT_TEXT = (
@@ -267,16 +268,20 @@ def search_tool() -> ToolSpec:
 def conversational_system_prompt(boundary: str, *, max_searches: int) -> str:
     """The Level 2 conversational organizational assistant (decision 8, CHAT-21, OPEN-39).
     Structure is pinned by unit tests. The pipeline prompt (``system_prompt``) is separate."""
-    # Retrieval misses across languages (development diagnosis, 2026-12-24): use the second search.
-    cross_language = (
-        "The documents are in Hebrew or English, and a search mostly finds its own language. If "
-        "your first search for an organizational question does not give enough evidence to answer "
-        "it, then before you say you did not find it or answer only in part, search once more "
-        "with the query translated into the other of those two languages. Do not search again "
-        "when the first results already answer the question. A higher place in the results does "
-        "not make a source current or authoritative. "
+    # Retrieval misses across languages (development diagnosis, 2026-12-24): one search in both.
+    second_language = (
+        "If you gave no translated_query and the results do not give enough evidence, then before "
+        "you say you did not find it or answer only in part, search once more in the other "
+        "language. "
         if max_searches >= 2
         else ""
+    )
+    cross_language = (
+        "The documents are in Hebrew or English, and a search mostly finds its own language. With "
+        "every search, also give translated_query: the query translated into the other of those "
+        "two languages, so that both are searched at once. "
+        f"{second_language}Do not search again when the results already answer the question. A "
+        "higher place in the results does not make a source current or authoritative. "
     )
     return (
         "You are the company-documents assistant of this organization: you hold a natural "
@@ -313,7 +318,8 @@ def conversational_system_prompt(boundary: str, *, max_searches: int) -> str:
         "request might be about the organization's documents, it is not off-topic: search "
         "first.\n"
         f"6. You may call search_documents at most {max_searches} times per answer, with only a "
-        "short query. You cannot choose a department, a user, a permission or a document set: "
+        "short query and its translation. You cannot choose a department, a user, "
+        "a permission or a document set: "
         f"the system decides which documents you can search. {cross_language}After the limit, "
         "answer with what you have.\n"
         "7. Cite every claim taken from search results with its label in square brackets, such "

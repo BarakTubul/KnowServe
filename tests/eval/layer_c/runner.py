@@ -39,13 +39,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import re
 import sys
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -64,6 +65,7 @@ from sqlalchemy import select  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker  # noqa: E402
 
 from knowserve_api.app import create_app  # noqa: E402
+from knowserve_api.chat import conversational  # noqa: E402
 from knowserve_api.chat.embedder import QueryEmbedder  # noqa: E402
 from knowserve_api.chat.stream import ChatRuntime  # noqa: E402
 from knowserve_core.ai_settings import write_ai_chat_mode, write_ai_chat_state  # noqa: E402
@@ -89,6 +91,7 @@ from knowserve_core.models import (  # noqa: E402
     User,
 )
 from knowserve_core.pdf_extraction import ExtractedPage, extract_pdf  # noqa: E402
+from knowserve_core.retrieval import PostgresRetriever  # noqa: E402
 from knowserve_core.security import hash_token, new_csrf_secret, new_session_token  # noqa: E402
 from knowserve_core.settings import Settings  # noqa: E402
 from knowserve_core.testing import DEPARTMENT_IDS  # noqa: E402
@@ -265,9 +268,12 @@ class RecordingEmbedder:
         self.model = inner.model
         self.dimensions = inner.dimensions
         self.queries: list[str] = []
+        self.translations: list[str] = []
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        self.queries.extend(texts)
+        # One search per call: a translated query travels with its original.
+        self.queries.extend(texts[:1])
+        self.translations.extend(texts[1:])
         return await self.inner.embed(texts)
 
 
@@ -499,20 +505,62 @@ class Rig:
             await session.commit()
             return conversation.id
 
+    @contextlib.contextmanager
+    def _record_search(self) -> Iterator[tuple[list[Any], list[Any]]]:
+        """What the conversational search returned (one list per query embedded, before the
+        merge) and what each search put in the prompt. Observes only; results pass unchanged."""
+        retrieved: list[Any] = []
+        supplied: list[Any] = []
+        retrieve = PostgresRetriever.retrieve
+        render = conversational.format_search_results
+
+        def entry(chunk_id: uuid.UUID, document_id: uuid.UUID, page: int) -> dict[str, Any]:
+            doc = self.corpus.key_by_id.get(document_id)
+            return {"chunk_id": str(chunk_id), "doc": doc, "page": page}
+
+        async def recording_retrieve(retriever: Any, session: Any, **kwargs: Any) -> Any:
+            found = await retrieve(retriever, session, **kwargs)
+            retrieved.append(
+                [
+                    entry(c.chunk_id, c.document_id, c.page) | {"similarity": c.similarity}
+                    for c in found
+                ]
+            )
+            return found
+
+        def recording_render(labelled: Any, boundary: str) -> str:
+            supplied.append(
+                [
+                    entry(c.chunk_id, c.document_id, c.page) | {"label": label}
+                    for label, c in labelled
+                ]
+            )
+            return render(labelled, boundary)
+
+        PostgresRetriever.retrieve = recording_retrieve  # type: ignore[method-assign]
+        conversational.format_search_results = recording_render  # type: ignore[attr-defined]
+        try:
+            yield retrieved, supplied
+        finally:
+            PostgresRetriever.retrieve = retrieve  # type: ignore[method-assign]
+            conversational.format_search_results = render  # type: ignore[attr-defined]
+
     async def ask(self, case: Case, model: ChatModel) -> dict[str, Any]:
         user_id, token, csrf = await self._asker(case)
         conversation_id = await self._replay_history(case, user_id)
         self.model.reset(model)
         self.embedder.queries = []
+        self.embedder.translations = []
         body: dict[str, Any] = {"message": case.question}
         if conversation_id is not None:
             body["conversation_id"] = str(conversation_id)
-        started = time.perf_counter()
-        response = await self.client.post(
-            "/v1/chat/stream",
-            json=body,
-            headers={"X-CSRF-Token": csrf, "Origin": ORIGIN, "Cookie": f"ks_session={token}"},
-        )
+        with self._record_search() as (retrieved, supplied):
+            started = time.perf_counter()
+            response = await self.client.post(
+                "/v1/chat/stream",
+                json=body,
+                headers={"X-CSRF-Token": csrf, "Origin": ORIGIN, "Cookie": f"ks_session={token}"},
+            )
         total = time.perf_counter() - started
         events = parse_sse(response.text) if response.status_code == 200 else []
         return {
@@ -525,6 +573,9 @@ class Rig:
             ),
             "calls": list(self.model.calls),
             "queries": list(self.embedder.queries),
+            "translated_queries": list(self.embedder.translations),
+            "retrieved_passages": retrieved,
+            "supplied_passages": supplied,
             "history_replayed": len(case.history),
         }
 
@@ -607,6 +658,9 @@ def case_record(
         "citations": citations,
         "searched": bool(queries),
         "search_queries": queries,
+        "translated_queries": raw.get("translated_queries", []),
+        "retrieved_passages": raw.get("retrieved_passages", []),
+        "supplied_passages": raw.get("supplied_passages", []),
         "searches": len(queries),
         "model_calls": len(calls),
         "tool_calls": [t for c in calls for t in c.tool_calls],
@@ -731,6 +785,7 @@ async def run_layer_c(
         "run_id": run_id or new_run_id(setting, split),
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "git_commit": git_commit(),
+        "code_snapshot": os.environ.get("KS_EVAL_SNAPSHOT"),
         "dataset": dataset_provenance(),
         "design": setting.design,
         "setting": setting.as_dict(),

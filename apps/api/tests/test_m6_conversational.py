@@ -1473,3 +1473,82 @@ async def test_m6_ac23_the_second_search_sees_only_the_current_revision(
     found = _tool_results(model.prompts[2])[-1]
     assert "NEW-RULE" in found and "OLD-RULE" not in found
     assert len(done["citations"]) == 1
+
+
+# --- Bilingual search: one call, both languages, the same budget of passages -----------------
+
+
+def _both(query: str, translated: object, call_id: str = "call_1") -> Any:
+    return search_call(query, call_id=call_id, translated_query=translated)
+
+
+async def test_m6_ac23_one_search_returns_both_sides_of_a_cross_language_conflict(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    english = await _indexed(session_factory, title="Policy", similarity=ENGLISH)
+    hebrew = await _indexed(session_factory, title="Hebrew FAQ", similarity=HEBREW)
+    model = ScriptedToolChatModel(
+        [[_both(EN_QUERY, HE_QUERY)], ["45 days [S1], but 30 days [S2]."]]
+    )
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, "How many days?")).text)[-1][1]
+    assert [c["document_id"] for c in done["citations"]] == [str(english.id), str(hebrew.id)]
+    assert model.calls == 2 and rig.provider.texts == [EN_QUERY, HE_QUERY]
+
+
+@pytest.mark.parametrize("translated", [None, "", "paid leave", 5])
+async def test_m6_ac23_an_unusable_translation_falls_back_to_the_original_search(
+    conv: Any,
+    make_user: MakeUser,
+    make_session: Any,
+    session_factory: Factory,
+    translated: object,
+) -> None:
+    await _indexed(session_factory, title="Policy", similarity=ENGLISH)
+    model = ScriptedToolChatModel([[_both(EN_QUERY, translated)], ["12 days [S1]."]])
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, "How many sick days?")).text)[-1][1]
+    assert rig.provider.texts == [EN_QUERY] and len(done["citations"]) == 1
+
+
+async def test_m6_ac23_the_translated_query_has_the_same_scope_and_revisions(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    """Hard gate: the second language reaches no other department and no replaced revision."""
+    await _indexed(
+        session_factory,
+        title="Legal secret",
+        owner="legal",
+        allowed=("legal",),
+        similarity=HEBREW,
+        chunk_text="TOPSECRET-LEGAL",
+    )
+    old = await _indexed(
+        session_factory, title="Sick leave", similarity=HEBREW, chunk_text="OLD-RULE"
+    )
+    await _promote(session_factory, old.id, chunk_text="NEW-RULE")
+    model = ScriptedToolChatModel([[_both(EN_QUERY, HE_QUERY)], ["12 [S1]."]])
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    await rig.ask(session, "How many sick days?")
+    (found,) = _tool_results(model.prompts[1])
+    assert "NEW-RULE" in found and "OLD-RULE" not in found
+    assert all("TOPSECRET-LEGAL" not in _prompt_text(p) for p in model.prompts)
+
+
+async def test_m6_ac23_one_search_supplies_at_most_two_passages_more_than_top_k(
+    conv: Any, make_user: MakeUser, make_session: Any, session_factory: Factory
+) -> None:
+    for i in range(6):
+        await _indexed(session_factory, title=f"Policy {i}", similarity=ENGLISH)
+        await _indexed(session_factory, title=f"Hebrew {i}", similarity=HEBREW)
+    model = ScriptedToolChatModel([[_both(EN_QUERY, HE_QUERY)], ["12 days [S1][S7]."]])
+    rig = await conv(model=model, provider=LanguageProvider())
+    session = await make_session(await make_user("registered"), department_id=FIN)
+    done = _events((await rig.ask(session, "How many days?")).text)[-1][1]
+    (found,) = _tool_results(model.prompts[1])
+    titles = re.findall(r'title="(\w+) \d"', found)
+    assert titles == ["Policy"] * 5 + ["Hebrew"] * 2
+    assert len(done["citations"]) == 2
