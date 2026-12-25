@@ -1,6 +1,6 @@
 # M6 Conversational Chat: milestone handoff (WF-12)
 
-Status of 2026-12-25. Branch `claude/m6`, [PR #48](https://github.com/BarakTubul/KnowServe/pull/48) (draft). **Not merged and not deployed; merged SHA: none yet.** The milestone is not approved (WF-13).
+Status of 2026-12-25. [PR #48](https://github.com/BarakTubul/KnowServe/pull/48) **merged into `main` as `4e365d5` with the Owner's approval (WF-13)**, with the gaps listed below. **Not deployed; the mode switch is not authorized** (M6-AC22).
 
 ## What the milestone adds
 
@@ -16,7 +16,8 @@ Status of 2026-12-25. Branch `claude/m6`, [PR #48](https://github.com/BarakTubul
 
 - Migrations `0008` (mode key, new usage metrics) and `0009` (nullable file name and answer lineage columns). Both are additive; M5 code runs against them.
 - Terraform: new variables for the chat settings, and read-only `roles/firebaseauth.viewer` for the API service account. **A Terraform plan must be reviewed before apply.**
-- New setting `KS_CHAT_CONVERSATIONAL_REASONING_EFFORT` (default `none`); ADR 0017 selects `low`.
+- New setting `KS_CHAT_CONVERSATIONAL_REASONING_EFFORT` (default `none`); ADR 0017 selects `low`, set through the `api_m4_settings` override in the Owner's local `terraform.tfvars` (git-ignored: **every computer that applies needs the same line**, or the apply sets it back to `none`).
+- Terraform plan from `4e365d5` on 2026-12-25, not applied: 1 to add (the Firebase viewer grant), 1 to change (that setting on the API, `low`), 0 to destroy; image unchanged.
 - Settings and defaults: `docs/contracts/config-and-deploy.md`, `.env.example`.
 
 ## Decisions taken
@@ -57,9 +58,9 @@ OPEN-35 to OPEN-50 in `docs/open-decisions.md`. ADRs: **0017** (accepted 2026-12
 
 ## Steps only the Owner can approve (plan section 14)
 
-1. Mark PR #48 ready, approve the milestone and merge.
-2. Review the Terraform plan, then deploy: migrations first, then API and Worker. The mode stays `pipeline`.
-3. Set the reasoning effort to `low` (configuration change). A small paid smoke run is recommended before switching.
+1. Done: milestone approved and PR #48 merged.
+2. Apply the reviewed Terraform plan (with the effort override).
+3. Deploy: migrations first, then API and Worker. The mode stays `pipeline`. A small paid smoke run at effort `low` is recommended before switching.
 4. Switch to `conversational_admins`; run production conversations (follow-ups, Hebrew, small talk, off-topic, Stop).
 5. Switch to `conversational_all`; run the chat smoke in that mode from then on.
 

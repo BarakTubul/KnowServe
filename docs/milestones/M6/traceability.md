@@ -1,6 +1,6 @@
 # M6 traceability table (TEST-03)
 
-Status of 2026-12-25, branch `claude/m6` ([PR #48](https://github.com/BarakTubul/KnowServe/pull/48)). Criteria: `plan.md` section 5.
+Status of 2026-12-25, merged into `main` as `4e365d5` ([PR #48](https://github.com/BarakTubul/KnowServe/pull/48)). Criteria: `plan.md` section 5.
 
 Evidence legend:
 - **CI**: the tests run in CI; it passed on `b568d88` (both pool modes). Later commits change documents and the Owner review records only; see the PR for their run.
