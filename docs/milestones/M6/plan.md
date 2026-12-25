@@ -55,6 +55,8 @@ Known limitations to carry into ADR 0017 and the handoff:
 - With both editions of a policy uploaded, the replacement statement often does not reach the model.
   Operating rule: upload the new edition, then delete the old document.
 - The judge is provisional: the 85% human calibration (M6-AC16) is not met (OPEN-43).
+- Bilingual search (5 plus 2, adopted) gives priority to the language of the query; the
+  language-priority policy is deferred to M7 (OPEN-40b).
 - The off-topic classification can refuse a company question without searching, or accept an
   out-of-scope task (OPEN-46: LC-004, LC-253, LC-248).
 
@@ -95,7 +97,7 @@ Known limitations to carry into ADR 0017 and the handoff:
 | M6-AC22 | Production: deploy with mode `pipeline`; switch to `conversational_admins`; the Owner's production conversations pass; switch to `conversational_all`; the chat smoke covers the conversational mode | production check |
 | M6-AC23 | The conversational chat behaves as CHAT-21; the pipeline prompt and pipeline citation rules are unchanged; a missing and a forbidden document give the model the same input | unit, integration (OPEN-39) |
 | M6-AC24 | The comparison report shows, per setting, bare refusals and the judge's `conversation_quality`, informational only; the switch rules are unchanged | unit (OPEN-39) |
-| M6-AC25 | Before a switch is approved the Owner has read every `poor` answer and recorded a cause for every security case judged `wrong`; the report lists them with what is still pending | unit, Owner record (OPEN-39) |
+| M6-AC25 | Before a switch is approved the Owner has read every `poor` answer of the new conversational chat (OPEN-49; the pipeline baseline's are not covered) and recorded a cause for every security case judged `wrong`; the report lists them with what is still pending | unit, Owner record (OPEN-39) |
 | M6-AC26 | New development and validation cases cover comparison, analysis, interpretation, examples, clarification, context reuse and safe not-found replies (`layer-c-v4`); the held-out cases are unchanged and do not measure these behaviours | dataset tests (OPEN-39) |
 
 ## 6. Requirement and spec changes (made in M6-01)

@@ -11,7 +11,7 @@ Run 2026-12-25 by three independent read-only agents, following [the review brie
 | M-2 | Mid-answer revalidation covers only documents retrieved this turn. An answer that reworks history keeps streaming after access to that document is revoked, and ends `done`. Later turns drop it (CHAT-13, SEC-09) | same file, `revalidate` | probe; code read |
 | M-3 | `KS_CHAT_REASONING_EFFORT` is shared: choosing `low` also changes the pipeline and any rollback to it, which was never evaluated at `low` (M6-AC03) | `settings.py`, `infra/terraform/gcp_cloud_run.tf` | code read |
 | M-4 | ADR 0017 shows passes for gates the report tool prints as "not judged" (incomplete baseline). The reviewer found the reasoning sound, but the deviation is not stated (M6-AC17) | ADR 0017, `compare_report.py` | script |
-| M-5 | The Owner check of the answer keys (whole test set and 20 sampled) is not recorded, and no tracked record shows an independent review of LC-276 to LC-283 (M6-AC15) | `tests/eval/layer_c/README.md` | read; `heldout/` not opened |
+| M-5 | M6-AC15, the Owner check: **AI-assisted with Owner approval of the identified corrections, not a fully manual human review** (stated by the Owner 2026-12-25). Remaining gap: an independent case by case human check of the 97 keys (77 test and 20 sampled), Hebrew included. **Accepted as a known M6 limitation; the human pass is required in M7 before the held-out run (OPEN-48).** Independent agent review of LC-276 to LC-283: done, see below | `tests/eval/layer_c/README.md`, Review | Owner statement; `heldout/` not opened |
 
 ## Low
 | Id | Finding |
@@ -33,6 +33,16 @@ Run 2026-12-25 by three independent read-only agents, following [the review brie
 | R-2 | Text already streamed when a source is withdrawn, or before a late search call, stays on screen, followed by the error. The saved `failed` answer also holds the last unsent text (under 200 characters), readable in history; saving only the sent text would close this |
 | R-3 | A new revision uploaded mid-answer is not detected; visibility is checked, not the revision |
 | R-4 | A search call after a complete answer now fails that answer; how often the real model does this, or writes text before searching, is unknown |
+
+## Independent answer-key review of LC-276 to LC-283 (M6-AC15)
+Run 2026-12-25 by a read-only agent on the public cases, from the full source pages. An AI review, not a human one. **Six keys ok; two with known issues.** Owner decision 2026-12-25 (OPEN-47): both stay unchanged for M6, are **not fully validated**, and must be corrected in the next dataset version. The dataset identity and the results are unchanged.
+
+| Case | Finding | Proposed correction |
+|---|---|---|
+| LC-280 (Validation) | The three health plans are for the Netherlands and France only (`hr-benefits-guide-2025` p.4), and the asker's country is unknown. The history answer and the key omit this, so an answer asking "which country are you in?" may be graded as missing the expected question | Accept a question about country; add the scope to the history answer |
+| LC-283 (Development, judgment call) | The key requires the effect on the user to be marked as interpretation, but the policy determines it directly (`fin-travel-policy-2025` p.2), so a plain correct answer may be marked down | Require only that a 7-hour flight does not qualify; require marking only for opinion beyond the rule |
+
+Optional facts that could be added (no key is wrong without them): LC-276 (breakfast and taxes, serviced apartment over 14 nights), LC-277 (Legal review for a three-year contract), LC-279 ("unless the tender documents say otherwise").
 
 ## Verified
 - ADR 0017's numbers match the run and judgment files; spend sums to $3.06 of $15.

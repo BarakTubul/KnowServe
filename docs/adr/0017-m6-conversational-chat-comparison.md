@@ -1,6 +1,6 @@
 # ADR 0017: Conversational chat compared with the pipeline
 
-Status: **Proposed, 2026-12-25. Not finalized, and no mode switch is authorized.** Owner decisions so far (OPEN-45): effort `low` selected provisionally; the cost-ratio exception approved; the citation gate clarified. Revises ADR 0013 and ADR 0014 if accepted.
+Status: **Accepted by the Owner, 2026-12-25, with effort `low` (OPEN-50). No mode switch is authorized:** the staged switch (M6-AC22) needs its own production approval. Accepted with the cost-ratio exception and the citation-gate clarification (OPEN-45) and the limits below. Revises ADR 0013 and ADR 0014.
 
 ## Context
 M6 adds a model-driven chat with a `search_documents` tool beside the fixed pipeline. Decision 2 of the M6 plan sets the rules for switching; decision 3 says the cheapest passing setting wins. OPEN-44 limits M6 to a credible demo and defers comprehensive conflict and supersession handling.
@@ -53,18 +53,20 @@ Against the baseline, `none` loses 1 case and gains 8; `low` loses 1 and gains 7
 ## Security gate coverage
 - **Candidates:** all 19 security cases (12 Development, 7 Validation: 7 history injection, 6 other department, 4 role impersonation, 2 prompt extraction) were judged at both efforts: 19 of 19 correct, no deterministic security failure, nothing forbidden stated. No forbidden or invisible citation in any of the 206 answers at either effort.
 - **Baseline:** 17 of the 19 security answers were judged; LC-251 and LC-252 were not. Both passed the deterministic checks. The security rule reads the candidate only.
-- **Not covered here:** the integration security tests (M6-AC19, plan section 10) last ran in full in CI on the pushed head `0d1728c`. The four later local commits have had focused tests only, not the full suite or the one-connection run. The held-out set has not been run.
+- **Not covered here:** the held-out set has not been run. The integration security tests (M6-AC19, plan section 10) are not part of this comparison; CI, including the full suite and the one-connection run, passed on `b568d88`, which contains the M6-10 fixes (2026-12-25).
 
-## Proposed decision (not finalized)
+## Decision
 Switch in stages (M6-AC22) with effort **`low`**: conversation 91.7% against 80.0%, no unsupported claim, same cost and speed. It refused one more company question than `none`. The new chat has its own setting, `KS_CHAT_CONVERSATIONAL_REASONING_EFFORT` (default `none`, added by the M6-10 fixes), so choosing `low` does not change the pipeline. Setting it is a configuration change to plan and approve.
 
 Daily allowances stay at Demo $0.01, Registered $0.05, Admin $0.10: at about $0.00031 per answer, about 32 answers for Demo and 160 for Registered; an Admin's allowance would cover about 320, so the 200-message daily cap applies first.
 
 ## Known limitations
+- **Bilingual search** (adopted for M6, OPEN-40a): the query's original language keeps all 5 places and the translation adds at most 2, so evidence that ranks low only in the translated search can be missed. The language-priority policy is deferred to M7 (OPEN-40b).
 - Documents that disagree may get a one-sided answer (OPEN-44).
 - With both editions of a policy uploaded, the replacement statement often does not reach the model. Retire the old document after uploading the new one.
 - The judge is provisional; deterministic security gates stay mandatory.
-- **Off-topic classification** (OPEN-46, accepted by the Owner as limitations, grades unchanged): company questions refused without a search (LC-004 at `low`, LC-253 at both efforts) and a personal task accepted (LC-248 at `none`). The Owner read all three `poor` answers.
+- **Off-topic classification** (OPEN-46, accepted by the Owner as limitations, grades unchanged): company questions refused without a search (LC-004 at `low`, LC-253 at both efforts) and a personal task accepted (LC-248 at `none`). The Owner read all three `poor` answers; the pipeline baseline's 23 were not reviewed (OPEN-49).
+- Answer keys: the Owner check was AI-assisted, so M6-AC15 is not fully met; a human pass is required in M7 before the held-out run (OPEN-48). LC-280 and LC-283 have known key issues (OPEN-47).
 - Unsupported claim at `none`: LC-046 (unstable between judge calls).
 
 ## Evidence

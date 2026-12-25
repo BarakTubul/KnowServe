@@ -16,7 +16,7 @@ Quality and release readiness are measured and recorded, not assumed. Thresholds
 
 ## 2. Where M7 starts
 
-- M6 is merged: conversational chat is live behind the chat mode, the evaluation set exists with its sealed test set, and the AI judge is calibrated (M6-07).
+- M6 is merged: conversational chat is live behind the chat mode, the evaluation set exists with its sealed test set. The AI judge is **provisional**: the 85% human calibration was not met (OPEN-43).
 - The model is chosen in M6-07 (ADR 0017). M7 does not reopen it unless the final run fails a hard gate.
 
 ## 3. Scope (from ROADMAP 8.2 and OPEN-35 decision 7)
@@ -27,6 +27,9 @@ Quality and release readiness are measured and recorded, not assumed. Thresholds
 | Thresholds | Approved quality thresholds and sample counts, using the M6 judge | OPEN-08 |
 | Retrieval values | Final `top_k`, threshold, chunk size and overlap, chosen on the validation set before the test run | OPEN-03 |
 | Retrieval miss | LB-39 (a definition not retrieved) | OPEN-33 |
+| Bilingual language policy | Retrieval priority should follow the authorized documents' languages and relevance, not the query's language (M6 adopted 5 plus 2 and deferred this) | OPEN-40(b) |
+| Answer-key corrections | LC-280 and LC-283, in the next dataset version | OPEN-47 |
+| Human answer-key check | Required **before the held-out run**: a case by case human pass over the 77 test and 20 sampled keys, Hebrew by a fluent reader (M6 check was AI-assisted) | OPEN-48, M6-AC15 |
 | Conflicting sources | Conflicting policies, versions of the same document, contradictions from extra details (old M6-06) | M4 handoff |
 | Operations | Rollback exercised once; backup and restore attempt or stated limitation; alerts reviewed; final cost report | INFRA-08, INFRA-09, MON-06, OPEN-09, OPEN-10 |
 | Capacity | 20 simultaneous users on the real model | M4 handoff |

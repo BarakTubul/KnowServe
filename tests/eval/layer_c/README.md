@@ -199,7 +199,22 @@ The keys are not self-certified. Two packs are generated into `heldout/review/` 
 cases, so they are not committed): the independent reviewer's pack (every case with the source
 pages) and the Owner's check pack (the test set plus 20 seeded development and validation cases).
 Results go into `heldout/review_records.py`. The independent review found no wrong key; its
-findings were fixed in the sources. The Owner check is pending.
+findings were fixed in the sources.
+
+**Owner check (stated by the Owner, 2026-12-25): AI-assisted, not a full manual review.** The
+97-case check pack (the 77 test cases and the 20 sampled) was reviewed with AI assistance, and the
+Owner approved the corrections it identified, which are in the dataset (through `layer-c-v3`). The
+review started from the `layer-c-v1` export and was reconciled with the later versions. **Not done:**
+an independent, case by case human check of those 97 answer keys, including the Hebrew ones by a
+fluent reader. M6-AC15 is therefore **not fully met**. The Owner accepted this as a known M6
+limitation and requires the human pass in M7 before the held-out run (OPEN-48). `heldout/review_records.py` and
+`verification.json` are unchanged, so their Owner step still reads `pending`.
+
+The eight Level 2 cases (LC-276 to LC-283) had an independent agent review on 2026-12-25: six keys
+ok. **Known answer-key issues, not fully validated, to correct in the next dataset version**
+(OPEN-47): LC-280 omits that the health plans are for the Netherlands and France only; LC-283
+requires marking as interpretation something the policy states directly. `layer-c-v4` and its
+results are unchanged. Details: `docs/milestones/M6/m6-10-reviews.md`.
 
 ## Running the evaluation (M6-06 tooling, for M6-07)
 
