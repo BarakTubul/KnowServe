@@ -74,8 +74,9 @@ def allowance_micro_usd(settings: Settings, kind: IdentityKind) -> int:
 
 
 def conversational_worst_case_micro_usd(settings: Settings) -> int:
-    """The worst case of one conversational model call (M6-AC09, OPEN-36 point 2): the configured
-    worst-case prompt plus the output cap, at the configured prices. 1,250 with the defaults."""
+    """The hold for one conversational model call (M6-AC09, OPEN-36 point 2): the configured
+    input estimate plus the output cap, at the configured prices. 2,150 with the defaults. An
+    estimate, not a bound on the real request (OPEN-40)."""
     return estimate_cost_micro_usd(
         settings,
         tokens_in=settings.chat_conversational_worst_case_input_tokens,

@@ -183,9 +183,11 @@ class Settings(BaseSettings):
     # the chat mode gives the caller the conversational design; the pipeline keeps the M4 values.
     chat_conversational_history_messages: int = Field(default=10, ge=0)
     chat_max_searches_per_answer: int = Field(default=2, ge=0, le=5)
-    # Worst-case prompt of one conversational model call: system prompt, 10 earlier answers and up
-    # to two searches of five chunks. Reserved before every call of the tool loop (M6-AC09).
-    chat_conversational_worst_case_input_tokens: int = Field(default=9000, ge=1)
+    # Input size assumed when money is held before each model call of the tool loop (M6-AC09).
+    # A cost-reservation estimate only: it does not count, cap or truncate the model's input, and
+    # the real cost is settled after the call. Provisional, not a verified worst case: a
+    # pessimistic Hebrew estimate is about 29,781 tokens (OPEN-40).
+    chat_conversational_worst_case_input_tokens: int = Field(default=18000, ge=1)
     # Daily cost allowance per user by role, in USD (decision 9, AUTH-36 revised). Example values,
     # set from measured costs in M6-07. The global ceiling ai_daily_budget_usd still applies.
     allowance_demo_daily_usd: float = Field(default=0.01, ge=0)

@@ -31,7 +31,7 @@ from knowserve_core.settings import Settings
 
 pytestmark = [pytest.mark.m6, pytest.mark.chat, pytest.mark.api, pytest.mark.integration]
 
-WORST = 1250
+WORST = 2150
 
 
 def _settings(**overrides: Any) -> Settings:
@@ -132,7 +132,7 @@ async def test_m6_ac12_percent_left_follows_each_roles_own_allowance(
     await _setup(session_factory, mode="conversational_all")
     settings = _settings()
     client = make_client()
-    expected = {"demo": 75, "registered": 95, "admin": 97}  # 2,500 of 10,000 / 50,000 / 100,000
+    expected = {"demo": 57, "registered": 91, "admin": 95}  # 4,300 of 10,000 / 50,000 / 100,000
     for kind, percent in expected.items():
         user = await make_user(kind)
         await _reserve(session_factory, settings, clock, user.id, kind, 2)
@@ -172,7 +172,7 @@ async def test_m6_ac11_conversational_status_reports_message_cap_then_user_allow
     clock: FakeClock,
 ) -> None:
     await _setup(session_factory, mode="conversational_all")
-    overrides = {"chat_daily_message_cap": 1, "allowance_demo_daily_usd": 0.002}
+    overrides = {"chat_daily_message_cap": 1, "allowance_demo_daily_usd": 0.0029}
     settings = _settings(**overrides)
     client = make_client(**overrides)
     user = await make_user("demo")
@@ -182,7 +182,7 @@ async def test_m6_ac11_conversational_status_reports_message_cap_then_user_allow
     await _reserve(session_factory, settings, clock, user.id, "demo", 1)
     body = await _status(client, handle)
     assert (body["available"], body["reason"]) == (False, "user_allowance")
-    assert body["allowance_percent_left"] == 37  # 750 of 2,000
+    assert body["allowance_percent_left"] == 25  # 750 of 2,900
 
     # The message cap is checked first, as admit_message runs before reserve_call.
     async with session_factory() as session:
@@ -201,9 +201,9 @@ async def test_m6_ac11_conversational_status_reports_the_shared_ceiling_as_budge
     clock: FakeClock,
 ) -> None:
     await _setup(session_factory, mode="conversational_all")
-    overrides = {"ai_daily_budget_usd": 0.002}
+    overrides = {"ai_daily_budget_usd": 0.0029}
     settings = _settings(**overrides)
-    # A pipeline reservation of 800 leaves 1,200 of the shared 2,000: no room for 1,250.
+    # A pipeline reservation of 800 leaves 2,100 of the shared 2,900: no room for 2,150.
     async with session_factory() as session:
         assert (
             await PostgresAiBudget(settings, clock).reserve_budget(
@@ -291,11 +291,11 @@ async def test_m6_ac12_a_new_utc_day_shows_a_full_allowance_again(
     await _setup(session_factory, mode="conversational_all")
     settings = _settings()
     user = await make_user("demo")
-    await _reserve(session_factory, settings, clock, user.id, "demo", 8)
+    await _reserve(session_factory, settings, clock, user.id, "demo", 4)
     client = make_client()
     handle = await make_session(user, ttl=timedelta(days=3))
     body = await _status(client, handle)
-    assert (body["reason"], body["allowance_percent_left"]) == ("user_allowance", 0)
+    assert (body["reason"], body["allowance_percent_left"]) == ("user_allowance", 14)  # 1,400 left
     clock.advance(days=1)
     body = await _status(client, handle)
     assert (body["reason"], body["allowance_percent_left"]) == ("ok", 100)

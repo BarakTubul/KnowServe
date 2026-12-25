@@ -38,7 +38,7 @@ from knowserve_core.settings import Settings
 pytestmark = [pytest.mark.m6, pytest.mark.chat, pytest.mark.integration]
 
 MakeUser = Callable[..., Awaitable[User]]
-WORST = 1250  # the default conversational worst case
+WORST = 2150  # the default conversational worst case
 
 
 def _settings(**overrides: Any) -> Settings:
@@ -85,8 +85,8 @@ def test_m6_auth36_role_allowances_come_from_settings_in_micro_dollars() -> None
     assert allowance_micro_usd(custom, "admin") == 1_500_000
 
 
-def test_m6_ac09_conversational_worst_case_is_9000_in_plus_the_output_cap() -> None:
-    assert conversational_worst_case_micro_usd(_settings()) == WORST  # 900 + 350
+def test_m6_ac09_conversational_worst_case_is_18000_in_plus_the_output_cap() -> None:
+    assert conversational_worst_case_micro_usd(_settings()) == WORST  # 1,800 + 350
     assert (
         conversational_worst_case_micro_usd(
             _settings(chat_conversational_worst_case_input_tokens=1000, chat_max_output_tokens=100)
@@ -315,7 +315,7 @@ async def test_m6_ac09_settle_records_a_real_cost_above_the_reservation(
 
 @pytest.mark.parametrize(
     ("kind", "calls"),
-    [("demo", 8), ("registered", 40), ("admin", 80)],  # allowance // 1,250
+    [("demo", 4), ("registered", 23), ("admin", 46)],  # allowance // 2,150
 )
 async def test_m6_auth36_each_role_reserves_up_to_its_own_allowance(
     engine: AsyncEngine,
@@ -351,7 +351,7 @@ async def test_m6_auth36_each_role_reserves_up_to_its_own_allowance(
 async def test_m6_auth36_a_reservation_that_fits_the_allowance_exactly_is_allowed(
     session_factory: async_sessionmaker[AsyncSession], clock: FakeClock, make_user: MakeUser
 ) -> None:
-    service = PostgresCostAllowanceService(_settings(allowance_demo_daily_usd=0.0025), clock)
+    service = PostgresCostAllowanceService(_settings(allowance_demo_daily_usd=0.0043), clock)
     user = await make_user("demo")
     async with session_factory() as session:
         for _ in range(2):
@@ -373,7 +373,7 @@ async def test_m6_auth36_a_user_allowance_refusal_takes_nothing_from_either_coun
     clock: FakeClock,
     make_user: MakeUser,
 ) -> None:
-    service = PostgresCostAllowanceService(_settings(allowance_demo_daily_usd=0.002), clock)
+    service = PostgresCostAllowanceService(_settings(allowance_demo_daily_usd=0.0029), clock)
     user = await make_user("demo")
     async with session_factory() as session:
         assert (
@@ -395,7 +395,7 @@ async def test_m6_auth36_a_ceiling_refusal_rolls_back_the_users_reservation(
     clock: FakeClock,
     make_user: MakeUser,
 ) -> None:
-    settings = _settings(ai_daily_budget_usd=0.003)  # 3,000: room for two calls of 1,250
+    settings = _settings(ai_daily_budget_usd=0.005)  # 5,000: room for two calls of 2,150
     service = PostgresCostAllowanceService(settings, clock)
     first, second = await make_user("admin"), await make_user("admin")
     async with session_factory() as session:
@@ -419,7 +419,7 @@ async def test_m6_auth36_the_ceiling_is_shared_with_the_pipeline_budget(
     clock: FakeClock,
     make_user: MakeUser,
 ) -> None:
-    settings = _settings(ai_daily_budget_usd=0.002)  # 2,000
+    settings = _settings(ai_daily_budget_usd=0.0029)  # 2,900
     service = PostgresCostAllowanceService(settings, clock)
     pipeline = PostgresAiBudget(settings, clock)
     user = await make_user("admin")
@@ -429,14 +429,14 @@ async def test_m6_auth36_the_ceiling_is_shared_with_the_pipeline_budget(
             await service.reserve_call(
                 session, user_id=user.id, kind="admin", worst_case_micro_usd=WORST
             )
-        ).reason == "budget"  # 800 + 1,250 > 2,000
+        ).reason == "budget"  # 800 + 2,150 > 2,900
         assert (
             await service.reserve_call(
-                session, user_id=user.id, kind="admin", worst_case_micro_usd=1_200
+                session, user_id=user.id, kind="admin", worst_case_micro_usd=2_100
             )
         ).allowed
         assert not (await pipeline.reserve_budget(session, worst_case_micro_usd=800)).allowed
-    assert await _global_cost(engine) == 2_000
+    assert await _global_cost(engine) == 2_900
 
 
 async def test_m6_auth36_the_kill_switch_refuses_before_touching_any_counter(
@@ -503,7 +503,7 @@ async def test_m6_auth36_concurrent_calls_never_pass_the_users_allowance(
     round_number: int,
 ) -> None:
     service = PostgresCostAllowanceService(_settings(ai_daily_budget_usd=10.0), clock)
-    user = await make_user("demo")  # 10,000: room for 8 calls of 1,250
+    user = await make_user("demo")  # 10,000: room for 4 calls of 2,150
 
     async def reserve() -> bool:
         async with session_factory() as session:
@@ -514,9 +514,9 @@ async def test_m6_auth36_concurrent_calls_never_pass_the_users_allowance(
             ).allowed
 
     results = await asyncio.gather(*(reserve() for _ in range(25)))
-    assert sum(results) == 8
-    assert await _counter(engine, user.id, AI_COST_METRIC) == 8 * WORST
-    assert await _global_cost(engine) == 8 * WORST
+    assert sum(results) == 4
+    assert await _counter(engine, user.id, AI_COST_METRIC) == 4 * WORST
+    assert await _global_cost(engine) == 4 * WORST
 
 
 @pytest.mark.parametrize("round_number", range(3))
@@ -527,7 +527,7 @@ async def test_m6_auth36_concurrent_calls_of_many_users_never_pass_the_ceiling(
     make_user: MakeUser,
     round_number: int,
 ) -> None:
-    service = PostgresCostAllowanceService(_settings(ai_daily_budget_usd=0.005), clock)  # 4 calls
+    service = PostgresCostAllowanceService(_settings(ai_daily_budget_usd=0.0088), clock)  # 4 calls
     users = [await make_user("admin") for _ in range(10)]
 
     async def reserve(user: User) -> bool:
@@ -552,7 +552,7 @@ async def test_m6_auth36_the_last_of_an_allowance_goes_to_exactly_one_of_two_mes
     clock: FakeClock,
     make_user: MakeUser,
 ) -> None:
-    service = PostgresCostAllowanceService(_settings(allowance_demo_daily_usd=0.00125), clock)
+    service = PostgresCostAllowanceService(_settings(allowance_demo_daily_usd=0.00215), clock)
     user = await make_user("demo")
 
     async def message() -> bool:
@@ -605,7 +605,7 @@ async def test_m6_auth36_a_new_utc_day_starts_fresh_counters(
 ) -> None:
     clock = FakeClock(datetime(2026, 12, 17, 23, 59, 30, tzinfo=UTC))
     service = PostgresCostAllowanceService(
-        _settings(chat_daily_message_cap=1, allowance_demo_daily_usd=0.00125), clock
+        _settings(chat_daily_message_cap=1, allowance_demo_daily_usd=0.00215), clock
     )
     user = await make_user("demo")
     async with session_factory() as session:
@@ -650,9 +650,9 @@ async def test_m6_ac12_snapshot_reports_percent_and_messages_left_and_consumes_n
         await service.reserve_call(
             session, user_id=user.id, kind="registered", worst_case_micro_usd=WORST
         )
-        # While held, the reservation counts: 48,750 of 50,000 left is 97.5%, shown as 97.
+        # While held, the reservation counts: 47,850 of 50,000 left is 95.7%, shown as 95.
         held = await service.snapshot(session, user_id=user.id, kind="registered")
-        assert (held.percent_left, held.messages_left) == (97, 199)
+        assert (held.percent_left, held.messages_left) == (95, 199)
         await service.settle_call(
             session, user_id=user.id, reserved_micro_usd=WORST, actual_micro_usd=600
         )

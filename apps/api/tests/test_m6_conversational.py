@@ -84,7 +84,7 @@ Factory = async_sessionmaker[AsyncSession]
 MakeUser = Callable[..., Awaitable[User]]
 # A query vector orthogonal to QUERY: a chunk indexed with similarity 0.0 is its exact match.
 OTHER = [0.0, 1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 2)
-WORST = 1250  # 9,000 input and 700 output tokens at the default prices (OPEN-36 point 2)
+WORST = 2150  # 18,000 input and 700 output tokens at the default prices (OPEN-36 point 2)
 CALL_COST = 15  # the scripted usage: 100 input and 10 output tokens at the default prices
 
 
@@ -891,7 +891,7 @@ async def test_m6_chat19_the_global_ceiling_stops_the_turn_between_calls(
     await _indexed(session_factory, title="Policy")
     usage = ChatUsage(prompt_tokens=100, completion_tokens=10, cost_micro_usd=900)
     model = ScriptedToolChatModel([[search_call("a")], ["never"]], usage=usage)
-    rig = await conv(model=model, ai_daily_budget_usd=0.002)
+    rig = await conv(model=model, ai_daily_budget_usd=0.0029)
     session = await make_session(await make_user("registered"), department_id=FIN)
     events = _events((await rig.ask(session)).text)
     assert events[-1][1] == {

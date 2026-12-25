@@ -211,7 +211,7 @@ def test_m6_settings_defaults() -> None:
     settings = _settings()
     assert settings.chat_conversational_history_messages == 10
     assert settings.chat_max_searches_per_answer == 2
-    assert settings.chat_conversational_worst_case_input_tokens == 9000
+    assert settings.chat_conversational_worst_case_input_tokens == 18000
     assert settings.allowance_demo_daily_usd == 0.01
     assert settings.allowance_registered_daily_usd == 0.05
     assert settings.allowance_admin_daily_usd == 0.10

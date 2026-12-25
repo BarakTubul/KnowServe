@@ -138,8 +138,9 @@ TYPICAL: dict[str, CallProfile] = {
     "judge": CallProfile(1.2, 3500, 200),  # 1 call per case plus re-judged borderline cases
 }
 
-# The worst case of one model call: the server's own bound (``KS_CHAT_CONVERSATIONAL_WORST_CASE_
-# INPUT_TOKENS`` 9000, ``KS_CHAT_MAX_OUTPUT_TOKENS`` 700). The conversational design makes at most
+# The evaluation's own assumed worst case of one model call, for its spend cap: 9,000 input and
+# ``KS_CHAT_MAX_OUTPUT_TOKENS`` 700. The server's hold default is now 18,000 (OPEN-40); this value
+# was not changed with it. The conversational design makes at most
 # ``max_searches + 2`` calls per answer (4 with the default of 2 searches).
 WORST_CASE_INPUT_TOKENS = 9000
 WORST_CASE_OUTPUT_TOKENS = 700
