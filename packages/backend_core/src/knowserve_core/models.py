@@ -25,10 +25,12 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .chat_contract import (
+    AI_CHAT_MODE_KEY,
+    AI_CHAT_MODES,
     AI_CHAT_STATE_KEY,
     AI_CHAT_STATES,
     CONVERSATION_TITLE_MAX_CHARS,
@@ -309,6 +311,8 @@ class DocumentRevision(Base):
         UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False
     )
     storage_key: Mapped[str] = mapped_column(Text, nullable=False)
+    # The uploaded file name of this version (0009); copied to documents.filename when live.
+    filename: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     phase: Mapped[str | None] = mapped_column(Text)
     failure_reason: Mapped[str | None] = mapped_column(Text)
@@ -494,6 +498,10 @@ class ChatMessage(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set by POST /v1/conversations/{id}/stop on a streaming answer; the stream polls it (0006).
     stop_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Conversational answers only (0009, OPEN-37 point 2): aligned arrays of every document
+    # version in front of the model when it wrote this answer. NULL for pipeline answers.
+    context_document_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
+    context_revision_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
 
 
 class ChatCitation(Base):
@@ -568,14 +576,19 @@ class AiUsageEvent(Base):
 
 
 class OperationalSetting(Base):
-    """Admin-changeable operational values (ADR 0016). Today one row: ``ai_chat_state``. The code
-    allow-lists the key. The check constraint allows only the three states for that key."""
+    """Admin-changeable operational values (ADR 0016). Two rows: ``ai_chat_state`` (who may chat)
+    and, since M6, ``ai_chat_mode`` (which design answers). The code allow-lists the keys; one
+    check constraint per key allows only its values."""
 
     __tablename__ = "operational_settings"
     __table_args__ = (
         CheckConstraint(
             f"key <> '{AI_CHAT_STATE_KEY}' OR " + _in_list("value", AI_CHAT_STATES),
             name="operational_settings_ai_chat_state",
+        ),
+        CheckConstraint(
+            f"key <> '{AI_CHAT_MODE_KEY}' OR " + _in_list("value", AI_CHAT_MODES),
+            name="operational_settings_ai_chat_mode",
         ),
     )
 

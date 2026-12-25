@@ -112,7 +112,17 @@ async def roll_back(
     swapped = await session.execute(
         update(Document)
         .where(Document.id == document_id, Document.current_revision_id == current_id)
-        .values(current_revision_id=revision_id, updated_at=func.now())
+        .values(
+            current_revision_id=revision_id,
+            updated_at=func.now(),
+            # the live version's file name (0009); a version from before 0009 keeps the old name
+            filename=func.coalesce(
+                select(DocumentRevision.filename)
+                .where(DocumentRevision.id == revision_id)
+                .scalar_subquery(),
+                Document.filename,
+            ),
+        )
     )
     if swapped.rowcount != 1:  # type: ignore[attr-defined]  # impossible under the row lock
         raise rollback_not_available()

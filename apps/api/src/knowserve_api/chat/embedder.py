@@ -28,13 +28,19 @@ class QueryEmbedder:
         return self._provider.dimensions
 
     async def embed(self, question: str) -> list[float]:
+        return (await self.embed_many([question]))[0]
+
+    async def embed_many(self, questions: list[str]) -> list[list[float]]:
+        """Several queries in one provider request, in order."""
         try:
-            vectors = await asyncio.wait_for(self._provider.embed([question]), self._timeout)
+            vectors = await asyncio.wait_for(self._provider.embed(questions), self._timeout)
         except TimeoutError:
             raise EmbeddingError("query embedding timed out") from None
-        if len(vectors) != 1 or len(vectors[0]) != self._provider.dimensions:
+        if len(vectors) != len(questions) or any(
+            len(v) != self._provider.dimensions for v in vectors
+        ):
             raise EmbeddingError("query embedding has an unexpected shape")
-        return vectors[0]
+        return vectors
 
 
 def build_query_embedder(settings: Settings) -> QueryEmbedder:

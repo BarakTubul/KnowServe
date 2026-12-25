@@ -25,6 +25,7 @@ export const MSG_ID = "00000000-0000-4000-8000-0000000000d1";
 export const DOC_ID = "00000000-0000-4000-8000-0000000000a1";
 
 export type AiState = "disabled" | "admin_only" | "enabled";
+export type AiMode = "pipeline" | "conversational_admins" | "conversational_all";
 
 export interface ChatFakeOptions {
   kind?: "registered" | "admin";
@@ -32,6 +33,10 @@ export interface ChatFakeOptions {
   statusReason?: string;
   aiState?: AiState;
   overrideActive?: boolean;
+  /** The chat mode (M6); the status follows it with `effective_chat_mode`'s rule. */
+  aiMode?: AiMode;
+  /** `allowance_percent_left` reported to a conversational caller (M6-AC12). */
+  allowancePercent?: number;
   conversations?: { id: string; title: string }[];
   /** Saved messages for CONV_ID. */
   history?: unknown[];
@@ -40,12 +45,17 @@ export interface ChatFakeOptions {
 export class ChatFakeApi {
   readonly calls: string[] = [];
   aiState: AiState;
+  aiMode: AiMode;
+  modeUpdatedAt: string | null = null;
+  allowancePercent: number;
   statusReason: string;
   conversations: { id: string; title: string }[];
   readonly putBodies: unknown[] = [];
 
   constructor(private readonly options: ChatFakeOptions = {}) {
     this.aiState = options.aiState ?? "disabled";
+    this.aiMode = options.aiMode ?? "pipeline";
+    this.allowancePercent = options.allowancePercent ?? 80;
     this.statusReason = options.statusReason ?? "ok";
     this.conversations = options.conversations ?? [];
   }
@@ -86,7 +96,16 @@ export class ChatFakeApi {
       state: this.aiState,
       emergency_override_active: this.options.overrideActive ?? false,
       updated_at: "2026-11-20T09:00:00Z",
+      mode: this.aiMode,
+      mode_updated_at: this.modeUpdatedAt,
     };
+  }
+
+  /** Which design answers this caller (docs/contracts/chat-api.md, "The chat mode"). */
+  private effectiveMode(admin: boolean): "pipeline" | "conversational" {
+    if (this.aiMode === "conversational_all") return "conversational";
+    if (this.aiMode === "conversational_admins" && admin) return "conversational";
+    return "pipeline";
   }
 
   private async handle(route: Route): Promise<void> {
@@ -119,11 +138,15 @@ export class ChatFakeApi {
     }
     if (key === "GET /v1/chat/status") {
       const available = this.statusReason === "ok";
+      const conversational = this.effectiveMode(admin) === "conversational";
       return this.json(route, 200, {
         available,
         reason: this.statusReason,
         remaining_today: available ? 19 : 0,
         limit: 20,
+        mode: conversational ? "conversational" : "pipeline",
+        allowance_percent_left: conversational ? this.allowancePercent : null,
+        messages_left: conversational ? 190 : null,
       });
     }
     if (key === "GET /v1/conversations") {
@@ -152,9 +175,17 @@ export class ChatFakeApi {
     }
     if (key === "PUT /v1/admin/ai-chat") {
       if (!admin) return this.error(route, 403, "FORBIDDEN");
-      const body = request.postDataJSON() as { state: AiState };
+      // `state`, `mode` or both; each one given is set on its own (422 when neither is).
+      const body = request.postDataJSON() as { state?: AiState; mode?: AiMode };
+      if (body.state === undefined && body.mode === undefined) {
+        return this.error(route, 422, "VALIDATION_ERROR");
+      }
       this.putBodies.push(body);
-      this.aiState = body.state;
+      if (body.state !== undefined) this.aiState = body.state;
+      if (body.mode !== undefined) {
+        this.aiMode = body.mode;
+        this.modeUpdatedAt = "2026-12-17T08:00:00Z";
+      }
       return this.json(route, 200, this.setting());
     }
     if (key === "GET /v1/admin/documents") {

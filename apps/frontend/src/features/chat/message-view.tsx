@@ -6,7 +6,7 @@ import {
   type ViewCitation,
   type ViewMessage,
 } from './chat-state';
-import { chatErrorText, type ChatCatalog } from './chat-messages';
+import { failureText, type ChatCatalog } from './chat-messages';
 import { Markdown } from './markdown';
 
 function Citations({ citations, text }: { citations: ViewCitation[]; text: ChatCatalog }) {
@@ -83,7 +83,7 @@ export function MessageView({ message, text }: { message: ViewMessage; text: Cha
       )}
       {message.status === 'failed' && (
         <Alert variant="error" data-testid="chat-message-failed">
-          {chatErrorText(message.failureCode ?? 'GENERATION_FAILED', text)}
+          {failureText(message.failureCode ?? 'GENERATION_FAILED', message.retryAfterSeconds, text)}
         </Alert>
       )}
       <Citations citations={message.citations} text={text} />

@@ -91,7 +91,7 @@ export interface paths {
         };
         /**
          * Admin List Deleted Documents
-         * @description Soft-deleted documents still restorable (M5-03).
+         * @description Soft-deleted documents still restorable (M5-03), a cursor page (M6-AC21).
          */
         get: operations["admin_list_deleted_documents"];
         put?: never;
@@ -765,21 +765,33 @@ export interface components {
              */
             status: "ok";
         };
-        /** AiChatSettingRequest */
+        /**
+         * AiChatSettingRequest
+         * @description ``state``, ``mode`` or both. Each one given is set and audited on its own; at least one is
+         *     required (422 otherwise).
+         */
         AiChatSettingRequest: {
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "disabled" | "admin_only" | "enabled";
+            /** Mode */
+            mode?: ("pipeline" | "conversational_admins" | "conversational_all") | null;
+            /** State */
+            state?: ("disabled" | "admin_only" | "enabled") | null;
         };
         /**
          * AiChatSettingResponse
-         * @description The three-state operational setting and the emergency override beside it (ADM-19).
+         * @description The three-state operational setting and the emergency override beside it (ADM-19), and
+         *     since M6 the chat mode (``mode``, ``mode_updated_at``).
          */
         AiChatSettingResponse: {
             /** Emergency Override Active */
             emergency_override_active: boolean;
+            /**
+             * Mode
+             * @default pipeline
+             * @enum {string}
+             */
+            mode: "pipeline" | "conversational_admins" | "conversational_all";
+            /** Mode Updated At */
+            mode_updated_at?: string | null;
             /**
              * State
              * @enum {string}
@@ -820,18 +832,33 @@ export interface components {
         /**
          * ChatStatusResponse
          * @description Read only and consumes nothing (CHAT-17). ``remaining_today`` and ``limit`` are the caller's
-         *     own daily question counts.
+         *     own daily question counts, which the pipeline design uses.
+         *
+         *     Since M6, ``mode`` says which design answers the caller's next message. In the conversational
+         *     design the limits are the daily cost allowance and the message cap (M6 decision 9):
+         *     ``allowance_percent_left`` (0 to 100, rounded down) and ``messages_left``. Both are ``null`` in
+         *     the pipeline design.
          */
         ChatStatusResponse: {
+            /** Allowance Percent Left */
+            allowance_percent_left?: number | null;
             /** Available */
             available: boolean;
             /** Limit */
             limit: number;
+            /** Messages Left */
+            messages_left?: number | null;
+            /**
+             * Mode
+             * @default pipeline
+             * @enum {string}
+             */
+            mode: "pipeline" | "conversational";
             /**
              * Reason
              * @enum {string}
              */
-            reason: "ok" | "ai_disabled" | "admin_only" | "emergency_override" | "global_quota" | "user_quota" | "budget";
+            reason: "ok" | "ai_disabled" | "admin_only" | "emergency_override" | "global_quota" | "user_quota" | "budget" | "user_allowance" | "message_cap";
             /** Remaining Today */
             remaining_today: number;
         };
@@ -965,11 +992,17 @@ export interface components {
         };
         /**
          * DeletedDocumentList
-         * @description Newest deletion first. At most ``limit`` items; the grace period keeps the list short.
+         * @description Newest deletion first, a cursor page in the style of the Admin list (M6-AC21). No total
+         *     count. ``next_cursor`` and ``has_more`` were added in M6; a client that reads only ``items``
+         *     still gets the first page.
          */
         DeletedDocumentList: {
+            /** Has More */
+            has_more: boolean;
             /** Items */
             items: components["schemas"]["DeletedDocumentOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * DeletedDocumentOut
@@ -1589,6 +1622,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

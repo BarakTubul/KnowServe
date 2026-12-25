@@ -20,6 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from knowserve_core.clock import Clock, SystemClock
 from knowserve_core.db import check_database, create_engine, create_session_factory
+from knowserve_core.firebase_accounts import (
+    AccountChecker,
+    AccountRevalidator,
+    FirebaseAccountChecker,
+)
 from knowserve_core.firebase_tokens import TokenVerifier
 from knowserve_core.firebase_verifier import FirebaseTokenVerifier
 from knowserve_core.logging import configure_logging
@@ -194,6 +199,7 @@ def create_app(
     rate_limiter: RateLimiter | None = None,
     clock: Clock | None = None,
     object_store: ObjectStore | None = None,
+    account_checker: AccountChecker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     proxy_secret = (
@@ -219,12 +225,18 @@ def create_app(
     app_clock = clock or SystemClock()
     owns_verifier = token_verifier is None
     app_token_verifier = token_verifier or FirebaseTokenVerifier(settings, app_clock)
+    # Firebase account re-checks (AUTH-33, M6-08): the real lookup only in production with the
+    # real verifier, so tests and local runs never call Google; tests inject a fake checker.
+    owns_checker = account_checker is None and owns_verifier and settings.env == "production"
+    app_account_checker = FirebaseAccountChecker(settings) if owns_checker else account_checker
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         if owns_verifier and isinstance(app_token_verifier, FirebaseTokenVerifier):
             app_token_verifier.close()
+        if isinstance(app_account_checker, FirebaseAccountChecker) and owns_checker:
+            app_account_checker.close()
         close = getattr(store, "aclose", None)
         if close is not None:
             await close()
@@ -249,6 +261,9 @@ def create_app(
     app.state.ip_hash_pepper = pepper
     app.state.object_store = store
     app.state.token_verifier = app_token_verifier
+    app.state.account_revalidator = (
+        AccountRevalidator(app_account_checker, app_clock) if app_account_checker else None
+    )
     app.state.rate_limiter = rate_limiter or PostgresRateLimiter(app_clock)
     app.include_router(router)
     # M1 slice routers are registered once here so slices never edit the app factory.

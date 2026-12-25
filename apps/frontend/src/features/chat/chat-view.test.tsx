@@ -401,7 +401,7 @@ describe('FE-CHAT-06 failures and FE-CHAT-10 Stop', () => {
     [429, 'CHAT_BUSY', 'Another answer is still being written'],
     [404, 'CONVERSATION_NOT_FOUND', 'This conversation was not found'],
     [503, 'AI_UNAVAILABLE', 'AI chat is not available right now'],
-    [429, 'QUOTA_EXCEEDED', 'daily question limit'],
+    [429, 'QUOTA_EXCEEDED', 'daily chat limit'],
   ])('fe_chat_06_a_%i_%s_refusal_shows_its_catalog_text', async (status, code, text) => {
     mockApi({ ...base, [STREAM]: () => errorResponse(status, code, 'raw api text') });
     const { user } = renderApp('/chat');

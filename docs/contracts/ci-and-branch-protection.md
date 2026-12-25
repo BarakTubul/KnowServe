@@ -105,6 +105,7 @@ gh api -X POST repos/OWNER/REPO/environments/spike/deployment-branch-policies -f
 
 ## Known gaps
 - Actions are pinned by commit SHA (comment = release line); updating one is a manual, reviewed change. Pages deploys use the Wrangler version pinned in `apps/frontend`.
+  - Checked again in M6-09 (2026-12-17, M6 plan decision 7): all 21 `uses:` lines in `.github/workflows/ci.yml` (16) and `deploy.yml` (5) name a full 40-character commit SHA, none uses a tag or branch, and there are no local or `docker://` actions. Wrangler is not installed ad hoc (no `npx`, `pnpm dlx` or global install): `deploy.yml` runs `pnpm install --frozen-lockfile` and then `pnpm exec wrangler`, so the version is the one in `pnpm-lock.yaml` (`wrangler@4.155.0`, from `apps/frontend/package.json`). Pinning was done in `4ec502b`; no workflow was changed. The item is closed.
 - The workflows were not executed remotely. The deployed Playwright smoke runs from `apps/frontend` (where Playwright and its config live) against the computed Pages URL; it has never run.
 - Frontend jobs depend on `apps/frontend` scripts (`lint`, `format:check`, `typecheck`, `test`, `build`, `check:api`) and the Docker jobs on `apps/api/Dockerfile` and `apps/worker/Dockerfile`, written by other streams.
 

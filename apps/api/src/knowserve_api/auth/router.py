@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowserve_core import audit
 from knowserve_core.clock import Clock
+from knowserve_core.firebase_accounts import AccountRevalidator, token_revoked
 from knowserve_core.firebase_tokens import TokenVerifier, VerifiedToken
 from knowserve_core.identity import Identity
 from knowserve_core.models import Department, Session, User
@@ -34,6 +35,7 @@ from ..schemas import (
 )
 from .deps import (
     clear_session_cookie,
+    get_account_revalidator,
     get_clock,
     get_db,
     get_identity,
@@ -53,6 +55,7 @@ from .service import (
     email_owner,
     identity_response,
     lock_user_by_uid,
+    refresh_email,
     require_verified,
 )
 from .verification import verify_id_token_or_raise
@@ -105,6 +108,26 @@ async def _check_token_rules(db: AsyncSession, verified: VerifiedToken) -> str:
         await deny(db, reason, exc)
 
 
+async def _check_firebase_account(
+    db: AsyncSession, revalidator: AccountRevalidator | None, verified: VerifiedToken
+) -> None:
+    """A disabled or deleted Firebase account, or a token issued before the account's
+    ``tokens_valid_after`` (password reset, revocation), gets the generic 401 (M6-08 item 1).
+
+    One fresh lookup per exchange, before any database work; fails open when Firebase cannot be
+    read (``firebase_accounts`` module docstring).
+    """
+    if revalidator is None:
+        return
+    status = await revalidator.fresh_status(verified.uid)
+    if status is None:
+        return
+    if status.disabled:
+        await deny(db, "firebase_user_disabled", unauthenticated())
+    if token_revoked(status, verified.issued_at):
+        await deny(db, "firebase_tokens_revoked", unauthenticated())
+
+
 @router.post(
     "/session",
     response_model=IdentityResponse,
@@ -120,10 +143,12 @@ async def create_session(
     settings: Annotated[Settings, Depends(get_settings_dep)],
     clock: Annotated[Clock, Depends(get_clock)],
     service: Annotated[SessionService, Depends(get_session_service)],
+    revalidator: Annotated[AccountRevalidator | None, Depends(get_account_revalidator)],
 ) -> IdentityResponse:
     """Verify a fresh Firebase ID token (password or Google) and start a KnowServe session."""
     verified = await verify_id_token_or_raise(verifier, body.id_token, require_fresh=True)
     email = await _check_token_rules(db, verified)
+    await _check_firebase_account(db, revalidator, verified)
 
     user = await lock_user_by_uid(db, verified.uid)
     if user is None:
@@ -144,6 +169,11 @@ async def create_session(
             await deny(db, "email_in_use", unauthenticated(), user_id=user.id)
         await service.revoke_all_for_user(db, user.id)
         await audit.record(db, "auth.account.converted", user_id=user.id, via="session")
+    else:
+        # The Firebase email may have changed since the row was written (M6-08 item 3).
+        outcome = await refresh_email(db, user, email, clock.now())
+        if outcome != "unchanged":
+            await audit.record(db, "auth.account.email_refreshed", user_id=user.id, outcome=outcome)
 
     # Rotate: a session presented by the incoming cookie never survives a new login (AUTH-06).
     incoming = request.cookies.get(settings.session_cookie_name)
@@ -177,6 +207,7 @@ async def convert_demo(
     settings: Annotated[Settings, Depends(get_settings_dep)],
     clock: Annotated[Clock, Depends(get_clock)],
     service: Annotated[SessionService, Depends(get_session_service)],
+    revalidator: Annotated[AccountRevalidator | None, Depends(get_account_revalidator)],
 ) -> IdentityResponse:
     """Convert the current Demo identity to Registered after a successful credential link."""
     # Repeats: with the (revoked) Demo cookie a repeat is 401, with the new Registered cookie it is
@@ -189,6 +220,7 @@ async def convert_demo(
     if verified.uid != identity.firebase_uid:
         await deny(db, "uid_mismatch", unauthenticated(), user_id=identity.user_id)
     email = await _check_token_rules(db, verified)
+    await _check_firebase_account(db, revalidator, verified)
 
     user = await lock_user_by_uid(db, verified.uid)
     if user is None:  # Demo cleanup won the race: never resurrect

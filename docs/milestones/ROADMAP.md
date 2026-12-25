@@ -1,4 +1,4 @@
-# KnowServe roadmap, M0 to M6
+# KnowServe roadmap, M0 to M7
 
 Status: proposed on 2026-11-06 and updated on 2026-11-07 with the owner's roadmap decisions D1 to D5 and approved assumptions A1 to A8 (sections 9 and 10). It is a planning aid, not an approval of any milestone. Each milestone still gets its own plan, task board and user approval before work starts (WF-10, WF-13, WF-16), and this file does not change any requirement, contract or decision.
 
@@ -23,7 +23,8 @@ M1 delivered Firebase sign-in with opaque 24 h database sessions, CSRF and Origi
 | M3 Admin Upload and Ingestion | M2 schema and storage interface; M0 worker, outbox, QStash | Ingestion core and Admin API, after M2-01 merges | End to end "uploaded document shows in the library" needs M2 merged |
 | M4 RAG Chat and Citations | M3 chunks and embeddings; M1 quotas; M2 visibility rules | Frontend against mocks, retriever SQL against fixture chunks, evaluation seed, after M3-01 merges | Real retrieval over ingested documents needs M3 merged |
 | M5 Admin Lifecycle and Hardening | M3 ingestion; M4 for the chat halves of CHAT-13 and CHAT-15 | Delete cleanup and replace-version, after M3, in parallel with M4 when the work is independent (D3) | M5 merges after M4. Revocation during a live stream and citation history need M4 |
-| M6 Evaluation and Production hardening | M4 (baselines), M5 | Evaluation dataset and hardening tasks that do not touch chat, from the middle of M4 | Approved baseline and final thresholds need the M4 pipeline stable |
+| M6 Conversational Chat | M4 chat, M5 lifecycle | Evaluation set, auth items and small fixes, right after the plan is approved | The switch to the conversational design needs the M6 comparison (split decided 2026-12-16, OPEN-35) |
+| M7 Evaluation and Release | M6 (the final chat design) | Operations work that does not touch chat | The final held-out test run, thresholds and cost report need the M6 design in production |
 
 ```mermaid
 graph LR
@@ -36,11 +37,12 @@ graph LR
   M4pre --> M4
   M3 --> M5[M5 lifecycle]
   M4 --> M5chat[M5 chat revocation parts]
-  M4 --> M6[M6 evaluation + hardening]
+  M4 --> M6[M6 conversational chat]
   M5 --> M6
+  M6 --> M7[M7 evaluation + release]
 ```
 
-Recommended order: M2, then M3, then M4, then M5, then M6, with early work started only where the table and the rules below allow.
+Recommended order: M2, then M3, then M4, then M5, then M6, then M7, with early work started only where the table and the rules below allow.
 
 Where milestones may overlap, stated plainly (approved as a flexible principle, A1):
 1. Overlap follows dependencies, not the calendar. Each milestone plan names the stable contracts, the independent slices, the integration risks and the critical path, and starts early work only when it brings a real benefit. Parallel work is an opportunity, not a requirement.
@@ -48,7 +50,7 @@ Where milestones may overlap, stated plainly (approved as a flexible principle, 
 3. M3 and M4 may overlap on work that needs no real ingested data (frontend on mocks, retriever SQL on fixture chunks, evaluation seed). Real retrieval and the first usable demo wait for M3.
 4. M4 and M5 may run in parallel where interfaces are stable and the work is independent (D3). M5 lifecycle work (ING-20 cleanup, ADM-15 replace) touches ingestion and storage, not chat. M4 merges before M5, and any M5 acceptance criterion that depends on chat (the M5 parts of CHAT-13 and CHAT-15, the hardening part of SEC-09) waits for the relevant M4 functionality.
 5. M6 evaluation and operations work may start in the second half of M4, since EVAL-01, EVAL-06 and EVAL-10 already put a seed and deterministic checks in M4.
-6. Milestone PRs merge in the order M2, M3, M4, M5, M6. Nothing overlaps at the PR level.
+6. Milestone PRs merge in the order M2, M3, M4, M5, M6, M7. Nothing overlaps at the PR level.
 
 The cut lines above are planning aids (A1, A2). Each milestone's detailed plan is the authority (WF-16) and needs the owner's approval before work starts.
 
@@ -258,7 +260,19 @@ Security tests that start here: cleanup never deletes a revision that is still c
 
 Open decisions: M5-00 items only (Assumption). M5 owns lifecycle-specific hardening and M6 owns cross-system hardening (A5). Owner actions by hand: approve the migration; check R2 deletion permissions and a lifecycle rule if used. Risks: asynchronous deletion that leaves orphaned vectors; replace racing with chat retrieval; this milestone changes the delete semantic that M3 shipped in basic form.
 
-## 8. M6 Evaluation and Production hardening
+## 8. M6 Conversational Chat and M7 Evaluation and Release
+
+**Split by the Owner on 2026-12-16 (OPEN-35).** The milestone first planned here as "M6 Evaluation and Production hardening" became two:
+
+### 8.1 M6 Conversational Chat
+
+The model-driven chat with a server-side `search_documents` tool (M4 handoff, M6 item 16), the chat mode setting and staged rollout, a daily cost allowance per user, the new evaluation set (development, validation and a sealed test set), the AI judge and its calibration, the model comparison, the four auth items and two small Admin fixes. The plan is `M6/plan.md`; it is the authority for M6 (WF-16).
+
+### 8.2 M7 Evaluation and Release (renamed Evaluation and Operations, OPEN-38)
+
+Everything below, minus what moved to M6: the dataset work of M6-01 (now M6-02), judge calibration (now M6-07), the model comparison (OPEN-02, now M6-07) and Actions pinning (already done in `4ec502b`; M6-09 confirms it). What stays for M7: the final run on the held-out test set, approved thresholds (OPEN-08), final retrieval values (OPEN-03), LB-39, conflicting-source quality (old M6-06), operations (rollback exercise, restore attempt, alerts, cost report), the 20-user capacity check, the remaining M5 Low findings, the final independent review and release. The task ids in the table below keep their old M6 names until the M7 plan renumbers them. A draft outline is in `M7/plan.md`; it is not approved and is replaced by the detailed M7 plan when M7 starts.
+
+The original section, kept as written:
 
 Goal: quality and release readiness are measured and recorded, not assumed. Thresholds and the final retrieval settings are approved, and the production setup has rollback, backup limits and cost evidence written down.
 
@@ -293,6 +307,10 @@ Owner actions: approve thresholds and baseline; run the opt-in evaluation with p
 
 The scope of "Production hardening" in the title is an Assumption. WF-14 names the milestone but no spec lists its tasks, so this section collects the items the docs already tag M6 or leave open for the end.
 
+### 8.3 M8 UI and Release
+
+Added by the Owner on 2026-12-22 (OPEN-38). The release moves out of M7 into M8, after three additions the Owner requires before release: a UI enhancement designed in Figma, load testing, and more web security testing. M7 becomes Evaluation and Operations. Order inside M8: the UI work first, then load testing, web security testing and the whole-system security review on the final UI, then the release. Draft outline: `M8/plan.md`.
+
 ## 9. Approved decisions and assumptions (2026-11-07)
 
 Decisions
@@ -319,7 +337,7 @@ Assumptions A1 to A8, all approved
 | A8 | Production migration and Demo cleanup state stay unverified until evidence supports them | Section 3 |
 
 Items still unconfirmed:
-1. M6 scope. No spec lists the tasks of "Production hardening", so section 8 collects items the docs tag M6 or leave open for the end.
+1. M6 scope. No spec lists the tasks of "Production hardening", so section 8 collects items the docs tag M6 or leave open for the end. **Resolved 2026-12-16:** M6 and M7 split (OPEN-35), section 8.
 2. R2 range requests and large PDF streaming through the Pages proxy are unverified until M2-03.
 3. The cause of the Demo cleanup rejection (section 3) is unknown.
 

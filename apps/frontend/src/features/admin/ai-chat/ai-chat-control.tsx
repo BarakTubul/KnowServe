@@ -14,6 +14,7 @@ import {
   type AiChatState,
 } from './ai-chat-api';
 import { aiChatCatalog } from './ai-chat-messages';
+import { AiChatModeControl } from './ai-chat-mode';
 
 /**
  * Admin AI Chat state control (FE-ADM-14, ADM-19): the current state, the emergency override, one control
@@ -139,6 +140,7 @@ function AiChatPanel() {
           {saved === 'restricted' ? text.savedRestrictive : text.saved}
         </Alert>
       )}
+      {setting.data && <AiChatModeControl setting={setting.data} queryKey={key} />}
       {pending && current && (
         <ModalDialog
           title={text.confirmTitle}

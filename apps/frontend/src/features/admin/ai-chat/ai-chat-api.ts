@@ -24,3 +24,23 @@ export function setAiChatSetting(
 ): Promise<AiChatSetting> {
   return call<AiChatSetting>(() => client.PUT('/v1/admin/ai-chat', { body: { state } }));
 }
+
+export type AiChatMode = AiChatSetting['mode'];
+
+/** How chat answers (M6, CHAT-20): from the tested pipeline to the conversational design for everyone. */
+export const AI_CHAT_MODES: readonly AiChatMode[] = [
+  'pipeline',
+  'conversational_admins',
+  'conversational_all',
+];
+
+/**
+ * `PUT /v1/admin/ai-chat` with the mode only (M6-AC13): the state is left as it is. Idempotent; the
+ * server audits it as `admin.ai_chat_mode.set`, and it applies from the next message.
+ */
+export function setAiChatMode(
+  mode: AiChatMode,
+  client: ApiClient = createApiClient(),
+): Promise<AiChatSetting> {
+  return call<AiChatSetting>(() => client.PUT('/v1/admin/ai-chat', { body: { mode } }));
+}

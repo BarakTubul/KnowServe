@@ -87,9 +87,15 @@ async def test_m4_schema_columns_match_the_models(engine: AsyncEngine) -> None:
 async def test_m4_ac26_migration_seeds_the_ai_chat_state_as_disabled(engine: AsyncEngine) -> None:
     async with engine.connect() as conn:
         rows = (
-            await conn.execute(text("SELECT key, value, updated_by FROM operational_settings"))
+            await conn.execute(
+                text("SELECT key, value, updated_by FROM operational_settings ORDER BY key")
+            )
         ).all()
-    assert [tuple(r) for r in rows] == [("ai_chat_state", "disabled", None)]
+    # Since M6 migration 0008 also seeds the chat mode (``test_m6_contracts.py``).
+    assert [tuple(r) for r in rows] == [
+        ("ai_chat_mode", "pipeline", None),
+        ("ai_chat_state", "disabled", None),
+    ]
 
 
 async def test_m4_ac26_the_state_column_accepts_only_the_three_states(

@@ -49,6 +49,16 @@ export interface ChatCatalog {
   sourceUnavailable: string;
   sourceEarlierVersion: (title: string) => string;
   remaining: (remaining: number, limit: number) => string;
+  /** Conversational design (M6-AC12): the accessible name of the allowance meter. */
+  allowanceLabel: string;
+  allowanceLeft: (percent: number) => string;
+  messagesLeft: (count: number) => string;
+  /** A refusal that came with a Retry-After value in seconds. */
+  retryIn: (seconds: number) => string;
+  /** The conversational limits reset at the start of the next UTC day; `time` is local. */
+  availableAgainAt: (time: string) => string;
+  /** After a daily-limit refusal that came without a retry time. */
+  retryTomorrow: string;
   unavailableTitle: string;
   unavailable: Record<ChatStatusReason, string>;
   errors: Record<string, string> & { generic: string };
@@ -96,6 +106,19 @@ const en: ChatCatalog = {
   sourceUnavailable: 'Source no longer available',
   sourceEarlierVersion: (title) => `${title} (from an earlier version)`,
   remaining: (remaining, limit) => `${remaining} of ${limit} questions left today`,
+  allowanceLabel: "Today's chat allowance",
+  allowanceLeft: (percent) => `${percent}% of today's chat allowance left`,
+  messagesLeft: (count) => (count === 1 ? '1 message left today' : `${count} messages left today`),
+  retryIn: (seconds) => {
+    if (seconds < 60) return `Try again in ${Math.max(seconds, 1)} seconds.`;
+    const minutes = Math.ceil(seconds / 60);
+    if (minutes < 60)
+      return minutes === 1 ? 'Try again in 1 minute.' : `Try again in ${minutes} minutes.`;
+    const hours = Math.ceil(minutes / 60);
+    return hours === 1 ? 'Try again in 1 hour.' : `Try again in ${hours} hours.`;
+  },
+  availableAgainAt: (time) => `You can chat again from ${time}.`,
+  retryTomorrow: 'Please try again tomorrow.',
   unavailableTitle: 'Chat is not available right now',
   unavailable: {
     ok: '',
@@ -111,6 +134,10 @@ const en: ChatCatalog = {
       'You have used all your questions for today. Please try again tomorrow. Your documents and earlier conversations stay available.',
     budget:
       'AI chat has reached its daily budget. Please try again tomorrow. Your documents and earlier conversations stay available.',
+    user_allowance:
+      'You have used your chat allowance for today. Please try again tomorrow. Your documents and earlier conversations stay available.',
+    message_cap:
+      'You have sent the most messages allowed for today. Please try again tomorrow. Your documents and earlier conversations stay available.',
   },
   errors: {
     generic: 'Something went wrong. Please try again.',
@@ -122,7 +149,7 @@ const en: ChatCatalog = {
     CHAT_BUSY: 'Another answer is still being written. Wait for it to finish, then ask again.',
     CONVERSATION_NOT_FOUND: 'This conversation was not found. It may have been deleted.',
     AI_UNAVAILABLE: 'AI chat is not available right now. You can still browse your documents.',
-    QUOTA_EXCEEDED: 'The daily question limit has been reached. Please try again tomorrow.',
+    QUOTA_EXCEEDED: 'The daily chat limit has been reached.',
     DEPENDENCY_UNAVAILABLE: 'The service is temporarily unavailable. Please try again soon.',
     GENERATION_FAILED: 'The answer could not be completed. Please ask again.',
     ANSWER_TIMEOUT: 'The answer took too long. Please ask again.',
@@ -176,6 +203,19 @@ const he: ChatCatalog = {
   sourceUnavailable: 'המקור כבר אינו זמין',
   sourceEarlierVersion: (title) => `${title} (מגרסה קודמת)`,
   remaining: (remaining, limit) => `נותרו ${remaining} מתוך ${limit} שאלות להיום`,
+  allowanceLabel: 'מכסת הצ׳אט של היום',
+  allowanceLeft: (percent) => `נותרו ${percent}% ממכסת הצ׳אט של היום`,
+  messagesLeft: (count) => (count === 1 ? 'נותרה הודעה אחת להיום' : `נותרו ${count} הודעות להיום`),
+  retryIn: (seconds) => {
+    if (seconds < 60) return `אפשר לנסות שוב בעוד ${Math.max(seconds, 1)} שניות.`;
+    const minutes = Math.ceil(seconds / 60);
+    if (minutes < 60)
+      return minutes === 1 ? 'אפשר לנסות שוב בעוד דקה.' : `אפשר לנסות שוב בעוד ${minutes} דקות.`;
+    const hours = Math.ceil(minutes / 60);
+    return hours === 1 ? 'אפשר לנסות שוב בעוד שעה.' : `אפשר לנסות שוב בעוד ${hours} שעות.`;
+  },
+  availableAgainAt: (time) => `אפשר לחזור לצ׳אט החל מ־${time}.`,
+  retryTomorrow: 'אפשר לנסות שוב מחר.',
   unavailableTitle: 'הצ׳אט אינו זמין כרגע',
   unavailable: {
     ok: '',
@@ -190,6 +230,10 @@ const he: ChatCatalog = {
     user_quota:
       'השתמשתם בכל השאלות של היום. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
     budget: 'הצ׳אט הגיע לתקציב היומי. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
+    user_allowance:
+      'ניצלתם את מכסת הצ׳אט של היום. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
+    message_cap:
+      'שלחתם את מספר ההודעות המרבי להיום. אפשר לנסות שוב מחר. המסמכים והשיחות הקודמות נשארים זמינים.',
   },
   errors: {
     generic: 'משהו השתבש. כדאי לנסות שוב.',
@@ -201,7 +245,7 @@ const he: ChatCatalog = {
     CHAT_BUSY: 'תשובה אחרת עדיין נכתבת. אפשר להמתין שתסתיים ואז לשאול שוב.',
     CONVERSATION_NOT_FOUND: 'השיחה לא נמצאה. ייתכן שהיא נמחקה.',
     AI_UNAVAILABLE: 'הצ׳אט עם הבינה המלאכותית אינו זמין כרגע. עדיין אפשר לעיין במסמכים.',
-    QUOTA_EXCEEDED: 'הגעתם למגבלת השאלות היומית. אפשר לנסות שוב מחר.',
+    QUOTA_EXCEEDED: 'הגעתם למגבלת הצ׳אט היומית.',
     DEPENDENCY_UNAVAILABLE: 'השירות אינו זמין כרגע. אפשר לנסות שוב בעוד זמן קצר.',
     GENERATION_FAILED: 'לא הצלחנו להשלים את התשובה. אפשר לשאול שוב.',
     ANSWER_TIMEOUT: 'התשובה לקחה יותר מדי זמן. אפשר לשאול שוב.',
@@ -235,4 +279,34 @@ export function chatErrorMessage(error: unknown, catalog: ChatCatalog = en): str
     return chatErrorText(code, catalog);
   }
   return catalog.errors.generic;
+}
+
+/**
+ * The failure text of an answer: the catalog text for its code, then the retry time when the refusal
+ * carried a Retry-After value (M6-AC11, M6-AC12). A daily-limit refusal without one says "tomorrow".
+ */
+export function failureText(
+  code: string,
+  retryAfterSeconds: number | null,
+  catalog: ChatCatalog = en,
+): string {
+  const base = chatErrorText(code, catalog);
+  if (retryAfterSeconds !== null) return `${base} ${catalog.retryIn(retryAfterSeconds)}`;
+  if (code === 'QUOTA_EXCEEDED') return `${base} ${catalog.retryTomorrow}`;
+  return base;
+}
+
+/**
+ * The start of the next UTC day, when the conversational allowance and message cap reset (M6 decision
+ * 9: per user and UTC day), as a local time in the reader's language.
+ */
+export function allowanceResetTime(language: string, now: Date = new Date()): string {
+  const reset = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0),
+  );
+  return new Intl.DateTimeFormat(language === 'he' ? 'he-IL' : 'en-GB', {
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(reset);
 }

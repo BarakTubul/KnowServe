@@ -20,17 +20,41 @@ from typing import Literal, Protocol
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .chat_contract import GateDecision, MessageRole, MessageStatus, UsageOutcome
-from .identity import Identity
+from .identity import Identity, IdentityKind
 
 # --- Chat model (CHAT-12, CHAT-16, MON-02; ADR 0013) ---------------------------------------------
 
-PromptRole = Literal["system", "user", "assistant"]
+PromptRole = Literal["system", "user", "assistant", "tool"]
+
+
+@dataclass(frozen=True)
+class ToolCallRequest:
+    """One tool call the model asked for (M6). ``arguments`` is the raw JSON text; the server parses
+    it with ``chat_contract.parse_search_query`` and never trusts anything but the query."""
+
+    call_id: str
+    name: str
+    arguments: str
 
 
 @dataclass(frozen=True)
 class PromptMessage:
+    """``tool_calls`` is set only on an assistant message that asked for tools; ``tool_call_id``
+    only on a ``tool`` message carrying that call's result (M6 conversational design)."""
+
     role: PromptRole
     content: str
+    tool_calls: tuple[ToolCallRequest, ...] = ()
+    tool_call_id: str | None = None
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool offered to the model. M6 offers exactly one: ``search_documents``."""
+
+    name: str
+    description: str
+    parameters: dict[str, object]
 
 
 @dataclass(frozen=True)
@@ -54,7 +78,15 @@ class ChatUsage:
     cost_micro_usd: int | None = None
 
 
-ChatStreamItem = ChatDelta | ChatUsage
+@dataclass(frozen=True)
+class ChatToolCalls:
+    """The model ended its turn asking for tools instead of answering (M6). Emitted at most once,
+    before the final ``ChatUsage``; no ``ChatDelta`` follows it in the same stream."""
+
+    calls: tuple[ToolCallRequest, ...]
+
+
+ChatStreamItem = ChatDelta | ChatToolCalls | ChatUsage
 
 
 class ChatModelError(Exception):
@@ -67,8 +99,9 @@ class ChatModelError(Exception):
 
 
 class ChatModel(Protocol):
-    """One streamed completion. No tools, no function calling, no user-chosen model (CHAT-09,
-    CHAT-16).
+    """One streamed completion. No user-chosen model (CHAT-09, CHAT-16). The pipeline passes no
+    tools. The conversational design (M6) passes the one ``search_documents`` tool; the model may
+    then end with ``ChatToolCalls`` instead of text.
 
     ``stream`` yields ``ChatDelta`` items and at most one final ``ChatUsage``. It is cancellable:
     cancelling the consuming task, or closing the iterator, stops the upstream request (CHAT-12).
@@ -76,7 +109,11 @@ class ChatModel(Protocol):
     """
 
     def stream(
-        self, messages: Sequence[PromptMessage], *, max_tokens: int
+        self,
+        messages: Sequence[PromptMessage],
+        *,
+        max_tokens: int,
+        tools: Sequence[ToolSpec] = (),
     ) -> AsyncIterator[ChatStreamItem]: ...
 
 
@@ -180,8 +217,11 @@ class ChatStore(Protocol):
         content: str,
         failure_code: str | None,
         citations: Sequence[StoredCitation],
+        context: Sequence[tuple[uuid.UUID, uuid.UUID]] | None = None,
     ) -> None:
-        """The shielded final save (F15). It must survive cancellation of the request task."""
+        """The shielded final save (F15). It must survive cancellation of the request task.
+        ``context`` (conversational answers only, 0009) is every (document, revision) pair in
+        front of the model; ``None`` leaves the columns NULL."""
         ...
 
 
@@ -239,6 +279,68 @@ class AiBudgetService(Protocol):
         """Give back one counted question and the whole reservation. Called only for a failure
         before the first token (CHAT-19). After the first token nothing is refunded."""
         ...
+
+
+# --- Daily cost allowance (M6 decision 9, AUTH-36 revised) ----------------------------------------
+
+AllowanceReason = Literal["ok", "message_cap", "user_allowance", "budget"]
+
+
+@dataclass(frozen=True)
+class AllowanceDecision:
+    allowed: bool
+    reason: AllowanceReason
+    reserved_micro_usd: int
+    # Seconds until the next UTC day, for the 429 retry hint.
+    retry_after_seconds: int
+
+
+@dataclass(frozen=True)
+class AllowanceSnapshot:
+    """Read only, for ``GET /v1/chat/status``. ``percent_left`` is rounded down, 0 to 100."""
+
+    percent_left: int
+    messages_left: int
+
+
+class CostAllowanceService(Protocol):
+    """The per-user side of CHAT-19 in the conversational design (M6-04 implements it).
+
+    Counters live in ``usage_counters`` with the metrics ``ai_message`` and ``ai_cost_micro_usd``,
+    per user and UTC day. ``reserve_call`` takes the worst case of one model call from the user's
+    allowance and the global ceiling in one transaction, or refuses without taking anything; two
+    concurrent messages cannot both pass the last of an allowance (M6-AC11)."""
+
+    async def admit_message(
+        self, session: AsyncSession, *, user_id: uuid.UUID, kind: IdentityKind
+    ) -> AllowanceDecision:
+        """Count one message toward the daily cap, or refuse with ``message_cap``. Reserves no
+        money (``reserved_micro_usd`` is 0)."""
+        ...
+
+    async def reserve_call(
+        self,
+        session: AsyncSession,
+        *,
+        user_id: uuid.UUID,
+        kind: IdentityKind,
+        worst_case_micro_usd: int,
+    ) -> AllowanceDecision: ...
+
+    async def settle_call(
+        self,
+        session: AsyncSession,
+        *,
+        user_id: uuid.UUID,
+        reserved_micro_usd: int,
+        actual_micro_usd: int,
+    ) -> None:
+        """Swap one reservation for the real cost, on the user's counter and the global total."""
+        ...
+
+    async def snapshot(
+        self, session: AsyncSession, *, user_id: uuid.UUID, kind: IdentityKind
+    ) -> AllowanceSnapshot: ...
 
 
 # --- Stream admission (correction A, M4-AC36, ADR 0015) ------------------------------------------

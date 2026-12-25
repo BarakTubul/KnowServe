@@ -7,3 +7,13 @@ b7edb6539432db67675eca948e61c234a4ffc078:apps/api/tests/test_m4_stream.py:generi
 130ea4e6d103a96cd43b6144aff1097f0dfa4e6d:tests/eval/layer_b/corpus/manifest.json:generic-api-key:99
 # The first version of this file quoted one of those ids in a comment.
 b91ad8d0ab0d88e4a76652747c59e3264a226b54:.gitleaksignore:generic-api-key:5
+# M6 layer C: six corpus document ids, one PDF SHA-256 and two made-up test keys (checked 2026-12-23).
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/layer_c/corpus/manifest.json:generic-api-key:196
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/layer_c/corpus/manifest.json:generic-api-key:218
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/layer_c/corpus/manifest.json:generic-api-key:357
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/layer_c/corpus/manifest.json:generic-api-key:378
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/layer_c/corpus/manifest.json:generic-api-key:445
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/layer_c/corpus/manifest.json:generic-api-key:502
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/layer_c/layer_c_manifest.json:generic-api-key:11
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/test_m6_eval_layer_c_runner.py:generic-api-key:32
+f0ea4ff4d99dfbc28d51e99212c48faf54bdbf52:tests/eval/test_m6_eval_layer_c_tooling.py:generic-api-key:31

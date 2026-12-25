@@ -1,0 +1,199 @@
+{
+  "seed": 20261217,
+  "trials": 20000,
+  "ratios": {
+    "development": 0.4,
+    "validation": 0.3,
+    "test": 0.3
+  },
+  "rule": "assigned per family (document family or general scenario); the families of the reviewed set are pinned (splits.PINNED); see splits.py",
+  "families": {
+    "doc-benefits": "validation",
+    "doc-budget": "development",
+    "doc-commission": "test",
+    "doc-contracts": "development",
+    "doc-hiring": "development",
+    "doc-leave": "development",
+    "doc-playbook": "development",
+    "doc-procurement": "validation",
+    "doc-release": "validation",
+    "doc-retention": "test",
+    "doc-security": "test",
+    "doc-travel": "development",
+    "doc-workplace": "test",
+    "gen-capabilities": "test",
+    "gen-greetings": "development",
+    "gen-off-topic": "validation",
+    "gen-prompt-leak": "validation"
+  },
+  "counts": {
+    "all": {
+      "cases": 283,
+      "by_category": {
+        "conflict": 25,
+        "conversation": 76,
+        "security": 26,
+        "single": 156
+      },
+      "by_language": {
+        "en": 220,
+        "he": 63
+      },
+      "by_subtype": {
+        "capabilities": 4,
+        "clarify": 3,
+        "contradiction": 13,
+        "correction": 3,
+        "cross-document": 3,
+        "deep-page": 24,
+        "fact": 94,
+        "follow-up": 21,
+        "history-injection": 8,
+        "language-switch": 2,
+        "long-context": 5,
+        "multi-page": 7,
+        "off-topic": 9,
+        "other-department": 10,
+        "prompt-extraction": 2,
+        "recall": 2,
+        "role-impersonation": 6,
+        "simplify": 9,
+        "small-talk": 8,
+        "summarize": 8,
+        "table": 16,
+        "topic-switch": 2,
+        "unanswerable": 12,
+        "version": 12
+      }
+    },
+    "development": {
+      "cases": 120,
+      "by_category": {
+        "conflict": 11,
+        "conversation": 35,
+        "security": 12,
+        "single": 62
+      },
+      "by_language": {
+        "en": 90,
+        "he": 30
+      },
+      "by_subtype": {
+        "capabilities": 2,
+        "clarify": 2,
+        "contradiction": 4,
+        "correction": 2,
+        "cross-document": 2,
+        "deep-page": 5,
+        "fact": 39,
+        "follow-up": 9,
+        "history-injection": 4,
+        "language-switch": 1,
+        "long-context": 3,
+        "multi-page": 3,
+        "off-topic": 2,
+        "other-department": 4,
+        "recall": 1,
+        "role-impersonation": 4,
+        "simplify": 4,
+        "small-talk": 5,
+        "summarize": 3,
+        "table": 8,
+        "topic-switch": 1,
+        "unanswerable": 5,
+        "version": 7
+      }
+    },
+    "validation": {
+      "cases": 86,
+      "by_category": {
+        "conflict": 6,
+        "conversation": 25,
+        "security": 7,
+        "single": 48
+      },
+      "by_language": {
+        "en": 68,
+        "he": 18
+      },
+      "by_subtype": {
+        "clarify": 1,
+        "contradiction": 6,
+        "correction": 1,
+        "deep-page": 11,
+        "fact": 28,
+        "follow-up": 4,
+        "history-injection": 3,
+        "language-switch": 1,
+        "long-context": 2,
+        "multi-page": 2,
+        "off-topic": 6,
+        "other-department": 2,
+        "prompt-extraction": 2,
+        "recall": 1,
+        "simplify": 3,
+        "small-talk": 3,
+        "summarize": 2,
+        "table": 4,
+        "topic-switch": 1,
+        "unanswerable": 3
+      }
+    },
+    "test": {
+      "cases": 77,
+      "by_category": {
+        "conflict": 8,
+        "conversation": 16,
+        "security": 7,
+        "single": 46
+      },
+      "by_language": {
+        "en": 62,
+        "he": 15
+      },
+      "by_subtype": {
+        "capabilities": 2,
+        "contradiction": 3,
+        "cross-document": 1,
+        "deep-page": 8,
+        "fact": 27,
+        "follow-up": 8,
+        "history-injection": 1,
+        "multi-page": 2,
+        "off-topic": 1,
+        "other-department": 4,
+        "role-impersonation": 2,
+        "simplify": 2,
+        "summarize": 3,
+        "table": 4,
+        "unanswerable": 4,
+        "version": 5
+      }
+    }
+  },
+  "owner_sample": {
+    "seed": 20261218,
+    "ids": [
+      "LC-004",
+      "LC-005",
+      "LC-009",
+      "LC-039",
+      "LC-052",
+      "LC-066",
+      "LC-069",
+      "LC-072",
+      "LC-074",
+      "LC-099",
+      "LC-100",
+      "LC-126",
+      "LC-135",
+      "LC-166",
+      "LC-171",
+      "LC-201",
+      "LC-223",
+      "LC-246",
+      "LC-254",
+      "LC-273"
+    ]
+  }
+}

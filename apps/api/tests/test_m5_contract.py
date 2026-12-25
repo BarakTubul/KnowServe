@@ -32,7 +32,8 @@ async def test_m5_01_the_deleted_list_is_not_read_as_a_document_id(
     response = await _call(client, "GET", "/v1/admin/documents/deleted", session=admin)
     # The deleted-list route answered, not GET /documents/{id} with a malformed id.
     assert response.status_code == 200, response.text
-    assert response.json() == {"items": []}
+    # M6-AC21 added the cursor fields.
+    assert response.json() == {"items": [], "next_cursor": None, "has_more": False}
 
 
 @pytest.mark.parametrize("body", [{}, {"revision_id": "nope"}, {"revision_id": DOC, "extra": 1}])

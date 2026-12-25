@@ -74,13 +74,21 @@ export function deleteAdminDocument(
   );
 }
 
-/** `GET /v1/admin/documents/deleted` (M5-03): soft-deleted documents still inside the grace period. */
+/** The server's maximum page for "Recently deleted"; further pages follow `next_cursor` (M6-AC21). */
+export const DELETED_PAGE_SIZE = 100;
+
+/**
+ * `GET /v1/admin/documents/deleted` (M5-03): soft-deleted documents still inside the grace period,
+ * one cursor page (M6-AC21). `cursor` is the previous page's `next_cursor`, or null for the first.
+ */
 export function listDeletedDocuments(
+  cursor: string | null = null,
   client: ApiClient = createApiClient(),
 ): Promise<DeletedDocumentList> {
-  // The server's maximum page; more than 100 documents deleted within 7 days is not expected.
   return call<DeletedDocumentList>(() =>
-    client.GET('/v1/admin/documents/deleted', { params: { query: { limit: 100 } } }),
+    client.GET('/v1/admin/documents/deleted', {
+      params: { query: { limit: DELETED_PAGE_SIZE, cursor } },
+    }),
   );
 }
 

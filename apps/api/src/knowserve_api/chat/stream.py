@@ -26,17 +26,19 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from knowserve_core import allowance as allowance_module
 from knowserve_core.ai_budget import (
     PostgresAiBudget,
     estimate_cost_micro_usd,
     worst_case_micro_usd,
 )
-from knowserve_core.ai_settings import PostgresAiGate
+from knowserve_core.ai_settings import PostgresAiGate, read_ai_chat_mode
 from knowserve_core.chat_contract import (
     SSE_KEEPALIVE,
     DeltaEvent,
     DoneCitation,
     DoneEvent,
+    EffectiveChatMode,
     ErrorEvent,
     GeneratingEvent,
     MessageStatus,
@@ -46,9 +48,11 @@ from knowserve_core.chat_contract import (
     ai_unavailable,
     chat_busy,
     conversation_not_found,
+    effective_chat_mode,
     format_sse_event,
 )
 from knowserve_core.chat_interfaces import (
+    AllowanceDecision,
     ChatDelta,
     ChatModel,
     ChatUsage,
@@ -64,6 +68,7 @@ from knowserve_core.quotas_pg import PostgresQuotaService
 from knowserve_core.retrieval import PostgresRetriever
 from knowserve_core.settings import Settings
 from knowserve_core.stream_admission import PostgresStreamAdmission
+from knowserve_core.web import AppError
 
 from .citations import validate_answer
 from .embedder import QueryEmbedder
@@ -148,7 +153,13 @@ async def load_history(
         return []
     rows = (
         await session.execute(
-            select(ChatMessage.id, ChatMessage.role, ChatMessage.content)
+            select(
+                ChatMessage.id,
+                ChatMessage.role,
+                ChatMessage.content,
+                ChatMessage.context_document_ids,
+                ChatMessage.context_revision_ids,
+            )
             .where(ChatMessage.conversation_id == conversation_id, ChatMessage.status == "done")
             .order_by(ChatMessage.seq.desc())
             .limit(limit)
@@ -174,8 +185,10 @@ async def load_history(
             content=content,
             cited_document_ids=tuple(cited.get(mid, ())),
             cited_revision_ids=tuple(cited_revisions.get(mid, ())),
+            context_document_ids=None if ctx_docs is None else tuple(ctx_docs),
+            context_revision_ids=None if ctx_revs is None else tuple(ctx_revs),
         )
-        for mid, role, content in rows
+        for mid, role, content, ctx_docs, ctx_revs in rows
     ]
 
 
@@ -191,7 +204,11 @@ class Admitted:
     message_id: uuid.UUID
     lease_id: uuid.UUID
     started: float  # monotonic, taken right after admission returned (ADR 0015)
+    # The pipeline: the one reservation of the answer. The conversational design: the reservation
+    # of its first model call, taken through the allowance service (M6-AC09).
     reserved_micro_usd: int
+    # Which design answers this message, read once in ``admit`` (M6-AC01, M6-AC02).
+    mode: EffectiveChatMode = "pipeline"
 
 
 @dataclass
@@ -200,6 +217,9 @@ class ChatRuntime:
 
     model: ChatModel
     embedder: QueryEmbedder
+    # The conversational chat's own model client, with its own reasoning effort. ``None`` uses
+    # ``model`` (tests and the evaluation, which run one design per process).
+    conversational_model: ChatModel | None = None
 
 
 async def admit(
@@ -216,6 +236,9 @@ async def admit(
     message writes. Raises the normal JSON error on any refusal and leaves nothing behind."""
     assert identity.active_department_id is not None
     department_id = identity.active_department_id
+    # The mode is read once per message (M6-AC01): an answer already running keeps its design.
+    # Anything unreadable is ``pipeline`` (OPEN-36 point 3).
+    mode = effective_chat_mode((await read_ai_chat_mode(session)).mode, identity_kind=identity.kind)
     history: list[HistoryMessage] = []
     if conversation_id is not None:
         history = await load_history(
@@ -223,7 +246,11 @@ async def admit(
             conversation_id=conversation_id,
             user_id=identity.user_id,
             department_id=department_id,
-            limit=settings.chat_history_messages,
+            limit=(
+                settings.chat_conversational_history_messages
+                if mode == "conversational"
+                else settings.chat_history_messages
+            ),
         )
     decision = await PostgresAiGate(settings).check(session, identity)
     if not decision.allowed:
@@ -241,6 +268,20 @@ async def admit(
     if result.lease_id is None:
         raise chat_busy()
     lease_id = result.lease_id
+    if mode == "conversational":
+        return await _admit_conversational(
+            session=session,
+            settings=settings,
+            clock=clock,
+            store=store,
+            identity=identity,
+            question=question,
+            conversation_id=conversation_id,
+            history=history,
+            admission=admission,
+            lease_id=lease_id,
+            started=started,
+        )
 
     quota_spent = False
     reserved = 0
@@ -287,6 +328,120 @@ async def admit(
         started=started,
         reserved_micro_usd=reserved,
     )
+
+
+def conversational_worst_case_micro_usd(settings: Settings) -> int:
+    """The worst case of one model call of the conversational design (OPEN-36 point 2): the
+    configured input bound plus the output cap, priced like the pipeline's reservation."""
+    return estimate_cost_micro_usd(
+        settings,
+        tokens_in=settings.chat_conversational_worst_case_input_tokens,
+        tokens_out=settings.chat_max_output_tokens,
+    )
+
+
+def allowance_error(decision: AllowanceDecision) -> AppError | None:
+    """A refused allowance decision as the client-visible error (M6-AC09, M6-AC11): the message
+    cap and the user's allowance are 429 ``QUOTA_EXCEEDED`` with the retry time, the global
+    ceiling is 503 ``AI_UNAVAILABLE`` as in the pipeline."""
+    if decision.allowed:
+        return None
+    if decision.reason in ("message_cap", "user_allowance"):
+        retry = max(1, decision.retry_after_seconds)
+        what = "message limit" if decision.reason == "message_cap" else "usage allowance"
+        return AppError(
+            429,
+            "QUOTA_EXCEEDED",
+            f"Daily {what} reached. Try again in {retry} seconds.",
+            headers={"Retry-After": str(retry)},
+        )
+    return ai_unavailable()
+
+
+async def _admit_conversational(
+    *,
+    session: AsyncSession,
+    settings: Settings,
+    clock: Clock,
+    store: PostgresChatStore,
+    identity: Identity,
+    question: str,
+    conversation_id: uuid.UUID | None,
+    history: list[HistoryMessage],
+    admission: PostgresStreamAdmission,
+    lease_id: uuid.UUID,
+    started: float,
+) -> Admitted:
+    """The conversational admission (OPEN-36 points 1 and 2): the message cap instead of the
+    question quota, then the reservation of the first model call against the user's allowance and
+    the global ceiling. A refusal raises the normal JSON error before the stream opens."""
+    assert identity.active_department_id is not None
+    allowance = allowance_module.get_cost_allowance_service(settings, clock)
+    reserved = 0
+    try:
+        admitted = await allowance.admit_message(
+            session, user_id=identity.user_id, kind=identity.kind
+        )
+        refusal = allowance_error(admitted)
+        if refusal is not None:
+            raise refusal
+        reservation = await allowance.reserve_call(
+            session,
+            user_id=identity.user_id,
+            kind=identity.kind,
+            worst_case_micro_usd=conversational_worst_case_micro_usd(settings),
+        )
+        refusal = allowance_error(reservation)
+        if refusal is not None:
+            raise refusal
+        reserved = reservation.reserved_micro_usd
+        created_conversation, message_id = await store.create_exchange(
+            session,
+            user_id=identity.user_id,
+            department_id=identity.active_department_id,
+            conversation_id=conversation_id,
+            question=question,
+            model=settings.chat_model,
+        )
+    except BaseException:
+        # Nothing was streamed: give the reservation back and free the slot. The message counted
+        # toward the daily cap stays counted (the interface has no refund for it).
+        with contextlib.suppress(Exception):
+            await asyncio.shield(
+                _undo_conversational_admission(
+                    session, allowance, admission, identity, lease_id, reserved
+                )
+            )
+        raise
+    return Admitted(
+        identity=identity,
+        department_id=identity.active_department_id,
+        question=question,
+        history=history,
+        conversation_id=created_conversation,
+        message_id=message_id,
+        lease_id=lease_id,
+        started=started,
+        reserved_micro_usd=reserved,
+        mode="conversational",
+    )
+
+
+async def _undo_conversational_admission(
+    session: AsyncSession,
+    allowance: Any,
+    admission: PostgresStreamAdmission,
+    identity: Identity,
+    lease_id: uuid.UUID,
+    reserved: int,
+) -> None:
+    try:
+        if reserved:
+            await allowance.settle_call(
+                session, user_id=identity.user_id, reserved_micro_usd=reserved, actual_micro_usd=0
+            )
+    finally:
+        await admission.release(session, lease_id=lease_id)
 
 
 async def _undo_admission(
@@ -485,7 +640,41 @@ async def _pump(iterator: AsyncIterator[Any], queue: asyncio.Queue[Any]) -> None
                 await aclose()
 
 
-async def run_stream(
+def run_stream(
+    admitted: Admitted,
+    *,
+    settings: Settings,
+    clock: Clock,
+    factory: async_sessionmaker[AsyncSession],
+    store: PostgresChatStore,
+    runtime: ChatRuntime,
+    now: Callable[[], float] = time.monotonic,
+) -> AsyncGenerator[str, None]:
+    """The event generator of the design ``admit`` chose for this message (M6-AC02)."""
+    if admitted.mode == "conversational":
+        from .conversational import run_conversational_stream
+
+        return run_conversational_stream(
+            admitted,
+            settings=settings,
+            clock=clock,
+            factory=factory,
+            store=store,
+            runtime=runtime,
+            now=now,
+        )
+    return _run_pipeline_stream(
+        admitted,
+        settings=settings,
+        clock=clock,
+        factory=factory,
+        store=store,
+        runtime=runtime,
+        now=now,
+    )
+
+
+async def _run_pipeline_stream(
     admitted: Admitted,
     *,
     settings: Settings,
@@ -556,7 +745,7 @@ async def run_stream(
             return
 
         # --- prompt and generation (step 9) ----------------------------------------------------
-        cited_ids = {d for m in a.history for d in m.cited_document_ids}
+        cited_ids = {d for m in a.history for d in m.lineage_document_ids}
         async with factory() as session:
             current_for_history = await visible_current_revisions(
                 session, a.department_id, cited_ids

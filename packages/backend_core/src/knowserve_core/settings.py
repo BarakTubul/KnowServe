@@ -162,7 +162,9 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # ADR 0013. Changing the model is a material change under the benchmark policy (TEST-19).
     chat_model: str = "openai/gpt-6-luna"
-    chat_reasoning_effort: str = Field(default="none", min_length=1)
+    chat_reasoning_effort: str = Field(default="none", min_length=1)  # the pipeline
+    # The conversational chat only, so changing it never changes the pipeline or a rollback to it.
+    chat_conversational_reasoning_effort: str = Field(default="none", min_length=1)
     chat_max_output_tokens: int = Field(default=700, ge=1)
     # The question limit is also fixed in the request schema; this value may only lower it.
     chat_max_question_chars: int = Field(default=2000, ge=1, le=2000)
@@ -178,6 +180,23 @@ class Settings(BaseSettings):
     # limit is an initial value, not a verified capacity. A lease lasts the stream cap plus grace.
     chat_max_in_flight_global: int = Field(default=20, ge=1)
     chat_lease_grace_seconds: int = Field(default=30, ge=0)
+
+    # M6 conversational chat (docs/milestones/M6/plan.md, decisions 2, 9 and 10). Used only when
+    # the chat mode gives the caller the conversational design; the pipeline keeps the M4 values.
+    chat_conversational_history_messages: int = Field(default=10, ge=0)
+    chat_max_searches_per_answer: int = Field(default=2, ge=0, le=5)
+    # Input size assumed when money is held before each model call of the tool loop (M6-AC09).
+    # A cost-reservation estimate only: it does not count, cap or truncate the model's input, and
+    # the real cost is settled after the call. Provisional, not a verified worst case: a
+    # pessimistic Hebrew estimate is about 29,781 tokens (OPEN-40).
+    chat_conversational_worst_case_input_tokens: int = Field(default=18000, ge=1)
+    # Daily cost allowance per user by role, in USD (decision 9, AUTH-36 revised). Example values,
+    # set from measured costs in M6-07. The global ceiling ai_daily_budget_usd still applies.
+    allowance_demo_daily_usd: float = Field(default=0.01, ge=0)
+    allowance_registered_daily_usd: float = Field(default=0.05, ge=0)
+    allowance_admin_daily_usd: float = Field(default=0.10, ge=0)
+    # Messages per user per UTC day in the conversational design: a spam guard, not a budget.
+    chat_daily_message_cap: int = Field(default=200, ge=1)
 
     # M5 lifecycle (docs/milestones/M5/plan.md, decisions 1 to 3). A deleted document can be
     # restored and a replaced revision rolled back for this many days; the nightly sweep then

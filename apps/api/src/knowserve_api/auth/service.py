@@ -107,6 +107,29 @@ async def convert_locked_demo_user(
     await db.refresh(user)
 
 
+async def refresh_email(db: AsyncSession, user: User, email: str, now: datetime) -> str:
+    """Bring ``users.email`` in line with the verified token's email (M6-08 item 3).
+
+    Called on the session exchange of a registered or Admin user, after ``require_verified``, so
+    only a verified, normalized email is ever stored. Returns ``"unchanged"``, ``"changed"`` or
+    ``"conflict"`` (another row owns the email: nothing changes, the sign-in still succeeds, since
+    identity is the uid and never the email). Audited by the caller; the email values are not.
+    """
+    if user.email == email:
+        return "unchanged"
+    if await email_owner(db, email) not in (None, user.id):
+        return "conflict"
+    try:
+        async with db.begin_nested():
+            await db.execute(
+                update(User).where(User.id == user.id).values(email=email, updated_at=now)
+            )
+    except IntegrityError:  # taken concurrently
+        return "conflict"
+    await db.refresh(user)
+    return "changed"
+
+
 async def identity_response(db: AsyncSession, identity: Identity) -> IdentityResponse:
     department = None
     if identity.active_department_id is not None:
