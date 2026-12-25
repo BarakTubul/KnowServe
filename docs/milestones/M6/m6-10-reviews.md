@@ -29,8 +29,8 @@ Run 2026-12-25 by three independent read-only agents, following [the review brie
 ## Residual risks after the fixes
 | Id | Risk |
 |---|---|
-| R-1 | **Historical answers stay readable after access is removed.** The conversation view returns the stored text of every earlier answer, `done` or failed, in the pipeline and conversational designs; only its citations are redacted. The owner of the conversation can still read what was derived from a document their department can no longer open (CHAT-13, CHAT-15, SEC-09) |
-| R-2 | Text already streamed when a source is withdrawn, or before a late search call, stays on screen, followed by the error |
+| R-1 | **Historical answers stay readable after access is removed. This is the approved policy, not a defect** (OPEN-11, SEC-09, CHAT-15, PROD-08; checked by `test_m4_ac15`). Only the conversation's owner can read them; citations lose their link and title, the document cannot be opened and the model is not given the answer again. New in M6: a reworked answer has no citations, so nothing shows that its source was withdrawn. The approval is for this fictional demo only, not real confidential data. Assessed 2026-12-25: does not block rollout |
+| R-2 | Text already streamed when a source is withdrawn, or before a late search call, stays on screen, followed by the error. The saved `failed` answer also holds the last unsent text (under 200 characters), readable in history; saving only the sent text would close this |
 | R-3 | A new revision uploaded mid-answer is not detected; visibility is checked, not the revision |
 | R-4 | A search call after a complete answer now fails that answer; how often the real model does this, or writes text before searching, is unknown |
 
