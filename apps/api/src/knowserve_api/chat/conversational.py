@@ -97,6 +97,7 @@ from .stream import (
     _error,
     _event,
     _log_model_timeout,
+    _model_failure_code,
     _pump,
     _stop,
     _stop_requested,
@@ -522,7 +523,7 @@ async def run_conversational_stream(
                             "status": getattr(item, "status", None),
                         },
                     )
-                    raise _TurnFailed("GENERATION_FAILED")
+                    raise _TurnFailed(_model_failure_code(item))
                 if isinstance(item, ChatDelta) and item.text:
                     call.produced = True
                     if not run.text and not item.text.strip():

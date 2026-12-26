@@ -23,7 +23,7 @@ Paths: `api/` = `apps/api/tests/`, `core/` = `packages/backend_core/tests/`, `ev
 | M6-AC07 | `api/test_m6_conversational.py`, `api/test_m6_conversational_prompt.py`, `api/test_m6_history_lineage.py` | CI | covered |
 | M6-AC08 | Prompt-structure tests in `api/test_m6_conversational_prompt.py`; evaluation categories | CI, eval | **partly**: the real model refused two company questions without searching and accepted one personal task (LC-004, LC-253, LC-248; OPEN-46) |
 | M6-AC09 | `api/test_m6_conversational.py`, `api/test_m6_review_fixes.py`, `core/test_m6_allowance.py` | CI | **partly**: every call reserves and settles, but the 18,000-token input estimate is provisional, not a verified worst case (OPEN-40c) |
-| M6-AC10 | `api/test_m6_conversational.py` (`test_m6_ac10_*`), `api/test_m6_review_fixes.py` | CI | covered; residual risks R-1 to R-4 in `m6-10-reviews.md` |
+| M6-AC10 | `api/test_m6_conversational.py` (`test_m6_ac10_*`), `api/test_m6_review_fixes.py`, `api/test_m6_truncation.py` (OPEN-41) | CI | covered; residual risks R-1 to R-4 in `m6-10-reviews.md` |
 | M6-AC11 | `core/test_m6_allowance.py`, `api/test_m6_allowance_status.py` | CI | covered |
 | M6-AC12 | `api/test_m6_allowance_status.py`, `fe/chat/chat-allowance.test.tsx` (English and Hebrew) | CI | covered |
 | M6-AC13 | `fe/admin/ai-chat/ai-chat-mode.test.tsx`; `tests/e2e/chat.mode.mocked.spec.ts` | CI, e2e (mocked) | covered |
@@ -35,7 +35,7 @@ Paths: `api/` = `apps/api/tests/`, `core/` = `packages/backend_core/tests/`, `ev
 | M6-AC19 | Security tests of plan section 10; evaluation security category 19 of 19 at both efforts, no forbidden source cited | CI, eval | covered on Development and Validation; held-out not run |
 | M6-AC20 | `api/test_m6_auth_hardening.py`, `core/test_m6_firebase_certs.py`, `core/test_m6_firebase_accounts.py`; OPEN-37 points 4a to 4c | CI, decision record | covered in code; the read-only Firebase IAM grant takes effect at deploy |
 | M6-AC21 | `api/test_m6_admin_deleted_paging.py`, `fe/admin` lifecycle tests; actions pinned in `.github/workflows/ci.yml` | CI | covered |
-| M6-AC22 | None yet | production | **pending**: deploy and staged switch, separate Owner approval |
+| M6-AC22 | Production conversations (handoff, "Production rollout") | production | covered: deployed and switched in stages with Owner approval; `deployed.chat.spec.ts` passed against production in the conversational mode (2026-12-26, pending merge); the Owner accepted the conversations on 2026-12-26 with two material omissions recorded as **known demo correctness failures** |
 | M6-AC23 | `api/test_m6_conversational.py`, `..._prompt.py`, `api/test_m6_merge.py`, `core/test_m6_contracts.py` | CI | covered |
 | M6-AC24 | `eval/test_m6_eval_layer_c_tooling.py` | CI | covered |
 | M6-AC25 | The Owner read the new chat's three `poor` answers (`owner_review_records.py`); no security case was judged `wrong` in the compared conversational runs | Owner record | covered for the new chat (OPEN-49); the pipeline's 23 `poor` answers were not reviewed |

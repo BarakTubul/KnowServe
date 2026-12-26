@@ -309,3 +309,19 @@ def test_m4_ex3_r4_model_text_loses_nul_and_lone_surrogates() -> None:
     assert clean_model_text("x\ud800y") == "x?y"
     assert clean_model_text("\u05e9\u05dc\u05d5\u05dd [S1]") == "\u05e9\u05dc\u05d5\u05dd [S1]"
     assert clean_model_text("\x00") == ""
+
+
+async def test_open41_a_length_stop_yields_text_and_usage_then_raises() -> None:
+    usage = {"prompt_tokens": 10, "completion_tokens": 700, "cost": 0.0004}
+    events = [
+        _delta("Half an ans"),
+        {"choices": [{"delta": {}, "finish_reason": "length"}]},
+        {"choices": [], "usage": usage},
+    ]
+    model, _ = _model(lambda r: httpx.Response(200, stream=_Body(_sse(*events))))
+    items: list[Any] = []
+    with pytest.raises(ChatModelError) as raised:
+        async for item in model.stream(MESSAGES, max_tokens=700):
+            items.append(item)
+    assert raised.value.kind == "provider_length_limit"
+    assert items == [ChatDelta("Half an ans"), ChatUsage(10, 700, 0, 400)]

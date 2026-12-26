@@ -14,6 +14,8 @@ import {
 } from '@/test/fake-api';
 import { controlledSse, sse, sseResponse } from '@/test/fake-sse';
 import { renderApp } from '@/test/render';
+import { CHAT_CATALOGS } from './chat-messages';
+import { LANGUAGE_STORAGE_KEY } from '@/lib/i18n/languages';
 
 const [A] = DEPARTMENTS;
 if (!A) throw new Error('fixture needs departments');
@@ -332,6 +334,28 @@ describe('FE-CHAT-05 markdown without raw HTML', () => {
 });
 
 describe('FE-CHAT-06 failures and FE-CHAT-10 Stop', () => {
+  it.each(['en', 'he'] as const)(
+    'open41 a cut answer keeps the partial text and says it is incomplete (%s)',
+    async (language) => {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+      const live = controlledSse();
+      mockApi({ ...base, [STREAM]: () => live.response });
+      const { user } = renderApp('/chat');
+      await screen.findByTestId('chat-composer');
+      await user.type(screen.getByRole('textbox'), 'Question{Enter}');
+      await act(async () =>
+        live.push(searching + generating + sse('delta', { text: 'Partial answer' })),
+      );
+      await act(async () =>
+        live.push(sse('error', { code: 'ANSWER_TRUNCATED', message: 'server text, never shown' })),
+      );
+      const failed = await screen.findByTestId('chat-message-failed');
+      expect(failed).toHaveTextContent(CHAT_CATALOGS[language].errors.ANSWER_TRUNCATED ?? '?');
+      expect(failed).not.toHaveTextContent('server text');
+      expect(screen.getByTestId('chat-answer')).toHaveTextContent('Partial answer');
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    },
+  );
   it('fe_chat_06_an_error_event_marks_the_message_failed_keeps_the_partial_and_frees_the_input', async () => {
     const live = controlledSse();
     mockApi({ ...base, [STREAM]: () => live.response });

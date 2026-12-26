@@ -153,6 +153,8 @@ const en: ChatCatalog = {
     DEPENDENCY_UNAVAILABLE: 'The service is temporarily unavailable. Please try again soon.',
     GENERATION_FAILED: 'The answer could not be completed. Please ask again.',
     ANSWER_TIMEOUT: 'The answer took too long. Please ask again.',
+    ANSWER_TRUNCATED:
+      'This answer is incomplete: it reached the length limit. Ask for a shorter answer, or ask about one part at a time.',
     SOURCE_ACCESS_CHANGED:
       'Your access to one of the sources changed, so the answer was stopped. Ask again to use the documents you can read now.',
     RETRIEVAL_FAILED: 'The documents could not be searched just now. Please ask again.',
@@ -249,6 +251,8 @@ const he: ChatCatalog = {
     DEPENDENCY_UNAVAILABLE: 'השירות אינו זמין כרגע. אפשר לנסות שוב בעוד זמן קצר.',
     GENERATION_FAILED: 'לא הצלחנו להשלים את התשובה. אפשר לשאול שוב.',
     ANSWER_TIMEOUT: 'התשובה לקחה יותר מדי זמן. אפשר לשאול שוב.',
+    ANSWER_TRUNCATED:
+      'התשובה אינה שלמה: היא הגיעה למגבלת האורך. אפשר לבקש תשובה קצרה יותר, או לשאול על חלק אחד בכל פעם.',
     SOURCE_ACCESS_CHANGED:
       'ההרשאה שלכם לאחד המקורות השתנתה, ולכן התשובה נעצרה. אפשר לשאול שוב ולהשתמש במסמכים שמותר לכם לקרוא עכשיו.',
     RETRIEVAL_FAILED: 'לא הצלחנו לחפש במסמכים כרגע. אפשר לשאול שוב.',

@@ -140,6 +140,7 @@ class OpenRouterChatModel:
         headers = {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
         usage: ChatUsage | None = None
         calls = _ToolCallCollector()
+        truncated = False
         try:
             async with httpx.AsyncClient(timeout=_TIMEOUT, transport=self._transport) as client:
                 async with client.stream("POST", self._url, json=body, headers=headers) as resp:
@@ -162,6 +163,8 @@ class OpenRouterChatModel:
                                 continue
                             if choice.get("finish_reason") == "error":
                                 raise ChatModelError("provider_stream_error")
+                            if choice.get("finish_reason") == "length":
+                                truncated = True
                             delta = choice.get("delta")
                             if isinstance(delta, dict):
                                 calls.add(delta.get("tool_calls"))
@@ -184,6 +187,9 @@ class OpenRouterChatModel:
             yield ChatToolCalls(requested)
         if usage is not None:
             yield usage
+        if truncated:
+            # Raised last, so the caller already holds the text and the usage it must bill.
+            raise ChatModelError("provider_length_limit")
 
 
 def _message(message: PromptMessage) -> dict[str, Any]:

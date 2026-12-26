@@ -229,6 +229,7 @@ StreamErrorCode = Literal[
     "SOURCE_ACCESS_CHANGED",
     "AI_UNAVAILABLE",
     "RETRIEVAL_FAILED",
+    "ANSWER_TRUNCATED",
 ]
 # A keepalive is a comment line, never a named event (the proxy and browsers ignore it).
 SSE_KEEPALIVE = ": keepalive\n\n"
