@@ -8,6 +8,7 @@ prices come from a fake table. The end-to-end run through the real chat route is
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
@@ -975,3 +976,12 @@ def test_m7_ac09_baseline_reports_gates_without_case_ids() -> None:
     assert out["gates"]["security_hard_failures"]["pass"]
     assert not out["gates"]["single_correct"]["pass"]  # nothing judged: a gate cannot pass
     assert "made-up" not in json.dumps(out)
+
+
+def test_m7_ac10_the_committed_baseline_is_not_edited() -> None:
+    path = Path(__file__).parents[2] / "docs" / "milestones" / "M7" / "baseline.json"
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == (
+        "b25fae907d28aa02153e5b3472036a92d96e4897a7b0e3a9cd12d824a87f88ff"
+    )
+    assert b"LC-" not in data
