@@ -15,11 +15,29 @@ No migration files differ between the two releases.
 
 Production ran the previous release for about 40 seconds. That release has the answer-truncation bug fixed in `4484bb1`.
 
-**Cloudflare Pages rollback: not done.** It needs the Owner signed in to the Cloudflare dashboard. M7-AC12 is partly met.
+### Cloudflare Pages
 
-## Restore drill (M7-AC11)
+| Time (UTC) | Step | Result |
+|---|---|---|
+| 17:01 | Dashboard rollback to the previous production deployment (PR 49 merge) | active |
+| 17:01 to 17:03 | Smoke on the previous deployment | status page passed; chat test **failed**: "Too many requests" at Demo start |
+| 17:03 | Dashboard rollback forward to the PR 51 deployment | active |
+| 17:04 | Status page smoke | passed |
 
-**Not done.** It needs the Owner signed in to the Neon console.
+The chat failure came from the Demo creation limit (5 an hour per address), which the capacity check running from the same machine had used up. It says nothing about the previous deployment, so **the chat path on a rolled-back frontend is not yet verified**. It is to be repeated after the capacity check.
+
+## Restore drill (M7-AC11), 2026-12-26
+
+| Item | Result |
+|---|---|
+| Method | New Neon branch `m7-restore-drill` from `production` at 15:57:46 UTC (one hour earlier) |
+| Time to a usable branch | about 10 seconds; creation to first verified query about 3 minutes |
+| Schema version | 0009 |
+| Rows | users 16, documents 32, revisions 38, chunks 237, chat messages 122 |
+| Point in time | newest user 15:41:00 UTC, before the restore point |
+| Cleanup | branch deleted; the project has only `production` |
+
+Production was not touched. The drill restored into a separate branch; it did not exercise pointing the application at a restored database, and it covers the database only, not stored files.
 
 ## Alerts (M7-AC13)
 

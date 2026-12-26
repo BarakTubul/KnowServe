@@ -18,4 +18,4 @@ Reported, not gating: overall 71/77 (92.2%); conflict 8/8; security 7/7; Hebrew 
 
 **Spend:** $0.0235 answers and $0.1107 judging, $0.134 of the $0.50 cap.
 
-**Missed threshold:** recorded under the failure rule. The Owner accepts it or orders a fix; **pending**. Any run after tuning is **not held out**. The threshold is not changed.
+**Missed threshold:** recorded under the failure rule. The Owner **accepted it** on 2026-12-26 (OPEN-57). Any run after tuning is **not held out**. The threshold is not changed.
