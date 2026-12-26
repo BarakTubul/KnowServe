@@ -2,10 +2,10 @@
 
 Requirements: INFRA-04, INFRA-06, INFRA-07, WF-06, WF-13. Workflows: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`.
 
-Status: workflows are authored and linted locally (actionlint, third-party actions pinned by commit SHA, local gitleaks over the full history: no findings). They have **not** been run on GitHub. Branch protection and the GitHub Environment are **not** configured; the user applies them. This repository is public.
+Status (checked 2026-12-26): both workflows run on GitHub. `main` is protected (pull request, `ci-required` up to date, admins included, conversations resolved, 0 approvals) and the `production` environment has a required reviewer and accepts `main` only. This repository is public.
 
 ## Required checks
-Only one check is required: **`ci-required`** (aggregate job of `ci.yml`). It fails if any of these jobs failed or was cancelled, or was skipped, with one exception: on a **docs-only pull request** the five heavy jobs (`python`, `openapi-drift`, `frontend`, `docker-build`, `terraform-validate`) are skipped on purpose and the check still passes. `changes` and `secret-scan` must always succeed. Docs-only means every changed file is `docs/**/*.md` or the root `README.md`, `AGENTS.md` or `CLAUDE.md` (`scripts/ci/classify_changes.py`, tested in `tests/ci/`). Anything else, a failed or empty classification, and every push to `main` run the full set (OPEN-22):
+Only one check is required: **`ci-required`** (aggregate job of `ci.yml`). It fails if any of these jobs failed or was cancelled, or was skipped, with one exception: on a **docs-only pull request** the six heavy jobs (`python`, `python-one-connection`, `openapi-drift`, `frontend`, `docker-build`, `terraform-validate`) are skipped on purpose and the check still passes. `changes` and `secret-scan` must always succeed. Docs-only means every changed file is `docs/**/*.md` or the root `README.md`, `AGENTS.md` or `CLAUDE.md` (`scripts/ci/classify_changes.py`, tested in `tests/ci/`). Anything else, a failed or empty classification, and every push to `main` run the full set (OPEN-22):
 
 | Job | What it runs |
 |---|---|
@@ -15,24 +15,26 @@ Only one check is required: **`ci-required`** (aggregate job of `ci.yml`). It fa
 | `openapi-drift` | regenerates the OpenAPI document and fails on any diff against `docs/contracts/openapi.json` |
 | `frontend` | frozen pnpm install, lint, format:check, typecheck, test, build, `check:api` (Node 22) |
 | `docker-build` (api, worker) | builds both images from the repository root, no push |
-| `terraform-validate` | `fmt -check -recursive`, `init -backend=false`, `validate` in `infra/terraform` (skipped cleanly when no `.tf` files exist) |
+| `terraform-validate` | `fmt -check -recursive`, `init -backend=false`, `validate` and `check_no_secrets.py` (no secret values or secret versions in the Terraform files) in `infra/terraform` (skipped cleanly when no `.tf` files exist) |
 | `secret-scan` | gitleaks (pinned image) over the full history |
 
 ### Local pre-push secret scan
 `.githooks/pre-push` runs the same gitleaks version as `secret-scan` before every push, on the lines added by the commits being pushed (on stdin, so it also works in git worktrees; deleted lines are not scanned). Enable it once per clone with `git config core.hooksPath .githooks`; worktrees of that clone share the setting. It uses a local `gitleaks` if one is installed, otherwise the pinned Docker image, and it fails closed: with neither, the push is blocked. A finding blocks the push; remove the secret from the unpushed commits (and rotate a real key). A verified false positive gets a `gitleaks:allow` comment on its line. CI's full-history scan stays the required check; verified historical false positives are listed by exact fingerprint in `.gitleaksignore`. `git push --no-verify` skips the hook and is not to be used by agents.
 
-Triggers: pull requests and pushes to `main`. A branch without a pull request gets no CI; open a draft PR to get checks. Permissions: `contents: read`. Superseded runs are cancelled.
+Triggers: pull requests and pushes to `main`. A branch without a pull request gets no CI; open a draft PR to get checks. Permissions: `contents: read`. A newer commit cancels the superseded run of the same pull request. Runs on `main` are never cancelled by later merges: each is grouped by its commit SHA.
 
 ## Deploy gating (INFRA-04)
-`deploy.yml` runs only on manual `workflow_dispatch` from `main`; the `push: main` trigger is deliberately disabled. Inputs: `target` (the GitHub Environment; `production` since the M1 cutover, OPEN-26), `mode` (`auth-check` or `deploy`), `debug_claims` and `confirm` (must equal `yes`). The `gate` job requires the `ci-required` check run of the same commit to be `success`; the `deploy` job `needs` the gate and runs in the chosen environment, so the environment's required reviewer must approve it. Merging to `main` requires the human-approved PR (branch protection below). `workflow_dispatch` is available only after `deploy.yml` exists on `main`.
+`deploy.yml` runs only on manual `workflow_dispatch` from `main`; the `push: main` trigger is deliberately disabled. Inputs: `target` (the GitHub Environment; `production` since the M1 cutover, OPEN-26), `mode` (`auth-check` or `deploy`), `debug_claims` and `confirm` (must equal `yes`). The `gate` job requires the `ci-required` check run of the exact commit being deployed (`github.sha`, which is also checked out and used as the image tag) to be `success`; a green run of another commit, including a newer one on `main`, does not count. It waits for a run still in progress and fails closed on any other result. The `deploy` job `needs` the gate and runs in the chosen environment, so the environment's required reviewer must approve it. The images are rebuilt by the deploy: CI verifies the commit, not the deployed image.
 
 What each mode does (all values come from the environment's variables and secrets, so the same workflow can serve a future `production` environment by adding it to the `target` options):
 - **`auth-check`**: project consistency guard, optional claim print, WIF login, then read-only calls (describe the `knowserve-api` and `knowserve-worker` Cloud Run services, since the deployer has `run.developer` only on those two and no project-wide list permission, and list registry images) and two checks that MUST be denied (listing secrets, reading the project IAM policy). No build, no push, no deploy.
-- **`deploy`**: the same login, then build and push both images (deployed by digest), optional migration, `gcloud run deploy` for API and Worker (image only; environment variables, flags and secrets untouched), Cloudflare Pages deployment, smoke checks (Pages proxy status, direct API 403, Worker readiness, deployed Playwright smoke).
+- **`deploy`**: the same login, then build and push both images (deployed by digest), the database migration job, `gcloud run deploy` for API and Worker (image only; environment variables, flags and secrets untouched), Cloudflare Pages deployment, smoke checks (Pages proxy status, direct API 403, Worker readiness, deployed Playwright smoke).
 - A guard step fails early if `GCP_SERVICE_ACCOUNT` does not end with `@<GCP_PROJECT_ID>.iam.gserviceaccount.com`, so a mismatched project cannot be targeted by accident (the deployer also exists, and holds roles, only in its own project).
-- Migrations run only if the environment variable `RUN_MIGRATIONS` is `true`; leave it unset in M0 (the deployer cannot read the database secret by design; a separate migration job is an M1 decision).
+- Migrations run on every deploy, unless the environment variable `RUN_MIGRATIONS` is exactly `false`. The Cloud Run job `knowserve-migrate` runs `alembic upgrade head` from the API image of the deployed commit and reads its own database secret; the deployer cannot read it. If the job fails, nothing is rolled out.
 
 ## Target environments (user configures)
+The environment in use is `production`. Where the setup, verification and first-run sections below name `spike`, they record the steps taken before the M1 cutover (OPEN-26); use `production` for any change today.
+
 One GitHub Environment per deployment target, with the **same variable names** and different values: `production` for the permanent project `knowserve-m0-spike` (OPEN-26; the `spike` environment is retired from the workflow and Workload Identity trusts only `production` after the cutover apply). The name must equal Terraform's `github_environment` for that project, because the Workload Identity condition and subject include it. Settings, Environments, `spike`:
 - Required reviewers: the user (so every deploy needs an explicit approval click).
 - Deployment branches: selected branches, `main` only.
@@ -47,11 +49,10 @@ One GitHub Environment per deployment target, with the **same variable names** a
 | `GCP_PROJECT_ID` | GCP project id |
 | `GCP_REGION` | Artifact Registry and Cloud Run region |
 | `GAR_REPOSITORY` | Artifact Registry repository name |
-| `GCP_DATABASE_URL_SECRET_NAME` | Secret Manager secret id holding the migration database URL |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account id |
 | `CLOUDFLARE_PAGES_PROJECT` | Pages project name |
 | `E2E_BASE_URL` | the app's `https://<project>.pages.dev` URL; the Playwright smoke and the proxy smoke target it (default: `https://<CLOUDFLARE_PAGES_PROJECT>.pages.dev`) |
-| `RUN_MIGRATIONS` | optional; `true` runs `alembic upgrade head` (needs a deployer that may read the database secret; leave unset in M0) |
+| `RUN_MIGRATIONS` | optional; only `false` has an effect (skips the migration job) |
 
 ## Environment secrets (names only)
 | Name | Meaning |
@@ -68,7 +69,7 @@ One GitHub Environment per deployment target, with the **same variable names** a
 
 The post-deploy smoke calls `<pages-url>/api/v1/status` and asserts that the direct Cloud Run API URL without the secret returns 403. No custom domain is required.
 
-No Google key file and no database URL is stored in GitHub; the database URL is read from Secret Manager at deploy time and masked.
+No Google key file and no database URL is stored in GitHub, and the deployer cannot read the database URL: the migration job reads it from Secret Manager itself.
 
 ## Branch protection (user runs; not run by the agent)
 Replace `OWNER/REPO`. For a **sole maintainer** this requires a PR, the `ci-required` check up to date, conversation resolution, no force pushes and no deletions, and applies to admins. It requires **no approving review**, because GitHub does not let a pull request author approve their own PR (a required review would make every PR unmergeable, and with `enforce_admins` you could not bypass it). Do **not** enable "Require review from Code Owners" while you are the only code owner, for the same reason; `CODEOWNERS` stays in place for when a second maintainer joins. Create the rule only after the first CI run, because the `ci-required` check name is selectable only once it has reported.
@@ -106,7 +107,7 @@ gh api -X POST repos/OWNER/REPO/environments/spike/deployment-branch-policies -f
 ## Known gaps
 - Actions are pinned by commit SHA (comment = release line); updating one is a manual, reviewed change. Pages deploys use the Wrangler version pinned in `apps/frontend`.
   - Checked again in M6-09 (2026-12-17, M6 plan decision 7): all 21 `uses:` lines in `.github/workflows/ci.yml` (16) and `deploy.yml` (5) name a full 40-character commit SHA, none uses a tag or branch, and there are no local or `docker://` actions. Wrangler is not installed ad hoc (no `npx`, `pnpm dlx` or global install): `deploy.yml` runs `pnpm install --frozen-lockfile` and then `pnpm exec wrangler`, so the version is the one in `pnpm-lock.yaml` (`wrangler@4.155.0`, from `apps/frontend/package.json`). Pinning was done in `4ec502b`; no workflow was changed. The item is closed.
-- The workflows were not executed remotely. The deployed Playwright smoke runs from `apps/frontend` (where Playwright and its config live) against the computed Pages URL; it has never run.
+- The deploy rebuilds the images, so they are not the ones CI built, and CI never starts them. The browser tests with mocked services do not run in CI.
 - Frontend jobs depend on `apps/frontend` scripts (`lint`, `format:check`, `typecheck`, `test`, `build`, `check:api`) and the Docker jobs on `apps/api/Dockerfile` and `apps/worker/Dockerfile`, written by other streams.
 
 ## Workload Identity trust (Terraform: `infra/terraform/gcp_github_wif.tf`)
@@ -130,8 +131,8 @@ The deployer holds only: `run.developer` on `knowserve-api` and `knowserve-worke
 
 Limitations (honest scope): `workflow_ref` pins the top-level workflow file, not its content, so anyone who can merge to `main` can change what `deploy.yml` does (hence branch protection below). Someone approved to deploy can deploy any image, which can read the runtime accounts' secrets; the environment reviewer is the control. Repository admins can change environment rules. Claim names and values are UNVERIFIED until a real run.
 
-## GitHub-side prerequisites (user configures before the first deploy; nothing here has been configured)
-As of the last check the repository is public, has no GitHub Environment (`spike`) and no confirmed branch protection on `main`. Until the environment exists, no workflow can authenticate (fail closed).
+## GitHub-side prerequisites (historical: the list used before the first deploy)
+The environment and branch protection now exist (see Status at the top).
 1. Settings, Environments, `spike`: required reviewer (you), **"Prevent self-review" OFF** (it is opt-in; if it is on and you are the only reviewer, every deployment waits forever because you cannot approve a run you started), deployment branches limited to `main`, no wildcard branch rules. Required reviewers are available on the Free plan for public repositories. **Create and protect the environment before the first dispatch:** a workflow that names an environment that does not exist creates it automatically with no protection rules.
 2. Settings, Branches, rule for `main`: require a pull request, require the `ci-required` status check, block force pushes and deletion, include administrators if practical.
 3. `.github/CODEOWNERS` exists (owner `@BarakTubul` for `.github/`, `infra/`, `docs/contracts/`, ADRs, migrations, `AGENTS.md`). Do not require code-owner review while you are the only maintainer (you cannot approve your own PR); enable it when a second maintainer joins.

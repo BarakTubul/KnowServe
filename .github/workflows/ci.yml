@@ -16,9 +16,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit supersedes a pull request's run. A push to `main` is grouped by its commit, so a
+# later merge never cancels (or replaces while queued) the run of an earlier one.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -232,6 +234,10 @@ jobs:
       - name: Validate
         if: steps.detect.outputs.present == 'true'
         run: terraform validate
+        working-directory: infra/terraform
+      - name: No secret values or secret versions in Terraform files
+        if: steps.detect.outputs.present == 'true'
+        run: python3 check_no_secrets.py
         working-directory: infra/terraform
 
   secret-scan:
