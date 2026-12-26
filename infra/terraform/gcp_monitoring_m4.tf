@@ -3,11 +3,12 @@
 # false): with the flag off, no resource exists. It reuses the M3 email channel and needs
 # `alert_email`.
 #
-#   * One log-based metric counts records of logger `knowserve.chat.stream` with the exact message
-#     "chat model failed": one per failed answer. That covers provider errors and, since this
-#     change, a model-phase ANSWER_TIMEOUT (error_class "answer_timeout"). A client stop or
-#     disconnect logs nothing, so cancellations are excluded by construction. The log contract is
-#     pinned by test_m4_mon_chat_failure_log_contract_one_record_per_failed_answer.
+#   * One log-based metric counts records with the exact message "chat model failed" from the
+#     loggers `knowserve.chat.stream` (the pipeline, and model timeouts of both chat designs) and
+#     `knowserve.chat.conversational` (provider errors and cut answers of the conversational
+#     design, OPEN-51): one per failed answer. A client stop or disconnect logs nothing, so
+#     cancellations are excluded by construction. The log contract is pinned by
+#     test_m4_mon_chat_failure_log_contract_one_record_per_failed_answer and test_m6_chat_alert.py.
 #   * One alert policy fires when at least 3 such failures fall in a 15 minute window and closes
 #     after 30 quiet minutes. One or two failures are treated as isolated (a user retrying once
 #     stays under the threshold); during an outage every attempt fails.
@@ -26,7 +27,7 @@ resource "google_logging_metric" "chat_model_failures" {
     "resource.type=\"cloud_run_revision\"",
     "resource.labels.service_name=\"${google_cloud_run_v2_service.api.name}\"",
     "(log_id(\"run.googleapis.com/stdout\") OR log_id(\"run.googleapis.com/stderr\"))",
-    "jsonPayload.logger=\"knowserve.chat.stream\"",
+    "(jsonPayload.logger=\"knowserve.chat.stream\" OR jsonPayload.logger=\"knowserve.chat.conversational\")",
     "jsonPayload.message=\"chat model failed\"",
   ])
 
