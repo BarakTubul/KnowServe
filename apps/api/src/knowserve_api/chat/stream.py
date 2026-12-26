@@ -621,7 +621,15 @@ _MESSAGES: dict[str, str] = {
     "SOURCE_ACCESS_CHANGED": "A source is no longer available to you, so the answer was stopped.",
     "AI_UNAVAILABLE": "AI features are temporarily unavailable.",
     "RETRIEVAL_FAILED": "The documents could not be searched. Please try again.",
+    "ANSWER_TRUNCATED": "The answer reached the length limit and is incomplete.",
 }
+
+
+def _model_failure_code(error: BaseException) -> StreamErrorCode:
+    """An answer cut at the output limit gets its own code, so the user is told it is partial."""
+    if getattr(error, "kind", None) == "provider_length_limit":
+        return "ANSWER_TRUNCATED"
+    return "GENERATION_FAILED"
 
 
 async def _pump(iterator: AsyncIterator[Any], queue: asyncio.Queue[Any]) -> None:
@@ -812,7 +820,7 @@ async def _run_pipeline_stream(
                         "status": getattr(item, "status", None),
                     },
                 )
-                failure = ("GENERATION_FAILED", "GENERATION_FAILED")
+                failure = (_model_failure_code(item), _model_failure_code(item))
                 break
             if isinstance(item, ChatDelta):
                 if run.first_token_at is None:

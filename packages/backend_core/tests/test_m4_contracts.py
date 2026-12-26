@@ -151,7 +151,7 @@ def test_m4_sse_events_reject_extra_fields_and_the_wrong_model() -> None:
     assert format_sse_event("searching", search).startswith("event: searching\ndata: {")
 
 
-def test_m4_error_event_codes_are_the_documented_five() -> None:
+def test_m4_error_event_codes_are_the_documented_ones() -> None:
     codes = ErrorEvent.model_json_schema()["properties"]["code"]["enum"]
     assert set(codes) == {
         "GENERATION_FAILED",
@@ -159,6 +159,7 @@ def test_m4_error_event_codes_are_the_documented_five() -> None:
         "SOURCE_ACCESS_CHANGED",
         "AI_UNAVAILABLE",
         "RETRIEVAL_FAILED",
+        "ANSWER_TRUNCATED",
     }
 
 

@@ -33,22 +33,55 @@ Quality and release readiness are measured and recorded, not assumed. Thresholds
 | Conflicting sources | Conflicting policies, versions of the same document, contradictions from extra details (old M6-06) | M4 handoff |
 | Operations | Rollback exercised once; backup and restore attempt or stated limitation; alerts reviewed; final cost report | INFRA-08, INFRA-09, MON-06, OPEN-09, OPEN-10 |
 | Capacity | 20 simultaneous users on the real model | M4 handoff |
-| Security | Remaining M5 Low findings; a final independent review of the whole system; every hard gate re-run on the release candidate | M5 handoff, EVAL-05 |
-| Release | Release smoke on production, final traceability for the whole project, handoff and the milestone PR | WF-12, WF-13 |
+| Milestone close | M7 traceability, handoff and the milestone PR. The whole-system security review and the release moved to M8 | WF-12, WF-13, OPEN-38 |
 
 Out of scope: tracing, Sentry, antivirus, a large admin system (DEF-02).
+
+## 3.1 Exceptions and limitations carried into M7
+
+From the M4, M5 and M6 records. **Approved by the Owner on 2026-12-26.** Output truncation (OPEN-41) is not carried over: it is fixed in M6.
+
+### M7 Required (mandatory for M7 completion)
+
+| Item | Done when | Source |
+|---|---|---|
+| Human answer-key check | The 77 test and 20 sampled keys checked case by case by a human (Hebrew by a fluent reader), **before the held-out run** | OPEN-48, M6-AC15 |
+| Answer keys LC-280 and LC-283 | Corrected in the same new dataset version | OPEN-47 |
+
+### M7 Investigate (investigate, then decide whether a fix is justified)
+
+| Item | Note | Source |
+|---|---|---|
+| Broad-question completeness and retrieval coverage | **The investigation is mandatory.** Covers passage selection, the two production omissions (known demo correctness failures), the two-part Hebrew miss, LC-170 and LB-39. Option B (focused multi-search) is rejected | M6 handoff, OPEN-33 |
+| Bilingual language priority | Priority should follow the authorized documents' languages and relevance, not the query's language | OPEN-40(b) |
+| Judge calibration | Calibrate, or decide to keep the judge provisional, before thresholds and the held-out run | OPEN-43, M6-AC16 |
+| Conflicting and superseded policies | One-sided answers; the replacement statement often does not reach the model | OPEN-44 |
+| Worst-case input estimate | 18,000 tokens is provisional. Deferred by the Owner on 2026-12-26 with its risks documented (M6 handoff). Includes L-4 (M6 limits not settable through Terraform) | OPEN-40(c), M6-AC09 |
+
+### Future Backlog (accepted, no M7 commitment)
+
+| Item | Source |
+|---|---|
+| Off-topic classification errors; reopen if the final run fails a threshold or hard gate | OPEN-46, M6-AC08 |
+| Unsupported claim at effort `none` on LC-046 (production uses `low`) | ADR 0017 |
+| Saved answers stay readable after access is removed (approved policy); revisit before any real confidential data | OPEN-11, R-1 |
+| Stream edge cases: unsent text kept on a failed answer, a new revision mid-answer not detected, a search after a complete answer fails it, Stop keeping a partial answer not checked in production | R-2 to R-4 |
+| Stopped call charged zero; pipeline history after a switch back; 60 s pause of re-checks after a failed Firebase lookup | L-2, L-5, L-6 |
+| Firebase re-check fails open; sign-up email enumeration | OPEN-37 (4b, 4c) |
+| Comparison evidence: pipeline answers partly judged, its 23 `poor` answers unread, run records on one computer, cost ratio 2.70x exception | M6-AC17, OPEN-49, L-9, OPEN-45 |
+| Production documents are longer than the evaluation corpus; the M7 baseline report states this | M6 handoff |
+| M5 deferred Low findings, including deleted files kept in R2 up to about 8 days; M8's security review fixes or accepts Low findings | `../M5/handoff.md`, OPEN-38 |
 
 ## 4. Draft tasks (renumbered from the old M6 table; final ids come with the detailed plan)
 
 | ID | Objective | Depends on |
 |---|---|---|
 | M7-00 | Decisions: threshold proposal, sample counts, final retrieval values, LB-39 handling | M6 |
-| M7-01 | Conflicting-source answer quality | M6 |
-| M7-02 | Final evaluation run on the sealed test set, baseline report, baseline file | M7-00, M7-01 |
+| M7-01 | The investigations of section 3.1, each ending in a decision; no fix is committed in advance | M6 |
+| M7-02 | Human answer-key check and key corrections, then the final run on the sealed test set, baseline report, baseline file | M7-00, M7-01 |
 | M7-03 | Operations: rollback exercise, restore attempt, alerts, cost report | M6 |
 | M7-04 | 20-user real-model capacity check | M6 |
-| M7-05 | Security pass: remaining Low findings and the final independent review | M6 |
-| M7-06 | Release smoke, final traceability, handoff, milestone PR | all |
+| M7-05 | M7 traceability, handoff, milestone PR | all |
 
 ## 5. Decisions M7 will need from the Owner
 
@@ -56,7 +89,8 @@ Out of scope: tracing, Sentry, antivirus, a large admin system (DEF-02).
 - Final retrieval values (OPEN-03).
 - The measured monthly cost, with a decision if it is over budget (OPEN-10).
 - Approval of the restore test and any production change it needs (OPEN-09).
-- Approval of the baseline report and the release.
+- Approval of the baseline report.
+- Whether to remove the old pipeline (M6 plan, out of scope list).
 
 ## 6. Owner actions known now
 
