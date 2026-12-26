@@ -45,16 +45,19 @@ From the M4, M5 and M6 records. **Approved by the Owner on 2026-12-26.** Output 
 
 | Item | Note | Source |
 |---|---|---|
-| Broad-question completeness and retrieval coverage | **The investigation is mandatory.** Covers passage selection, the two production omissions (known demo correctness failures), the two-part Hebrew miss, LC-170 and LB-39. Option B (focused multi-search) is rejected | M6 handoff, OPEN-33 |
-| Bilingual language priority | Priority should follow the authorized documents' languages and relevance, not the query's language | OPEN-40(b) |
+| Broad-question completeness and retrieval coverage | **Investigated and closed for M7 (2026-12-26, OPEN-53):** accepted as a known, **unresolved** limitation; moved to the future backlog. Option B and the three replayed variants are not implemented. Cases not examined individually are listed in `m7-03-completeness.md` | M6 handoff, OPEN-33, OPEN-53 |
+| Bilingual language priority | **Accepted as a known limitation for M7 (2026-12-26, OPEN-54)**; moved to the future backlog | OPEN-40(b), OPEN-54 |
 | Judge calibration | Calibrate, or decide to keep the judge provisional, before thresholds and the held-out run | OPEN-43, M6-AC16 |
-| Conflicting and superseded policies | One-sided answers; the replacement statement often does not reach the model | OPEN-44 |
+| Conflicting and superseded policies | **Accepted as a known limitation for M7 (2026-12-26, OPEN-55)**; moved to the future backlog | OPEN-44, OPEN-55 |
 | Worst-case input estimate | 18,000 tokens is provisional. Deferred by the Owner on 2026-12-26 with its risks documented (M6 handoff). Includes L-4 (M6 limits not settable through Terraform) | OPEN-40(c), M6-AC09 |
 
 ### Future Backlog (accepted, no M7 commitment)
 
 | Item | Source |
 |---|---|
+| Broad-question completeness and retrieval coverage: **unresolved** quality limitation (moved here 2026-12-26) | OPEN-53 |
+| Bilingual retrieval gives the query's language priority (moved here 2026-12-26) | OPEN-54 |
+| One-sided answers on conflicting or superseded policies (moved here 2026-12-26) | OPEN-44, OPEN-55 |
 | Off-topic classification errors; reopen if the final run fails a threshold or hard gate | OPEN-46, M6-AC08 |
 | Unsupported claim at effort `none` on LC-046 (production uses `low`) | ADR 0017 |
 | Saved answers stay readable after access is removed (approved policy); revisit before any real confidential data | OPEN-11, R-1 |
