@@ -1,6 +1,6 @@
 # M6 Conversational Chat: milestone handoff (WF-12)
 
-Status of 2026-12-26: **deployed (`4484bb1`), the chat mode is `conversational_all`, and M6 is waiting for the Owner's formal closure.** [PR #48](https://github.com/BarakTubul/KnowServe/pull/48) merged the milestone into `main` as `4e365d5` with the Owner's approval (WF-13). [PR #50](https://github.com/BarakTubul/KnowServe/pull/50) (truncation fix, deployed chat smoke) and [PR #51](https://github.com/BarakTubul/KnowServe/pull/51) (failure alert) followed. The gaps are listed below.
+Status of 2026-12-26: **deployed (`4484bb1`), the chat mode is `conversational_all`, and M6 is closed: the Owner declared it closed on 2026-12-26.** [PR #48](https://github.com/BarakTubul/KnowServe/pull/48) merged the milestone into `main` as `4e365d5` with the Owner's approval (WF-13). [PR #50](https://github.com/BarakTubul/KnowServe/pull/50) (truncation fix, deployed chat smoke) and [PR #51](https://github.com/BarakTubul/KnowServe/pull/51) (failure alert) followed. The gaps are listed below.
 
 ## What the milestone adds
 
@@ -162,11 +162,10 @@ The accepted exceptions and limitations are classified in `docs/milestones/M7/pl
 - **M7 Investigate:** broad-question completeness and retrieval coverage (investigation mandatory); bilingual language priority; judge calibration; conflicting and superseded policies; the input-size estimate.
 - **Future Backlog:** everything else listed there, with no M7 commitment.
 
-## Remaining steps to close M6
+## Closure
 
-Done: milestone PR merged; production conversations accepted; classification approved; truncation fix and smoke test merged and deployed; alert filter applied. The full security tests and the one-connection run required by OPEN-46 passed in CI on `4484bb1`.
+**The Owner declared M6 closed on 2026-12-26**, accepting as limitations: M6-AC16 not met, M6-AC15 not fully met, M6-AC08 and M6-AC09 partly met, and the known demo correctness failures.
 
-1. Merge this documentation record (commit, pull request and merge each need the Owner's approval). No deploy is needed.
-2. The Owner declares M6 closed (Definition of Done item 6, WF-13), accepting as limitations: M6-AC16 not met, M6-AC15 not fully met, M6-AC08 and M6-AC09 partly met, and the known demo correctness failures.
+Done before closure: milestone PR merged; production conversations accepted; classification approved; truncation fix, smoke test and alert filter deployed or applied; the full security tests and the one-connection run required by OPEN-46 passed in CI on `4484bb1`.
 
-The fixes of PR #50 and #51 came after the independent review (M6-10) and were not independently reviewed. Not blockers: the OPEN-51 observation above and the CI audit improvements, which are separate work.
+The fixes of PR #50 and #51 came after the independent review (M6-10) and were not independently reviewed. Carried forward, not blocking: the OPEN-51 observation above and the CI audit improvements.
