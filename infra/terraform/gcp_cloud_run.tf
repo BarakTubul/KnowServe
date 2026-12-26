@@ -40,7 +40,7 @@ locals {
       KS_EMBEDDING_PROVIDER = "openai"
     },
   ) : {}
-  # M3: the Worker gets its own read-only R2 token (same KS_R2_* names, different secrets) and the
+  # M3: the Worker gets its own R2 token (read only in M3; Object Read & Write since M5, for the lifecycle sweep) (same KS_R2_* names, different secrets) and the
   # OpenAI key. It never references r2-access-key-id / r2-secret-access-key (the API's read, write
   # and delete token), and the API never references the three M3 Worker secrets.
   worker_secret_env = [
@@ -303,7 +303,7 @@ resource "google_cloud_run_v2_service" "worker" {
       }
 
       # M3 ingestion (docs/contracts/config-and-deploy.md). The Worker reads document objects with
-      # its own READ-ONLY R2 token (secrets r2-worker-*, wired below) and embeds through OpenAI
+      # its own R2 token (Object Read & Write since M5: the lifecycle sweep deletes) (secrets r2-worker-*, wired below) and embeds through OpenAI
       # (openai-api-key). Endpoint and bucket are the same non-secret values the API uses.
       env {
         name  = "KS_OBJECT_STORE"

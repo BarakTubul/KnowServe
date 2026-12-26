@@ -1,6 +1,6 @@
 # M6 Conversational Chat: milestone handoff (WF-12)
 
-Status of 2026-12-26: **deployed, and the chat mode is `conversational_all`**. [PR #48](https://github.com/BarakTubul/KnowServe/pull/48) **merged into `main` as `4e365d5` with the Owner's approval (WF-13)**, with the gaps listed below.
+Status of 2026-12-26: **deployed (`4484bb1`), the chat mode is `conversational_all`, and M6 is closed: the Owner declared it closed on 2026-12-26.** [PR #48](https://github.com/BarakTubul/KnowServe/pull/48) merged the milestone into `main` as `4e365d5` with the Owner's approval (WF-13). [PR #50](https://github.com/BarakTubul/KnowServe/pull/50) (truncation fix, deployed chat smoke) and [PR #51](https://github.com/BarakTubul/KnowServe/pull/51) (failure alert) followed. The gaps are listed below.
 
 ## What the milestone adds
 
@@ -26,7 +26,7 @@ OPEN-35 to OPEN-50 in `docs/open-decisions.md`. ADRs: **0017** (accepted 2026-12
 
 ## Evidence
 
-- CI passed on `b568d88`: Python suite, one-connection run, frontend, OpenAPI drift, Terraform validate, Docker builds, secret scan.
+- CI passed on `b568d88` (milestone PR) and on `4484bb1`, the deployed commit ([run 51952031988](https://github.com/BarakTubul/KnowServe/actions/runs/51952031988)): Python suite, one-connection run, frontend, OpenAPI drift, Terraform validate, Docker builds, secret scan.
 - Mocked browser tests, run by hand on 2026-12-25: `e2e:chat` 8 of 8.
 - Comparison on 206 Development and Validation cases (ADR 0017): at effort `low`, single questions 94.5% against 89.1% for the pipeline, conversation 91.7%, security 19 of 19, about $0.00031 per answer (2.70 times the pipeline, exception approved).
 - Independent review (M6-10, `m6-10-reviews.md`): no Critical or High finding; Medium findings 1 to 4 fixed, 5 is the answer-key check below.
@@ -40,8 +40,8 @@ OPEN-35 to OPEN-50 in `docs/open-decisions.md`. ADRs: **0017** (accepted 2026-12
 | M6-AC16 judge calibration | Not met. The judge is provisional (OPEN-43) |
 | M6-AC15 answer-key check | Owner check was AI-assisted; human pass required in M7 before the held-out run (OPEN-48) |
 | M6-AC08 behaviour without search | Off-topic classification errors, accepted as limitations (OPEN-46) |
-| M6-AC09 worst-case reservation | 18,000 input tokens is provisional; a pessimistic Hebrew estimate of 29,781 is not covered (OPEN-40c) |
-| M6-AC22 production switch | Met. Switched in stages; the deployed chat smoke covers the conversational mode and passed against production (pending merge). **The Owner accepted the production conversations on 2026-12-26, with two material omissions recorded as known demo correctness failures** |
+| M6-AC09 worst-case reservation | 18,000 input tokens is provisional; a pessimistic Hebrew estimate of 29,781 is not covered. **The Owner deferred the review to M7 on 2026-12-26** (OPEN-40c; risks below) |
+| M6-AC22 production switch | Met. Switched in stages; the deployed chat smoke covers the conversational mode and passed against production in the deploy of `4484bb1`. **The Owner accepted the production conversations on 2026-12-26, with two material omissions recorded as known demo correctness failures** |
 
 ## Broad-question completeness (M6-B validation, 2026-12-26)
 
@@ -108,6 +108,14 @@ Rollback: set the mode back to `pipeline` in the Admin screen; code rollback by 
 - **Known demo correctness failures (accepted by the Owner on 2026-12-26; failures, not successful answers):** (1) a 12,000 EUR purchase answer left out the three written quotes required above 10,000 EUR; (2) the 2024 against 2025 leave comparison missed that the 2025 policy still requires notice (3 weeks, not 4) and said it did not see it in the excerpts.
 - The old deployed smoke failed in the conversational mode (an unrelated question gets a redirect, not the not-found sentence), so the next deploy would have been reported failed. `tests/e2e/deployed.chat.spec.ts` now asks an uncovered company question; it passed twice against production. In the conversational modes it now calls the model, so a provider outage fails the smoke.
 
+## Closing deployment (2026-12-26)
+
+- `4484bb1` deployed with the Owner's approval ([run 51952888840](https://github.com/BarakTubul/KnowServe/actions/runs/51952888840)). The gate found `ci-required` successful for that commit.
+- API revision `knowserve-api-00021-2jr` and Worker revision `knowserve-worker-00019-9m7` serve all traffic; the frontend was deployed. No new migration.
+- Deployed smoke: 2 of 2 passed (status page; in the conversational mode, a Demo visitor's uncovered Finance question got the not-found reply with no citations, and the conversation was saved). It does not cover a cited answer, Hebrew or a cut answer. **The truncation message has not been observed in production.**
+- Terraform applied afterwards with the Owner's approval: the filter of `knowserve_chat_model_failures` only (0 added, 1 changed, 0 destroyed). The live filter counts both chat loggers; the alert policy is unchanged and enabled. No model failure was logged since, so it has not yet counted a conversational failure.
+- No API error-level log entry between the deploy and this record.
+
 ## Assessment of the two overdue reviews (2026-12-26, read-only)
 
 Code, existing tests and saved local runs only; no new experiment or paid call. Production token counts (in the production database) were not read.
@@ -123,18 +131,20 @@ Code, existing tests and saved local runs only; no new experiment or paid call. 
 
 ### Truncated answers (OPEN-41)
 
-The assessment confirmed that a reply cut at 700 output tokens was saved and shown as complete. **The Owner decided not to defer it.** Fixed, approved by the Owner for a pull request (not merged, not deployed):
+The assessment confirmed that a reply cut at 700 output tokens was saved and shown as complete. **The Owner decided not to defer it.** Fixed in PR #50 and deployed with `4484bb1`:
 
 - `finish_reason: length` fails the answer with `ANSWER_TRUNCATED` in both chat designs; the partial text stays, marked incomplete in English or Hebrew, with no citations, and is not reused as history.
 - Billing is unchanged: the reported usage is settled. Permission checks are unchanged.
 - Tests: `apps/api/tests/test_m6_truncation.py` and one client, one contract and two UI tests. A scripted provider only; the real provider's `length` reply was not observed.
 - Residual: other early endings (for example a content filter, or a stream that stops with no finish reason) are not detected; answers saved before the fix keep `done`; how often real answers reach the limit is unknown.
 
-### Operational issue: conversational failures do not reach the failure alert (OPEN-51)
+### Operational issue: conversational failures and the failure alert (OPEN-51)
+
+**Update:** fixed in PR #51 and applied on 2026-12-26 (see "Closing deployment"). Provider errors and cut answers of the conversational chat are now counted. Search and embedding failures are still not counted in either design. Open: no real conversational failure has been seen counted. The assessment below describes the state before the fix.
 
 Read-only assessment of 2026-12-26, including the alerts and log metrics deployed in the project (four alert policies, all enabled).
 
-| Failure in the conversational chat | Alerted today |
+| Failure in the conversational chat | Alerted before the fix |
 |---|---|
 | Provider error, or an answer cut at the limit | **No**: a WARNING under a logger the metric does not count |
 | Search or embedding failure | **No** (the pipeline's search failures are not counted either) |
@@ -142,7 +152,7 @@ Read-only assessment of 2026-12-26, including the alerts and log metrics deploye
 | Unexpected exception, failed save or settlement | Yes: the API application-errors alert (ERROR) |
 | API not answering | Yes: the uptime check on `/health/live` |
 
-A provider outage that returns errors quickly is therefore silent. The deployed smoke asks one question at each deploy, which covers only that moment. **It does not block the next deployment:** the gap exists since the mode switch and the deployment does not widen it. Terraform is unchanged.
+A provider outage that returns errors quickly is therefore silent. The deployed smoke asks one question at each deploy, which covers only that moment. **It does not block the next deployment:** the gap exists since the mode switch and the deployment does not widen it.
 
 ## Notes for the next milestone (M7)
 
@@ -152,11 +162,10 @@ The accepted exceptions and limitations are classified in `docs/milestones/M7/pl
 - **M7 Investigate:** broad-question completeness and retrieval coverage (investigation mandatory); bilingual language priority; judge calibration; conflicting and superseded policies; the input-size estimate.
 - **Future Backlog:** everything else listed there, with no M7 commitment.
 
-## Remaining steps to close M6
+## Closure
 
-1. Done: the Owner accepted the production conversations (M6-AC22) and approved the classification.
-2. Done: the Owner approved the truncation fix; the alert gap is tracked as OPEN-51.
-3. The PR with the fix, the smoke test and the documents: CI green on its final commit, then merge with Owner approval (WF-13).
-4. Deploy with Owner approval, so production has the truncation fix.
+**The Owner declared M6 closed on 2026-12-26**, accepting as limitations: M6-AC16 not met, M6-AC15 not fully met, M6-AC08 and M6-AC09 partly met, and the known demo correctness failures.
 
-The full integration security tests and the one-connection run required by OPEN-46 passed in CI on `b568d88`; CI runs them again on the PR.
+Done before closure: milestone PR merged; production conversations accepted; classification approved; truncation fix, smoke test and alert filter deployed or applied; the full security tests and the one-connection run required by OPEN-46 passed in CI on `4484bb1`.
+
+The fixes of PR #50 and #51 came after the independent review (M6-10) and were not independently reviewed. Carried forward, not blocking: the OPEN-51 observation above and the CI audit improvements.

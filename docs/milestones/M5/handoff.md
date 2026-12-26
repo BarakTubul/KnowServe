@@ -32,7 +32,7 @@
 
 ## Acceptance criteria that stay open
 
-- **M5-AC20** (production): one replace, one rollback, one delete and restore, and one sweep run after deploy. The first real removal happens 7 days after the first delete.
+- None. **M5-AC20** (production) passed. Deployed 2026-12-16 (`f144a81`, run 49795013578; migration `0007` ran). The Owner changed the Worker's R2 token to Object Read & Write and created the 03:30 UTC sweep schedule the same day. Replace, rollback, delete and restore passed on production the same day. The Worker log, read on 2026-12-26, shows ten nightly sweep runs (2026-12-17 to 2026-12-26), all HTTP 200 with no failed items, and removals on 2026-12-17 (3 documents), 2026-12-22 (1 document, 1 revision) and 2026-12-24 (1 document, 2 revisions); the last two match the two deleted test documents by date and counts (`traceability.md`, which also says what was not checked).
 
 ## Steps only the Owner can approve (plan 12.2 and 14)
 
@@ -47,6 +47,7 @@
 
 - The deferred Low review findings (`m5-07-reviews.md`, "Low findings deferred"): sweep lock order against `fail_job`, retry after a rollback, two candidates in progress, a generic failure for a lost promotion, no paging past 100 deleted documents, exception messages in the catch-all log, and small frontend points.
 - A deleted document's files stay in R2 for up to about 8 days (7 days, the one-hour margin and up to one night).
+- After a replace, the Admin list still shows the original file name: `filename` is a document field, not a revision field. Seen in the AC20 check; cosmetic.
 - The browser flows for M5 run against the mocked API; the real backend is covered by integration tests and the production check.
 
 ## Notes for the next milestones
