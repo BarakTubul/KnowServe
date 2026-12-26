@@ -39,3 +39,23 @@ Dropping `0003` (`alembic downgrade 0002`) deletes the three tables and everythi
 - A migration that is not backward compatible. Each such migration says so in its PR (INFRA-05) and gets its own note.
 - Object storage. Rolling the application back leaves R2 objects in place; they are unreferenced by the old revision.
 - Cloudflare Pages. Rolling back the frontend is a separate Pages deployment rollback.
+
+## M7 drills (draft, not run)
+
+Each drill changes cloud state and needs the Owner's approval on the day.
+
+### Restore drill (M7-AC11)
+1. In Neon, create a **new** branch from the production branch at an earlier point inside the history window. Never restore over production.
+2. On the drill branch only, read `alembic_version` and row counts of the users, documents, revisions, chunks and messages tables. Compare with what is expected for that time.
+3. Record the point chosen, the time taken and the counts (no row contents).
+4. Delete the drill branch. If the plan's history window does not allow this, record that as the limitation.
+
+The branch holds a copy of production data. Keep its connection string out of chat, files and logs.
+
+### Rollback exercise (M7-AC12)
+1. Note the serving revision of `knowserve-api` and `knowserve-worker` and the current Pages deployment.
+2. Confirm no migration separates the previous revisions from the current schema (see above).
+3. For each service: `gcloud run services update-traffic <service> --to-revisions=<previous>=100`, then the smoke checks.
+4. **Switch back with `--to-latest`, not with a revision name:** `gcloud run services update-traffic <service> --to-latest`. Traffic left pinned to a named revision stays there, so the next `gcloud run deploy` would create a revision that receives none.
+5. Pages: roll back to the previous deployment in the Cloudflare dashboard, check the site, then return to the deployment noted in step 1.
+6. Check `/health/ready`, one sign-in and one chat answer, and read the logs for errors. Record the times.

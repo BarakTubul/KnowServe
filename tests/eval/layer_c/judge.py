@@ -541,7 +541,7 @@ def judgment_path(
 
 async def _amain(args: argparse.Namespace, record: dict[str, Any]) -> int:
     record_path = Path(args.record)
-    if record.get("split") == "test":
+    if record.get("split") == "test" and not (args.m7_final_run and record.get("m7_final_run")):
         print("refused: the test split is sealed until M7", file=sys.stderr)
         return 2
     try:
@@ -625,6 +625,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--only-calibration",
         action="store_true",
         help="only the cases of this run that are in the calibration set",
+    )
+    parser.add_argument(
+        "--m7-final-run",
+        action="store_true",
+        help="judge the record of the one final run on the test split (M7)",
     )
     parser.add_argument("--confirm-spend", action="store_true")
     parser.add_argument("--cap-usd", type=float, default=DEFAULT_CAP_USD)

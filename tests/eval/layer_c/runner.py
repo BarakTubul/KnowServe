@@ -809,6 +809,7 @@ async def run_layer_c(
         },
         "price": None if price is None else price.__dict__,
         "stopped_at_cap": stopped_at_cap,
+        "m7_final_run": m7_final_run,
         "cases_selected": len(chosen),
         "summary": summarize(records),
         "cases": records,

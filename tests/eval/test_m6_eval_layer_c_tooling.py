@@ -8,6 +8,7 @@ prices come from a fake table. The end-to-end run through the real chat route is
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
@@ -16,7 +17,7 @@ from typing import Any
 
 import httpx
 import pytest
-from layer_c import calibrate, checks, compare_report, cost, judge, runner
+from layer_c import calibrate, checks, compare_report, cost, judge, m7_baseline, runner
 from layer_c.build_corpus import corpus_documents
 from layer_c.build_dataset import load_dataset
 from layer_c.case_schema import Case
@@ -926,3 +927,61 @@ def test_m6_ac16_a_new_pack_excludes_seen_cases_and_shows_full_pages(
                 }
             },
         )
+
+
+def test_m7_ac09_the_judge_cli_needs_the_final_run_flag_and_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "run-x.json"
+    for final, flag in ((True, []), (False, ["--m7-final-run"])):
+        record = {"run_id": "r", "split": "test", "cases": [], "m7_final_run": final}
+        path.write_text(json.dumps(record), encoding="utf-8")
+        assert judge.main([str(path), *flag]) == 2
+        assert "sealed until M7" in capsys.readouterr().err
+
+
+def test_m7_ac09_baseline_reports_gates_without_case_ids() -> None:
+    def answer(i: str, category: str, correctness: str) -> dict[str, Any]:
+        return {
+            "id": i,
+            "category": category,
+            "language": "en",
+            "status": "done",
+            "behaviour": "answer",
+            "answer": "made up",
+            "citations": [],
+            "searched": True,
+            "expected_search": "must_search",
+            "cost_usd": 0.001,
+            "first_word_seconds": 1.0,
+            "checks": {"security_failures": [], "hard_failures": [], "results": {}, "passed": True},
+        }
+
+    record = {
+        "run_id": "r",
+        "setting": {"label": "x"},
+        "dataset": {},
+        "cases": [
+            answer("made-up-1", "single", "correct"),
+            answer("made-up-2", "conversation", ""),
+        ],
+    }
+    judgment = {
+        "run_id": "r",
+        "judge": {"model": "fake/judge", "prompt_version": "v"},
+        "cases": [],
+        "judged_run_id": "r",
+    }
+    out = m7_baseline.baseline(record, judgment)
+    assert out["gates"]["security_hard_failures"]["pass"]
+    assert not out["gates"]["single_correct"]["pass"]  # nothing judged: a gate cannot pass
+    assert "made-up" not in json.dumps(out)
+
+
+def test_m7_ac10_the_committed_baseline_is_not_edited() -> None:
+    path = Path(__file__).parents[2] / "docs" / "milestones" / "M7" / "baseline.json"
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == (
+        "b25fae907d28aa02153e5b3472036a92d96e4897a7b0e3a9cd12d824a87f88ff"
+    )
+    assert b"LC-" not in data
