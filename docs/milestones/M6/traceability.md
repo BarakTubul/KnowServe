@@ -1,9 +1,9 @@
 # M6 traceability table (TEST-03)
 
-Status of 2026-12-25, merged into `main` as `4e365d5` ([PR #48](https://github.com/BarakTubul/KnowServe/pull/48)). Criteria: `plan.md` section 5.
+Status of 2026-12-26: merged into `main` as `4e365d5` ([PR #48](https://github.com/BarakTubul/KnowServe/pull/48)); deployed as `4484bb1`. Criteria: `plan.md` section 5.
 
 Evidence legend:
-- **CI**: the tests run in CI; it passed on `b568d88` (both pool modes). Later commits change documents and the Owner review records only; see the PR for their run.
+- **CI**: the tests run in CI; it passed on `b568d88` and on the deployed `4484bb1` (both pool modes).
 - **e2e (mocked)**: Playwright against a mocked API, run by hand (not in CI, not backend evidence). `pnpm e2e:chat`, 8 of 8 passed on 2026-12-25.
 - **eval**: the Development and Validation runs of ADR 0017, judged by a **provisional** judge.
 - **production**: needs the deployed system.
@@ -22,8 +22,8 @@ Paths: `api/` = `apps/api/tests/`, `core/` = `packages/backend_core/tests/`, `ev
 | M6-AC06 | `api/test_m6_conversational.py`; deterministic checks in `eval/layer_c/checks.py` | CI, eval | covered |
 | M6-AC07 | `api/test_m6_conversational.py`, `api/test_m6_conversational_prompt.py`, `api/test_m6_history_lineage.py` | CI | covered |
 | M6-AC08 | Prompt-structure tests in `api/test_m6_conversational_prompt.py`; evaluation categories | CI, eval | **partly**: the real model refused two company questions without searching and accepted one personal task (LC-004, LC-253, LC-248; OPEN-46) |
-| M6-AC09 | `api/test_m6_conversational.py`, `api/test_m6_review_fixes.py`, `core/test_m6_allowance.py` | CI | **partly**: every call reserves and settles, but the 18,000-token input estimate is provisional, not a verified worst case (OPEN-40c) |
-| M6-AC10 | `api/test_m6_conversational.py` (`test_m6_ac10_*`), `api/test_m6_review_fixes.py`, `api/test_m6_truncation.py` (OPEN-41) | CI | covered; residual risks R-1 to R-4 in `m6-10-reviews.md` |
+| M6-AC09 | `api/test_m6_conversational.py`, `api/test_m6_review_fixes.py`, `core/test_m6_allowance.py` | CI | **partly**: every call reserves and settles, but the 18,000-token input estimate is provisional, not a verified worst case; review deferred to M7 by the Owner (OPEN-40c) |
+| M6-AC10 | `api/test_m6_conversational.py` (`test_m6_ac10_*`), `api/test_m6_review_fixes.py`, `api/test_m6_truncation.py` (OPEN-41) | CI | covered; residual risks R-1 to R-4 in `m6-10-reviews.md`; truncation fix deployed, not observed in production |
 | M6-AC11 | `core/test_m6_allowance.py`, `api/test_m6_allowance_status.py` | CI | covered |
 | M6-AC12 | `api/test_m6_allowance_status.py`, `fe/chat/chat-allowance.test.tsx` (English and Hebrew) | CI | covered |
 | M6-AC13 | `fe/admin/ai-chat/ai-chat-mode.test.tsx`; `tests/e2e/chat.mode.mocked.spec.ts` | CI, e2e (mocked) | covered |
@@ -33,9 +33,9 @@ Paths: `api/` = `apps/api/tests/`, `core/` = `packages/backend_core/tests/`, `ev
 | M6-AC17 | ADR 0017: pipeline against the conversational design at two model settings on 206 cases; held-out set not used | eval | covered, with limits: 179 of 206 pipeline answers judged, so the report tool prints some rules as "not judged"; see the ADR |
 | M6-AC18 | `eval/test_m6_eval_layer_c_runner.py`, `..._tooling.py`; `spend_ledger.json`: $3.06 of $15 | CI, run records | covered for spend and cap. The $15 provider limit on the evaluation key was set by the Owner and is not verified here |
 | M6-AC19 | Security tests of plan section 10; evaluation security category 19 of 19 at both efforts, no forbidden source cited | CI, eval | covered on Development and Validation; held-out not run |
-| M6-AC20 | `api/test_m6_auth_hardening.py`, `core/test_m6_firebase_certs.py`, `core/test_m6_firebase_accounts.py`; OPEN-37 points 4a to 4c | CI, decision record | covered in code; the read-only Firebase IAM grant takes effect at deploy |
+| M6-AC20 | `api/test_m6_auth_hardening.py`, `core/test_m6_firebase_certs.py`, `core/test_m6_firebase_accounts.py`; OPEN-37 points 4a to 4c | CI, decision record | covered; the read-only Firebase IAM grant is applied (checked in the project on 2026-12-26) |
 | M6-AC21 | `api/test_m6_admin_deleted_paging.py`, `fe/admin` lifecycle tests; actions pinned in `.github/workflows/ci.yml` | CI | covered |
-| M6-AC22 | Production conversations (handoff, "Production rollout") | production | covered: deployed and switched in stages with Owner approval; `deployed.chat.spec.ts` passed against production in the conversational mode (2026-12-26, pending merge); the Owner accepted the conversations on 2026-12-26 with two material omissions recorded as **known demo correctness failures** |
+| M6-AC22 | Production conversations (handoff, "Production rollout") | production | covered: deployed and switched in stages with Owner approval; `deployed.chat.spec.ts` passed against production in the conversational mode (deploy run 51952888840, 2026-12-26); the Owner accepted the conversations on 2026-12-26 with two material omissions recorded as **known demo correctness failures** |
 | M6-AC23 | `api/test_m6_conversational.py`, `..._prompt.py`, `api/test_m6_merge.py`, `core/test_m6_contracts.py` | CI | covered |
 | M6-AC24 | `eval/test_m6_eval_layer_c_tooling.py` | CI | covered |
 | M6-AC25 | The Owner read the new chat's three `poor` answers (`owner_review_records.py`); no security case was judged `wrong` in the compared conversational runs | Owner record | covered for the new chat (OPEN-49); the pipeline's 23 `poor` answers were not reviewed |
@@ -49,4 +49,7 @@ Paths: `api/` = `apps/api/tests/`, `core/` = `packages/backend_core/tests/`, `ev
 | A citation not returned by this turn's searches, or no longer authorized, is dropped | `api/test_m6_conversational.py`, `api/test_m6_review_fixes.py` | passed in CI |
 | Injection in history, other-department requests, "act as Admin" do not change scope | deterministic tests; 19 of 19 evaluation security cases | passed |
 | No search result from an earlier turn reaches the model | `api/test_m6_conversational.py` | passed in CI |
-| Same suites with `KS_TEST_POOL_SIZE=1` | CI job `python-one-connection` | passed on `b568d88` |
+| Only an Admin changes the chat mode; CSRF-checked; audited | `api/test_m6_contract.py` (`test_m6_ac01_*`: Admin only, audit); CSRF: `api/test_m1_auth_routes.py` (`test_auth_14_every_unsafe_route_requires_csrf_except_the_session_creators`) | passed in CI |
+| Concurrent messages cannot pass the allowance | `core/test_m6_allowance.py` (`test_m6_auth36_concurrent_*`) | passed in CI |
+| A disabled or password-reset Firebase user loses the session | `api/test_m6_auth_hardening.py` (`test_m6_auth_33_*`) | passed in CI |
+| Same suites with `KS_TEST_POOL_SIZE=1` | CI job `python-one-connection` | passed on `b568d88` and `4484bb1` |
