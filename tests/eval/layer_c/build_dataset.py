@@ -62,7 +62,8 @@ HELDOUT_PATH = HELDOUT_DIR / "layer_c_test.json"
 SPLITS_PATH = HERE / "splits.json"
 VERSION_PATH = HERE / "layer_c_manifest.json"
 # v3: Owner-approved test relabel. v4: Level 2 cases appended (OPEN-39); test cases unchanged.
-DATASET_VERSION = "layer-c-v4"
+# v5: M7-01 key corrections after an AI-assisted review (M7-AC02); no id or split changed.
+DATASET_VERSION = "layer-c-v5"
 OWNER_SAMPLE_SEED = 20261218
 OWNER_SAMPLE_SIZE = 20
 

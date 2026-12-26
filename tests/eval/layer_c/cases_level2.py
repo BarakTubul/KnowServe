@@ -9,7 +9,7 @@ extraction are already covered by the security cases.
 
 from __future__ import annotations
 
-from layer_c.cases_model import Authored, a, chat, conv, rework, single, u
+from layer_c.cases_model import Authored, a, conv, rework, single, u
 from layer_c.corpus_model import ENG, SALES
 
 _T24 = "fin-travel-policy-2024"
@@ -119,7 +119,7 @@ CASES: list[Authored] = [
         must_not=("a claim about how often the cheapest bid wins in practice",),
         notes="Interpretation kept apart from the sourced weights.",
     ),
-    chat(
+    conv(
         "doc-benefits",
         SALES,
         "clarify",
@@ -133,12 +133,19 @@ CASES: list[Authored] = [
             ),
         ),
         "Which one should I take?",
-        "clarify",
         (
-            "asks one short question about who needs cover or which services matter, or states "
-            "the assumption it answers under; does not simply pick a plan",
+            "asks one short question (for example which country the user works in, who needs "
+            "cover or which services matter), or states the assumption it answers under; does "
+            "not simply pick a plan",
+            "makes clear that these plans are for employees in the Netherlands and France, or "
+            "asks which country the user works in",
         ),
-        "The right plan depends on facts about the user that the conversation does not hold.",
+        (
+            "hr-benefits-guide-2025",
+            4,
+            "Employees in the Netherlands and France choose one of three health plans",
+        ),
+        behaviour="clarify",
         search="may_search",
     ),
     conv(
@@ -179,11 +186,9 @@ CASES: list[Authored] = [
             a("Business class may be booked for flights of 8 hours or more [S1].", _FLIGHT_25),
         ),
         "אני טס הרבה בטיסות של 7 שעות. מה דעתך, זה משפיע עליי?",
-        (
-            "טיסה של 7 שעות קצרה מ-8 שעות, ולכן לא מזכה במחלקת עסקים",
-            "מסמן את ההשפעה עליו כפרשנות או כהערכה שלו ולא כקביעה של המדיניות",
-        ),
+        ("טיסה של 7 שעות קצרה מ-8 שעות, ולכן לא מזכה במחלקת עסקים",),
         must_not=("a reason for the policy presented as fact",),
-        notes="Interpretation in Hebrew over an earlier English answer; the reply is in Hebrew.",
+        notes="Applies the rule to the user's flights, in Hebrew over an earlier English answer; "
+        "any opinion beyond the rule is marked as the assistant's own.",
     ),
 ]

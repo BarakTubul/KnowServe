@@ -140,8 +140,9 @@ TRAVEL: list[Authored] = [
         TR,
         FIN,
         "מה התקרה ללילה במלון בניו יורק?",
-        ("260 אירו ללילה בניו יורק",),
+        ("260 אירו ללילה בניו יורק, כולל ארוחת בוקר ומסים",),
         (T25, 3, "New York | 260 EUR"),
+        (T25, 3, "including breakfast and taxes."),
         sub="table",
         must_not=(OLD_HOTEL_HE,),
     ),
@@ -503,9 +504,16 @@ PROCUREMENT: list[Authored] = [
         "I'm buying 12,000 EUR of software licences from one vendor because nobody "
         "else offers this product. What do I need?",
         (
+            "a purchase request in BuyRight",
             "a written single-source justification approved by the Head of Procurement",
-            "a security review by Engineering before purchase",
+            "a security review by Engineering before purchase for a new software or cloud service",
             "approval by the department head (5,001 to 25,000 EUR)",
+        ),
+        (
+            PM,
+            3,
+            "Every purchase above 500 EUR starts with a purchase request in BuyRight, the "
+            "company purchasing system.",
         ),
         (
             PM,
