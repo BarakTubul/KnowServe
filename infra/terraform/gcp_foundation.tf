@@ -94,7 +94,7 @@ locals {
   # never read it. Its single accessor binding is in gcp_migration_job.tf.
   #
   # M3 (OPEN-31 D3, D6): `r2-worker-access-key-id` and `r2-worker-secret-access-key` hold the
-  # Worker's READ-ONLY R2 token; `openai-api-key` holds the OpenAI key of the dedicated project.
+  # Worker's R2 token (read only in M3, Object Read & Write since M5 for the sweep); `openai-api-key` holds the OpenAI key of the dedicated project.
   # They are separate containers because the Worker reads them as the same KS_R2_* names the API
   # uses for its read/write/delete token (see secret_env_names in gcp_cloud_run.tf).
   #
@@ -125,7 +125,7 @@ locals {
     "r2-access-key-id"     = { api = true, worker = false }
     "r2-secret-access-key" = { api = true, worker = false }
     "ip-hash-pepper"       = { api = true, worker = false }
-    # M3: the Worker's own read-only R2 token. Worker only: the API does not read objects as the
+    # M3: the Worker's own R2 token (Object Read & Write since M5). Worker only: the API does not read objects as the
     # Worker does (docs/contracts/config-and-deploy.md). The OpenAI key is shared since M4, below.
     "r2-worker-access-key-id"     = { api = false, worker = true }
     "r2-worker-secret-access-key" = { api = false, worker = true }

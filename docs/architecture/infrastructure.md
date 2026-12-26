@@ -46,7 +46,7 @@ The legacy app has none of this; the target tree's infrastructure is described i
 `tech-stack.md`, `rollback.md`, `ci-cd-proposals.md`, `../backend/monitoring.md`, `../milestones/M0/plan.md`, `../open-decisions.md`
 
 ## M3 credential and infrastructure ownership (OPEN-31, M3-09)
-- R2 uses two bucket-scoped tokens that the Owner creates in Cloudflare: the API's token allows read, write and delete, and the Worker's token is read only (D6). Whether the API token can delete is unverified (Cloudflare's documentation does not list delete per permission level) and is checked with a test object before the first deployed upload.
+- R2 uses two bucket-scoped tokens that the Owner creates in Cloudflare: the API's token allows read, write and delete, and the Worker's token was read only (D6; **Object Read & Write since M5**, so the lifecycle sweep can delete). Whether the API token can delete is unverified (Cloudflare's documentation does not list delete per permission level) and is checked with a test object before the first deployed upload.
 - The OpenAI key lives in a dedicated OpenAI project with an initial budget of 5 USD per month. D3 had it read only by the Worker. **Amended in M4 by Q6:** the API also reads it, to embed chat questions (see "M4 chat infrastructure" below). Pricing, budget controls and whether the limits are enforced get verified before production setup.
 - Terraform (M3-09) creates secret containers and per-service access bindings only. Each service reads only the secrets it needs. The Worker gets no write token and no database role beyond what the Worker already has.
 - Worker memory, concurrency and request timeout change only as far as the M3-00b measurements justify (D2). M3-09 prepares and plans the change; applying it needs the Owner's separate approval.
@@ -60,10 +60,10 @@ Secrets, one container per credential, no versions in Terraform:
 | Secret container | Env name | Read by |
 |---|---|---|
 | `r2-access-key-id`, `r2-secret-access-key` (existing) | `KS_R2_ACCESS_KEY_ID`, `KS_R2_SECRET_ACCESS_KEY` | API (read, write and delete token), and the seed job while it exists |
-| `r2-worker-access-key-id`, `r2-worker-secret-access-key` (new) | the same two names | Worker only (read-only token) |
+| `r2-worker-access-key-id`, `r2-worker-secret-access-key` (new) | the same two names | Worker only (read-only token in M3; Object Read & Write since M5) |
 | `openai-api-key` (new) | `KS_OPENAI_API_KEY` | Worker only in M3; the API also reads it from M4 (Q6) |
 
-The API and the Worker use the same variable names with different secrets, as `config-and-deploy.md` requires. The Worker has no binding on the API's R2 containers, so it holds no write credential. In M3 the API had no binding on the three new containers; M4 adds the API's read access to `openai-api-key` (below). If the existing API token turns out unable to delete, the Owner adds a new version to the existing containers; no rename is needed.
+The API and the Worker use the same variable names with different secrets, as `config-and-deploy.md` requires. The Worker has no binding on the API's R2 containers, so it does not hold the API's token (since M5 its own token can write and delete, for the sweep). In M3 the API had no binding on the three new containers; M4 adds the API's read access to `openai-api-key` (below). If the existing API token turns out unable to delete, the Owner adds a new version to the existing containers; no rename is needed.
 
 Environment: the API gets `KS_UPLOADS_ENABLED` (variable `uploads_enabled`, default true). The Worker gets `KS_OBJECT_STORE=r2`, the R2 endpoint and bucket, and `KS_EMBEDDING_PROVIDER=openai`. The provider is fixed in Terraform and cannot be set to `fake`, and the application refuses `fake` in production as well. The remaining M3 keys (upload limits, chunking, embedding, extraction timeout, SSE timing) are optional allow-listed maps, `api_m3_settings` and `worker_m3_settings`, empty by default so the OPEN-31 D1 defaults in the application apply. The Worker map mirrors three application guards (handler timeout below lease, overlap below chunk size, 1536 dimensions).
 

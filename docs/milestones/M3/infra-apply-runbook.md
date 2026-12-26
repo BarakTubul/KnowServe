@@ -8,7 +8,7 @@ Scope: the Terraform change in `infra/terraform/` for M3-09. Related: `docs/mile
 
 | Item | Resource or setting | Reader |
 |---|---|---|
-| Worker read-only R2 token | secret containers `r2-worker-access-key-id`, `r2-worker-secret-access-key` | Worker only |
+| Worker R2 token (read only in M3; changed in M5 to Object Read & Write, edited in place on 2026-12-16) | secret containers `r2-worker-access-key-id`, `r2-worker-secret-access-key` | Worker only |
 | OpenAI key | secret container `openai-api-key` | Worker only |
 | API R2 token (read, write, delete) | existing containers `r2-access-key-id`, `r2-secret-access-key`, unchanged | API, and the seed job when enabled |
 | Worker env | `KS_OBJECT_STORE=r2`, `KS_R2_ENDPOINT`, `KS_R2_BUCKET`, `KS_EMBEDDING_PROVIDER=openai`, plus the three secrets above under `KS_R2_ACCESS_KEY_ID`, `KS_R2_SECRET_ACCESS_KEY`, `KS_OPENAI_API_KEY` | Worker |
