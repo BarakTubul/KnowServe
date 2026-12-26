@@ -24,7 +24,18 @@ Production ran the previous release for about 40 seconds. That release has the a
 | 17:03 | Dashboard rollback forward to the PR 51 deployment | active |
 | 17:04 | Status page smoke | passed |
 
-The chat failure came from the Demo creation limit (5 an hour per address), which the capacity check running from the same machine had used up. It says nothing about the previous deployment, so **the chat path on a rolled-back frontend is not yet verified**. It is to be repeated after the capacity check.
+The chat failure came from the Demo creation limit (5 an hour per address), which the capacity check running from the same machine had used up.
+
+**Repeated after the limit reset:**
+
+| Time (UTC) | Step | Result |
+|---|---|---|
+| 20:01 | Rollback to the PR 49 deployment | active |
+| 20:01 to 20:03 | Smoke on it | 2 passed, including chat |
+| 20:03 | Rollback forward to the PR 51 deployment | active |
+| 20:04 | Smoke | 2 passed |
+
+M7-AC12 is met: API, Worker and frontend were each rolled back and restored with smoke checks.
 
 ## Restore drill (M7-AC11), 2026-12-26
 
