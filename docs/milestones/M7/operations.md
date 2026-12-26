@@ -51,3 +51,19 @@ Read from the live project on 2026-12-26; all four policies are enabled and emai
 | `/health/live` not answering | the API unreachable from more than one region | a live API whose database or providers fail; the frontend |
 
 No alert covers cost. **Stated gap:** the chat failure alert has not been shown to count a real failure, because producing one in production would mean breaking the provider call for users. Its filter is applied (OPEN-51) and names both loggers.
+
+## Capacity check (M7-AC14), 2026-12-26
+
+20 temporary Demo users on production each sent one question at the same moment (19:01 UTC), through the frontend proxy. Once.
+
+| Measure | Result |
+|---|---|
+| Answered | 20 of 20 |
+| Errors | 0 |
+| Time to first word | median 10.9 s, fastest 8.8 s, slowest 14.4 s |
+| Slowest complete answer | 15.9 s |
+| Cleanup | 20 Firebase test accounts deleted; app sessions expire by the normal Demo retention |
+
+For comparison, the median first word in the one-at-a-time held-out run was 2.05 s (measured locally, not through production, so not a like-for-like figure). The cause of the slower start under load was not investigated; no new API instance was logged during the burst. Answer content was not checked.
+
+Preparing the users took about 3.3 hours because of the Demo creation limit (5 an hour per address). A first attempt stopped on a script error and left one unused anonymous Firebase account without an app session.
