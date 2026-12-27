@@ -1,6 +1,6 @@
 # M7 handoff
 
-State on 2026-12-26: work complete; **awaiting the Owner's closure declaration**.
+**CLOSED by the Owner on 2026-12-27** (OPEN-58), with the exceptions and limitations below. Closing M7 is **not** M8 release approval, and no unresolved check counts as passed. The work merged in PR #56.
 
 ## What M7 produced
 
@@ -11,7 +11,7 @@ State on 2026-12-26: work complete; **awaiting the Owner's closure declaration**
 ## Goes to M8
 
 - The conversation threshold: M8's release conditions require the final run to meet it (OPEN-38). Any rerun after tuning is not held out; a new held-out set would be needed for a held-out claim.
-- Slower first word under load: median 10.9 s with 20 simultaneous questions; cause not investigated.
+- First word under load: median 10.9 s as timed by the test script, with 20 streams open at once. It needs interpretation before it is read as model or API time (`operations.md`); cause not investigated.
 - Chat failure alert never seen counting a real failure (OPEN-51).
 - Restore drill did not point the application at a restored database and covers no stored files.
 - Demo creation limit stays at 5 an hour per address (Owner, 2026-12-26).
