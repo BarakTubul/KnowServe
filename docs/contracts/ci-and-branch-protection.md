@@ -1,6 +1,6 @@
 # CI and branch protection (M0-10, M0-06)
 
-Requirements: INFRA-04, INFRA-06, INFRA-07, WF-06, WF-13. Workflows: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`.
+Requirements: INFRA-04, INFRA-06, INFRA-07, WF-06, WF-13. Workflows: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, and the non-required `.github/workflows/e2e-mocked.yml`.
 
 Status (checked 2026-12-26): both workflows run on GitHub. `main` is protected (pull request, `ci-required` up to date, admins included, conversations resolved, 0 approvals) and the `production` environment has a required reviewer and accepts `main` only. This repository is public.
 
@@ -14,9 +14,13 @@ Only one check is required: **`ci-required`** (aggregate job of `ci.yml`). It fa
 | `python-one-connection` | The API tests (`pytest -q apps/api`) with `KS_TEST_POOL_SIZE=1`, the same service container, in parallel with `python`. A route that holds its request connection while asking the pool for another times out instead of passing (M4-AC30 finding, `docs/workflow/testing.md`). Tests marked `needs_two_connections` skip themselves. Skipped on a docs-only pull request; it runs on every other change, not only Python ones, to keep the change classifier unchanged |
 | `openapi-drift` | regenerates the OpenAPI document and fails on any diff against `docs/contracts/openapi.json` |
 | `frontend` | frozen pnpm install, lint, format:check, typecheck, test, build, `check:api` (Node 22) |
-| `docker-build` (api, worker) | builds both images from the repository root, no push |
+| `docker-build` (api, worker) | builds both images from the repository root, no push, then starts each against a throwaway database and checks `/health/live` and `/health/ready`; the API image runs the migrations first (`scripts/ci/container_smoke.py`) |
 | `terraform-validate` | `fmt -check -recursive`, `init -backend=false`, `validate` and `check_no_secrets.py` (no secret values or secret versions in the Terraform files) in `infra/terraform` (skipped cleanly when no `.tf` files exist) |
 | `secret-scan` | gitleaks (pinned image) over the full history |
+
+The `python`, `python-one-connection` and `openapi-drift` jobs use the same uv version as the Dockerfiles. `docker-build` writes its layer cache only on `main`; pull requests read it.
+
+`e2e-mocked.yml` runs the mocked-API Playwright specs on changes to the frontend, E2E, seed data or pnpm files. It is **not** required: `ci-required` does not depend on it, and its job has `continue-on-error`.
 
 ### Local pre-push secret scan
 `.githooks/pre-push` runs the same gitleaks version as `secret-scan` before every push, on the lines added by the commits being pushed (on stdin, so it also works in git worktrees; deleted lines are not scanned). Enable it once per clone with `git config core.hooksPath .githooks`; worktrees of that clone share the setting. It uses a local `gitleaks` if one is installed, otherwise the pinned Docker image, and it fails closed: with neither, the push is blocked. A finding blocks the push; remove the secret from the unpushed commits (and rotate a real key). A verified false positive gets a `gitleaks:allow` comment on its line. CI's full-history scan stays the required check; verified historical false positives are listed by exact fingerprint in `.gitleaksignore`. `git push --no-verify` skips the hook and is not to be used by agents.
@@ -28,7 +32,7 @@ Triggers: pull requests and pushes to `main`. A branch without a pull request ge
 
 What each mode does (all values come from the environment's variables and secrets, so the same workflow can serve a future `production` environment by adding it to the `target` options):
 - **`auth-check`**: project consistency guard, optional claim print, WIF login, then read-only calls (describe the `knowserve-api` and `knowserve-worker` Cloud Run services, since the deployer has `run.developer` only on those two and no project-wide list permission, and list registry images) and two checks that MUST be denied (listing secrets, reading the project IAM policy). No build, no push, no deploy.
-- **`deploy`**: the same login, then build and push both images (deployed by digest), the database migration job, `gcloud run deploy` for API and Worker (image only; environment variables, flags and secrets untouched), Cloudflare Pages deployment, smoke checks (Pages proxy status, direct API 403, Worker readiness, deployed Playwright smoke).
+- **`deploy`**: the same login, then build and push both images (deployed by digest), the database migration job, `gcloud run deploy` for API and Worker (image only; environment variables, flags and secrets untouched), Cloudflare Pages deployment, smoke checks (Pages proxy status, direct API 403, Worker readiness, deployed Playwright smoke: status page, department isolation and refused requests, then chat).
 - A guard step fails early if `GCP_SERVICE_ACCOUNT` does not end with `@<GCP_PROJECT_ID>.iam.gserviceaccount.com`, so a mismatched project cannot be targeted by accident (the deployer also exists, and holds roles, only in its own project).
 - Migrations run on every deploy, unless the environment variable `RUN_MIGRATIONS` is exactly `false`. The Cloud Run job `knowserve-migrate` runs `alembic upgrade head` from the API image of the deployed commit and reads its own database secret; the deployer cannot read it. If the job fails, nothing is rolled out.
 
@@ -107,7 +111,7 @@ gh api -X POST repos/OWNER/REPO/environments/spike/deployment-branch-policies -f
 ## Known gaps
 - Actions are pinned by commit SHA (comment = release line); updating one is a manual, reviewed change. Pages deploys use the Wrangler version pinned in `apps/frontend`.
   - Checked again in M6-09 (2026-12-17, M6 plan decision 7): all 21 `uses:` lines in `.github/workflows/ci.yml` (16) and `deploy.yml` (5) name a full 40-character commit SHA, none uses a tag or branch, and there are no local or `docker://` actions. Wrangler is not installed ad hoc (no `npx`, `pnpm dlx` or global install): `deploy.yml` runs `pnpm install --frozen-lockfile` and then `pnpm exec wrangler`, so the version is the one in `pnpm-lock.yaml` (`wrangler@4.155.0`, from `apps/frontend/package.json`). Pinning was done in `4ec502b`; no workflow was changed. The item is closed.
-- The deploy rebuilds the images, so they are not the ones CI built, and CI never starts them. The browser tests with mocked services do not run in CI.
+- The deploy rebuilds the images, so they are not the ones CI built and started. The browser tests with mocked services run in CI without blocking.
 - Frontend jobs depend on `apps/frontend` scripts (`lint`, `format:check`, `typecheck`, `test`, `build`, `check:api`) and the Docker jobs on `apps/api/Dockerfile` and `apps/worker/Dockerfile`, written by other streams.
 
 ## Workload Identity trust (Terraform: `infra/terraform/gcp_github_wif.tf`)

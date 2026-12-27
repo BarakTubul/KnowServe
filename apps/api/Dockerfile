@@ -1,17 +1,24 @@
 # KnowServe API image. Build from the repository root:
 #   docker build -f apps/api/Dockerfile .
 # The same image runs migrations: alembic -c packages/backend_core/alembic.ini upgrade head
-FROM python:3.11-slim AS builder
-COPY --from=ghcr.io/astral-sh/uv:0.5 /uv /usr/local/bin/uv
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+# Keep the uv version equal in both Dockerfiles and the CI workflow.
+FROM python:3.11.18-slim-trixie AS builder
+COPY --from=ghcr.io/astral-sh/uv:0.12.1 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1
 WORKDIR /app
-# Workspace manifests first so the dependency layer caches.
+# Dependencies first, from the manifests and the lock only, so that a source change reuses this layer.
 COPY pyproject.toml uv.lock ./
-COPY packages packages
-COPY apps apps
+COPY packages/backend_core/pyproject.toml packages/backend_core/pyproject.toml
+COPY apps/api/pyproject.toml apps/api/pyproject.toml
+COPY apps/worker/pyproject.toml apps/worker/pyproject.toml
+RUN uv sync --frozen --no-dev --no-editable --no-install-workspace --package knowserve-api
+
+# Then the source: only the workspace packages themselves are built and installed here.
+COPY packages/backend_core packages/backend_core
+COPY apps/api apps/api
 RUN uv sync --frozen --no-dev --no-editable --package knowserve-api
 
-FROM python:3.11-slim AS runtime
+FROM python:3.11.18-slim-trixie AS runtime
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH="/app/.venv/bin:$PATH" PORT=8000
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app

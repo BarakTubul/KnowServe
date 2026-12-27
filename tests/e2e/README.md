@@ -21,3 +21,7 @@ Two flows stay `fixme` in real mode on purpose: an expired Demo (needs clock con
 # Admin flows (M3), mocked API
 
 `pnpm --filter @knowserve/frontend e2e:admin` runs `admin.mocked.spec.ts` and `admin.lifecycle.mocked.spec.ts` in Chromium against the stateful `page.route` fake in `support/admin-fake-api.ts` (upload to ready, failed to replace to ready, ZIP preview, confirm and retry, non-Admin; M5: replace a ready document and roll back, delete with the 7-day restore window and restore). It follows `docs/contracts/admin-api.md`, is not backend evidence and needs no emulator or database. The real-API wiring is covered by the lead's single local trial at CP6, not by a duplicate spec.
+
+# Running the mocked suites together
+
+`e2e:smoke-mocked`, `e2e:library`, `e2e:admin` and `e2e:chat` need only `pnpm install` and `pnpm --filter @knowserve/frontend exec playwright install chromium`. Each config starts its own Vite server and keeps failure traces in `apps/frontend/test-results/<suite>/`. With `CI=1` a config refuses `test.only` and an already running server on its port. None has retries, so a flaky test fails the run.

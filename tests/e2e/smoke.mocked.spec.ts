@@ -2,11 +2,10 @@ import { expect, test } from "@playwright/test";
 
 // MOCKED: the /v1/status call is intercepted with page.route. This only proves the frontend
 // renders correctly against a canned response. It is NOT backend evidence and NOT M0-AC02 evidence.
-test("m0_ac02_mocked_status_page_renders_success_state", async ({ page }) => {
-  const baseUrl = process.env["E2E_BASE_URL"];
+test("m0_ac02_mocked_status_page_renders_success_state", async ({ page, baseURL: baseUrl }) => {
   if (!baseUrl) {
     throw new Error(
-      "E2E_BASE_URL is required (for example http://localhost:4173). Not skipping.",
+      "baseURL is required: set E2E_BASE_URL or use playwright.smoke-mocked.config.ts. Not skipping.",
     );
   }
   await page.route("**/v1/status", (route) =>
@@ -31,11 +30,10 @@ test("m0_ac02_mocked_status_page_renders_success_state", async ({ page }) => {
   await expect(page.getByTestId("api-service")).toHaveText("api");
 });
 
-test("m0_ac02_mocked_status_page_renders_error_state", async ({ page }) => {
-  const baseUrl = process.env["E2E_BASE_URL"];
+test("m0_ac02_mocked_status_page_renders_error_state", async ({ page, baseURL: baseUrl }) => {
   if (!baseUrl) {
     throw new Error(
-      "E2E_BASE_URL is required (for example http://localhost:4173). Not skipping.",
+      "baseURL is required: set E2E_BASE_URL or use playwright.smoke-mocked.config.ts. Not skipping.",
     );
   }
   await page.route("**/v1/status", (route) =>
