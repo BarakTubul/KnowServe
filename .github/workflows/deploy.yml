@@ -316,7 +316,7 @@ jobs:
           WORKER_URL: ${{ steps.urls.outputs.worker_url }}
         run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "${WORKER_URL}/health/ready"
 
-      - name: Deployed Playwright smoke (tests/e2e/smoke.spec.ts, deployed.chat.spec.ts)
+      - name: Deployed Playwright smoke (status, permissions and chat on one Demo session)
         if: ${{ inputs.mode == 'deploy' && steps.pages.outcome == 'success' }}
         env:
           E2E_BASE_URL: ${{ env.PAGES_URL }}

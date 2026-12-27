@@ -13,6 +13,12 @@ const port = Number(process.env['E2E_CHAT_PORT'] ?? 5196);
 export default defineConfig({
   testDir: '../../tests/e2e',
   testMatch: 'chat.*.spec.ts',
+  // Own folder: each run empties its outputDir, so a shared one would drop earlier failure traces.
+  outputDir: 'test-results/chat',
+  forbidOnly: !!process.env['CI'],
+  // The first test pays the dev server's on-demand compile (seen over 30 s in total on a cold start).
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -27,7 +33,7 @@ export default defineConfig({
     : {
         command: `node node_modules/vite/bin/vite.js --port ${port} --strictPort`,
         url: `http://localhost:${port}`,
-        reuseExistingServer: true,
+        reuseExistingServer: !process.env['CI'],
         timeout: 60_000,
         env: {
           VITE_FIREBASE_API_KEY: 'fake-api-key',

@@ -19,7 +19,8 @@
     "e2e:library": "playwright test --config playwright.library.config.ts",
     "e2e:admin": "playwright test --config playwright.admin.config.ts",
     "e2e:chat": "playwright test --config playwright.chat.config.ts",
-    "e2e:trial": "playwright test --config playwright.trial.config.ts"
+    "e2e:trial": "playwright test --config playwright.trial.config.ts",
+    "e2e:smoke-mocked": "playwright test --config playwright.smoke-mocked.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",

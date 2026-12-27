@@ -1,0 +1,84 @@
+name: e2e-mocked
+
+# Mocked-API Playwright specs (tests/e2e/*.mocked.spec.ts). NON-BLOCKING while reliability is measured:
+# a separate workflow that ci-required does not need, with continue-on-error on the job.
+# No secrets, no cloud access, no real backend: each config starts a local Vite server with fake values.
+# It is not backend evidence.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/frontend/**'
+      - 'tests/e2e/**'
+      - 'apps/api/src/knowserve_api/seed/data/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/e2e-mocked.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/frontend/**'
+      - 'tests/e2e/**'
+      - 'apps/api/src/knowserve_api/seed/data/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/e2e-mocked.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-mocked-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e-mocked:
+    name: e2e-mocked (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright version (browser cache key)
+        id: pw
+        working-directory: apps/frontend
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Chromium (download skipped on a cache hit)
+        id: browser
+        working-directory: apps/frontend
+        run: pnpm exec playwright install --with-deps chromium
+      # One step per suite so a failing suite does not hide the others. No retries: flakiness must show.
+      - name: Mocked smoke
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: pnpm --filter @knowserve/frontend e2e:smoke-mocked
+      - name: Library
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: pnpm --filter @knowserve/frontend e2e:library
+      - name: Admin
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: pnpm --filter @knowserve/frontend e2e:admin
+      - name: Chat
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: pnpm --filter @knowserve/frontend e2e:chat
+      - name: Upload failure traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-mocked-traces-${{ github.run_attempt }}
+          path: apps/frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
