@@ -40,9 +40,9 @@ Dropping `0003` (`alembic downgrade 0002`) deletes the three tables and everythi
 - Object storage. Rolling the application back leaves R2 objects in place; they are unreferenced by the old revision.
 - Cloudflare Pages. Rolling back the frontend is a separate Pages deployment rollback.
 
-## M7 drills (draft, not run)
+## Drills
 
-Each drill changes cloud state and needs the Owner's approval on the day.
+Run for M7 on 2026-12-26; the results are in [the M7 operations record](../milestones/M7/operations.md). Each drill changes cloud state and needs the Owner's approval.
 
 ### Restore drill (M7-AC11)
 1. In Neon, create a **new** branch from the production branch at an earlier point inside the history window. Never restore over production.

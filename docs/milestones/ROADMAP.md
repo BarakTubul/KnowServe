@@ -1,4 +1,4 @@
-# KnowServe roadmap, M0 to M7
+# KnowServe roadmap, M0 to M8
 
 Status: proposed on 2026-11-06 and updated on 2026-11-07 with the owner's roadmap decisions D1 to D5 and approved assumptions A1 to A8 (sections 9 and 10). It is a planning aid, not an approval of any milestone. Each milestone still gets its own plan, task board and user approval before work starts (WF-10, WF-13, WF-16), and this file does not change any requirement, contract or decision.
 
@@ -24,7 +24,8 @@ M1 delivered Firebase sign-in with opaque 24 h database sessions, CSRF and Origi
 | M4 RAG Chat and Citations | M3 chunks and embeddings; M1 quotas; M2 visibility rules | Frontend against mocks, retriever SQL against fixture chunks, evaluation seed, after M3-01 merges | Real retrieval over ingested documents needs M3 merged |
 | M5 Admin Lifecycle and Hardening | M3 ingestion; M4 for the chat halves of CHAT-13 and CHAT-15 | Delete cleanup and replace-version, after M3, in parallel with M4 when the work is independent (D3) | M5 merges after M4. Revocation during a live stream and citation history need M4 |
 | M6 Conversational Chat | M4 chat, M5 lifecycle | Evaluation set, auth items and small fixes, right after the plan is approved | The switch to the conversational design needs the M6 comparison (split decided 2026-12-16, OPEN-35) |
-| M7 Evaluation and Release | M6 (the final chat design) | Operations work that does not touch chat | The final held-out test run, thresholds and cost report need the M6 design in production |
+| M7 Evaluation and Operations | M6 (the final chat design) | Operations work that does not touch chat | The final held-out test run, thresholds and cost report need the M6 design in production |
+| M8 UI and Release | M7 | Design work | The release conditions of OPEN-38 point 5 |
 
 ```mermaid
 graph LR
@@ -39,10 +40,11 @@ graph LR
   M4 --> M5chat[M5 chat revocation parts]
   M4 --> M6[M6 conversational chat]
   M5 --> M6
-  M6 --> M7[M7 evaluation + release]
+  M6 --> M7[M7 evaluation + operations]
+  M7 --> M8[M8 UI + release]
 ```
 
-Recommended order: M2, then M3, then M4, then M5, then M6, then M7, with early work started only where the table and the rules below allow.
+Recommended order: M2, then M3, then M4, then M5, then M6, then M7, then M8, with early work started only where the table and the rules below allow.
 
 Where milestones may overlap, stated plainly (approved as a flexible principle, A1):
 1. Overlap follows dependencies, not the calendar. Each milestone plan names the stable contracts, the independent slices, the integration risks and the critical path, and starts early work only when it brings a real benefit. Parallel work is an opportunity, not a requirement.
@@ -260,7 +262,7 @@ Security tests that start here: cleanup never deletes a revision that is still c
 
 Open decisions: M5-00 items only (Assumption). M5 owns lifecycle-specific hardening and M6 owns cross-system hardening (A5). Owner actions by hand: approve the migration; check R2 deletion permissions and a lifecycle rule if used. Risks: asynchronous deletion that leaves orphaned vectors; replace racing with chat retrieval; this milestone changes the delete semantic that M3 shipped in basic form.
 
-## 8. M6 Conversational Chat and M7 Evaluation and Release
+## 8. M6 Conversational Chat, M7 Evaluation and Operations, M8 UI and Release
 
 **Split by the Owner on 2026-12-16 (OPEN-35).** The milestone first planned here as "M6 Evaluation and Production hardening" became two:
 

@@ -8,7 +8,20 @@ KnowServe gets a UI designed in Figma, is load-tested and web-security-tested on
 
 ## 2. Where M8 starts
 
-- M7 is merged: thresholds approved, the final sealed-test run done, restore and rollback drills recorded, cost reported.
+- M7 is closed (2026-12-27, OPEN-58): thresholds approved, the final sealed-test run done **but not passed**, restore and rollback drills recorded, cost reported. Closing M7 is not release approval.
+
+### 2.1 Carried from M7
+
+**Release blocker** (OPEN-38 point 5, condition 1): conversation correctness was **75% (12 of 16) against 80%** (OPEN-57). The 80% bar and the other thresholds are unchanged. That set has been used: a rerun after any tuning is not held out, so a held-out claim needs a new held-out set.
+
+**Known limitations**, not among the eight release conditions. None counts as resolved or passed, and the release notes name those still open:
+
+- Answer keys have no full independent human validation (OPEN-52).
+- The Gemini judge is provisional; the human calibration gate is unmet (OPEN-43).
+- One answer graded `poor` in the held-out run has not been reviewed.
+- Completeness failures remain unresolved (OPEN-53), including earlier named misses never examined case by case.
+- The chat failure alert has not been shown to trigger (OPEN-51).
+- First word under 20 simultaneous questions needs interpretation (`../M7/operations.md`). The load test below uses a fake model and relies on the M7 check for the real model, so this question stays open for M8.
 
 ## 3. Scope, in order
 

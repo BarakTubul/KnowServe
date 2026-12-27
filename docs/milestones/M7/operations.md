@@ -75,6 +75,10 @@ No alert covers cost. **Stated gap:** the chat failure alert has not been shown 
 | Slowest complete answer | 15.9 s |
 | Cleanup | 20 Firebase test accounts deleted; app sessions expire by the normal Demo retention |
 
+**What is verified about concurrency** (Cloud Run request logs for `/chat/stream`, read on 2026-12-27): all 20 requests started within 127 ms (19:01:09.77 to 19:01:09.90 UTC), each stayed open at least 6.98 s, all returned 200 and all ran on one API instance. So 20 stream requests were open at the API at the same time. The 20 successful answers are a separate fact, recorded by the test script (HTTP 200 and a `done` event for each). Not shown: that the model generated the 20 answers in parallel.
+
+**The times above need care.** The API's own request durations were 7.0 to 9.6 s, while the script measured up to 15.9 s for a complete answer. At least 6 s of the slowest one therefore falls outside the API's timing, and the evidence does not show where (proxy, network, queuing or the test computer). The first-word figures are what the script saw, not model or API time.
+
 For comparison, the median first word in the one-at-a-time held-out run was 2.05 s (measured locally, not through production, so not a like-for-like figure). The cause of the slower start under load was not investigated; no new API instance was logged during the burst. Answer content was not checked.
 
 Preparing the users took about 3.3 hours because of the Demo creation limit (5 an hour per address). A first attempt stopped on a script error and left one unused anonymous Firebase account without an app session.
