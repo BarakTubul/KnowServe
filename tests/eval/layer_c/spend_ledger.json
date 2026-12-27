@@ -975,7 +975,37 @@
       "cases_done": 11,
       "status": "stopped_at_cap",
       "finished_at": "2026-12-25T17:30:08+00:00"
+    },
+    {
+      "run_id": "conversational-openai-gpt-6-luna-low-test-20261226T152826-f1f2",
+      "kind": "chat",
+      "label": "conversational:openai/gpt-6-luna@low",
+      "started_at": "2026-12-26T15:28:26+00:00",
+      "cap_usd": 3.55,
+      "spent_before_usd": 3.056876,
+      "estimate_usd": 0.0693,
+      "worst_case_usd": 0.385,
+      "placeholder_prices": false,
+      "actual_usd": 0.023506,
+      "cases_done": 77,
+      "status": "complete",
+      "finished_at": "2026-12-26T15:32:08+00:00"
+    },
+    {
+      "run_id": "judge-conversational-openai-gpt-6-luna-low-test-20261226T152826-f1f2-20261226T153224",
+      "kind": "judge",
+      "label": "google/gemini-3.7-flash on conversational-openai-gpt-6-luna-low-test-20261226T152826-f1f2",
+      "started_at": "2026-12-26T15:32:24+00:00",
+      "cap_usd": 3.55,
+      "spent_before_usd": 3.080382,
+      "estimate_usd": 0.174668,
+      "worst_case_usd": 0.753114,
+      "placeholder_prices": false,
+      "actual_usd": 0.110681,
+      "cases_done": 77,
+      "status": "complete",
+      "finished_at": "2026-12-26T15:36:12+00:00"
     }
   ],
-  "total_actual_usd": 3.056876
+  "total_actual_usd": 3.191063
 }

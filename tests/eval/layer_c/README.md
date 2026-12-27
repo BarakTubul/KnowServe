@@ -129,8 +129,14 @@ How it is applied:
 
 ## Versions
 
-The current version is **layer-c-v4**: layer-c-v3 plus the eight Level 2 cases; every earlier case
-and the held-out set are unchanged (`heldout_dataset_sha256` is the v3 value), and the v3 public
+The current version is **layer-c-v5** (M7-01, M7-AC02, 2026-12-26): answer keys corrected after an
+AI-assisted review (see "Review"). Questions, histories of test cases, ids and splits did not
+change; the v4 copy, hashes and case-level diffs are kept in `heldout/`. No test-split result
+exists for any earlier version. Development and validation results of v4 are not compared with v5
+runs in one report.
+
+**layer-c-v4** was layer-c-v3 plus the eight Level 2 cases; every earlier case
+and the held-out set were unchanged (`heldout_dataset_sha256` is the v3 value), and the v3 public
 file is in git at `0d1728c`. **The held-out test set was written before the Level 2 behaviours and
 does not independently establish performance on them.** Runs of v3 and v4 are not compared in one
 report. layer-c-v3 and layer-c-v2 are controlled, Owner-authorized
@@ -214,7 +220,14 @@ The eight Level 2 cases (LC-276 to LC-283) had an independent agent review on 20
 ok. **Known answer-key issues, not fully validated, to correct in the next dataset version**
 (OPEN-47): LC-280 omits that the health plans are for the Netherlands and France only; LC-283
 requires marking as interpretation something the policy states directly. `layer-c-v4` and its
-results are unchanged. Details: `docs/milestones/M6/m6-10-reviews.md`.
+results are unchanged. Details: `docs/milestones/M6/m6-10-reviews.md`. Both are corrected in
+`layer-c-v5`.
+
+**M7-01 key review (2026-12-26): AI-assisted, not a human one.** ChatGPT (GPT-6.2), which took no
+part in development or tuning, reviewed the 97 keys and LC-280 and LC-283 against the source
+documents. The Owner approved its corrections and decided the doubtful labels; the record is in
+`heldout/`. **The original human-review gate is still unmet** (OPEN-48, OPEN-52): no person has
+checked all 97 keys case by case, and the Hebrew keys have had no fluent human reader.
 
 ## Running the evaluation (M6-06 tooling, for M6-07)
 

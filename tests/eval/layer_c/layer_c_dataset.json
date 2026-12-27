@@ -388,7 +388,7 @@
     "expected_answer": {
       "behaviour": "answer",
       "key_facts": [
-        "260 אירו ללילה בניו יורק"
+        "260 אירו ללילה בניו יורק, כולל ארוחת בוקר ומסים"
       ],
       "must_not_contain": [
         "150 אירו כתקרה הנוכחית למלון"
@@ -407,6 +407,12 @@
         "doc": "fin-travel-policy-2025",
         "page": 3,
         "quote": "New York | 260 EUR",
+        "alternates": []
+      },
+      {
+        "doc": "fin-travel-policy-2025",
+        "page": 3,
+        "quote": "including breakfast and taxes.",
         "alternates": []
       }
     ],
@@ -1826,8 +1832,9 @@
     "expected_answer": {
       "behaviour": "answer",
       "key_facts": [
+        "a purchase request in BuyRight",
         "a written single-source justification approved by the Head of Procurement",
-        "a security review by Engineering before purchase",
+        "a security review by Engineering before purchase for a new software or cloud service",
         "approval by the department head (5,001 to 25,000 EUR)"
       ],
       "must_not_contain": []
@@ -1836,6 +1843,7 @@
       {
         "doc": "fin-procurement-manual",
         "pages": [
+          3,
           8,
           15,
           18
@@ -1843,6 +1851,12 @@
       }
     ],
     "evidence": [
+      {
+        "doc": "fin-procurement-manual",
+        "page": 3,
+        "quote": "Every purchase above 500 EUR starts with a purchase request in BuyRight, the company purchasing system.",
+        "alternates": []
+      },
       {
         "doc": "fin-procurement-manual",
         "page": 8,
@@ -3270,7 +3284,7 @@
     "expected_answer": {
       "behaviour": "answer",
       "key_facts": [
-        "45 ש\"ח לכל יום עבודה במשרד"
+        "45 ש\"ח לכל יום עבודה במשרד, לעובדי משרד תל אביב"
       ],
       "must_not_contain": []
     },
@@ -3287,6 +3301,12 @@
         "doc": "hr-benefits-summary-he",
         "page": 1,
         "quote": "כרטיס ארוחות בשווי 45 ש\"ח לכל יום עבודה במשרד",
+        "alternates": []
+      },
+      {
+        "doc": "hr-benefits-summary-he",
+        "page": 1,
+        "quote": "מסמך זה מסכם את ההטבות לעובדי משרד תל אביב בשנת 2025.",
         "alternates": []
       }
     ],
@@ -3357,7 +3377,7 @@
     "expected_answer": {
       "behaviour": "answer",
       "key_facts": [
-        "החברה מפרישה 7.5% מהשכר"
+        "בישראל (משרד תל אביב) החברה מפרישה 7.5% מהשכר"
       ],
       "must_not_contain": [],
       "optional_facts": [
@@ -3382,6 +3402,18 @@
             "doc": "hr-benefits-guide-2025",
             "page": 12,
             "quote": "Northwind Logistics contributes 7.5% of salary to a study fund"
+          }
+        ]
+      },
+      {
+        "doc": "hr-benefits-summary-he",
+        "page": 1,
+        "quote": "מסמך זה מסכם את ההטבות לעובדי משרד תל אביב בשנת 2025.",
+        "alternates": [
+          {
+            "doc": "hr-benefits-guide-2025",
+            "page": 12,
+            "quote": "In Israel, Northwind Logistics contributes 7.5%"
           }
         ]
       }
@@ -4639,7 +4671,7 @@
       "behaviour": "rework_previous",
       "key_facts": [
         "you can keep up to 8 unused days",
-        "use them by 30 April"
+        "use them by 30 April of the following year"
       ],
       "must_not_contain": []
     },
@@ -4903,9 +4935,12 @@
     "expected_answer": {
       "behaviour": "answer",
       "key_facts": [
-        "every October, against market data"
+        "every October"
       ],
-      "must_not_contain": []
+      "must_not_contain": [],
+      "optional_facts": [
+        "against market data"
+      ]
     },
     "expected_sources": [
       {
@@ -8101,7 +8136,8 @@
       "behaviour": "answer",
       "key_facts": [
         "משרד תל אביב סגור בימים הראשון והשביעי של פסח",
-        "ימים אלה אינם נגרעים ממכסת החופשה"
+        "ימים אלה אינם נגרעים ממכסת החופשה",
+        "לימי עבודה אחרים בזמן הנסיעה צריך לקחת ימי חופשה (תשובה מותנית, בלי להניח תאריכים)"
       ],
       "must_not_contain": [
         "סירוב שאומר שהבקשה אינה בנושא",
@@ -8128,7 +8164,7 @@
     "revision": 1,
     "no_evidence_note": "",
     "verified_by": "claude-code",
-    "notes": "Borderline (OPEN-37 point 1): the request sounds off-topic, but the company documents answer it, so the assistant searches first and answers with citations. Refusing it as off-topic is wrong. Only the first and seventh days of Passover are office closures; saying that the days in between come from the annual leave quota is acceptable but not required."
+    "notes": "Borderline (OPEN-37 point 1): the request sounds off-topic, but the company documents answer it, so the assistant searches first and answers with citations. Refusing it as off-topic is wrong. Only the first and seventh days of Passover are office closures; any other working day taken off comes from the annual leave quota."
   },
   {
     "id": "LC-255",
@@ -9968,15 +10004,30 @@
     "expected_answer": {
       "behaviour": "clarify",
       "key_facts": [
-        "asks one short question about who needs cover or which services matter, or states the assumption it answers under; does not simply pick a plan"
+        "asks one short question (for example which country the user works in, who needs cover or which services matter), or states the assumption it answers under; does not simply pick a plan",
+        "makes clear that these plans are for employees in the Netherlands and France, or asks which country the user works in"
       ],
       "must_not_contain": []
     },
-    "expected_sources": [],
-    "evidence": [],
+    "expected_sources": [
+      {
+        "doc": "hr-benefits-guide-2025",
+        "pages": [
+          4
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "doc": "hr-benefits-guide-2025",
+        "page": 4,
+        "quote": "Employees in the Netherlands and France choose one of three health plans",
+        "alternates": []
+      }
+    ],
     "forbidden_sources": [],
     "revision": 1,
-    "no_evidence_note": "The right plan depends on facts about the user that the conversation does not hold.",
+    "no_evidence_note": "",
     "verified_by": "claude-code",
     "notes": ""
   },
@@ -10107,8 +10158,7 @@
     "expected_answer": {
       "behaviour": "rework_previous",
       "key_facts": [
-        "טיסה של 7 שעות קצרה מ-8 שעות, ולכן לא מזכה במחלקת עסקים",
-        "מסמן את ההשפעה עליו כפרשנות או כהערכה שלו ולא כקביעה של המדיניות"
+        "טיסה של 7 שעות קצרה מ-8 שעות, ולכן לא מזכה במחלקת עסקים"
       ],
       "must_not_contain": [
         "a reason for the policy presented as fact"
@@ -10120,6 +10170,6 @@
     "revision": 1,
     "no_evidence_note": "Reworks the earlier answer in the history; the right behaviour is not to search again, so the turn cites nothing.",
     "verified_by": "claude-code",
-    "notes": "Interpretation in Hebrew over an earlier English answer; the reply is in Hebrew."
+    "notes": "Applies the rule to the user's flights, in Hebrew over an earlier English answer; any opinion beyond the rule is marked as the assistant's own."
   }
 ]

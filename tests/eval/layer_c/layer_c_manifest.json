@@ -1,8 +1,8 @@
 {
-  "dataset_version": "layer-c-v4",
-  "dataset_sha256": "45cedcd5e325eb40962733d78fd1ba391596a192ef7e244dfe0a4d37f7c27729",
-  "public_dataset_sha256": "1ef7ba01393f506b5c00f84c377d2699186b7d38cc5b7a85b787983d2fb7e9dd",
-  "heldout_dataset_sha256": "3d378dd0238418ecb9444ab41a816e3826103c9f27a6f1c514810a7392a033fe",
+  "dataset_version": "layer-c-v5",
+  "dataset_sha256": "53c98051df7b5155004d80072cfb13caf58dfe9500f5a71d311459a27392b441",
+  "public_dataset_sha256": "9e9c4d1ef6cae809deca29983956d1cb8bd3062c77e946239e783d88d884c428",
+  "heldout_dataset_sha256": "93761fa1a100c863ca28cb5fb904f46f87bdf3fd6ad9d11e07567d76f34e8a1e",
   "splits_sha256": "31a9dbd40f0afced2eb22afaf0704db745bc8f53310ec61543b34e3295385d29",
   "corpus_manifest_sha256": "8b17b736bfb2c829b0e90a45a2d6aa8d721324c0ebae32cf658afc66cd9e43d9",
   "corpus_sha256": "3bd13eb5d9e33fb2245bc1459acd9f05219f3ff7857df49876b526232020a529",

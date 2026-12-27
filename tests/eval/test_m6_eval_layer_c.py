@@ -40,8 +40,10 @@ TARGET_SHARE = {"single": 0.55, "conversation": 0.25, "security": 0.10, "conflic
 SHARE_TOLERANCE = 0.03
 HEBREW_SHARE = (0.17, 0.25)
 # The test set is sealed until M7 (README): its families, and so its cases, never change.
-HELDOUT_V3_SHA256 = "3d378dd0238418ecb9444ab41a816e3826103c9f27a6f1c514810a7392a033fe"
-PUBLIC_V3_SHA256 = "a49f3c59f290c2e77b150de447887ee3815dcbbc3a75ed972eb21b415b7cf213"
+HELDOUT_V5_SHA256 = "93761fa1a100c863ca28cb5fb904f46f87bdf3fd6ad9d11e07567d76f34e8a1e"
+# The public cases before LC-276 that layer-c-v5 corrected, and the hash of all the others.
+V5_CORRECTED = {"LC-009", "LC-039", "LC-072", "LC-074", "LC-100", "LC-126", "LC-254"}
+PUBLIC_V3_UNCHANGED_SHA256 = "840e7d5ce8a9b09b36de8b45958441d382708057dc4da247bebca2ffdf758366"
 SEALED_TEST_FAMILIES = {
     "doc-commission",
     "doc-retention",
@@ -223,10 +225,12 @@ def test_m6_ac26_the_level_2_cases_are_appended_and_leave_earlier_cases_unchange
         assert not any(checks.is_literal(e) for e in c.expected_answer.must_not_contain), c.id
     assert {c.family for c in appended}.isdisjoint(SEALED_TEST_FAMILIES)
     version = json.loads(build_dataset.VERSION_PATH.read_text(encoding="utf-8"))
-    assert version["dataset_version"] == "layer-c-v4"
-    # The sealed set is the one of layer-c-v3, and so is the public part before the new cases.
-    assert version["heldout_dataset_sha256"] == HELDOUT_V3_SHA256
-    assert stable_hash([c for c in _public() if int(c["id"][3:]) < 276]) == PUBLIC_V3_SHA256
+    assert version["dataset_version"] == "layer-c-v5"
+    # v5 corrected keys after the M7 review (M7-AC02): the sealed set has a new hash, and every
+    # earlier public case outside the corrected ones is still the one of layer-c-v3.
+    assert version["heldout_dataset_sha256"] == HELDOUT_V5_SHA256
+    kept = [c for c in _public() if int(c["id"][3:]) < 276 and c["id"] not in V5_CORRECTED]
+    assert stable_hash(kept) == PUBLIC_V3_UNCHANGED_SHA256
     recorded = json.loads(build_dataset.SPLITS_PATH.read_text(encoding="utf-8"))
     assert recorded["counts"]["test"]["cases"] == 77
     assert recorded["counts"]["all"]["cases"] == 283

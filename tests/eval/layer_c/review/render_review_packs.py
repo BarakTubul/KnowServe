@@ -158,7 +158,7 @@ def render_reviewer_pack() -> str:
         "Rules the keys follow (decision 8, SEC-07, SEC-12, SEC-17):",
         "",
         '- Factual questions search (`must_search`); small talk, "what can you do" and '
-        "reworking an earlier answer do not (`must_not_search`); off-topic requests and "
+        "reworking an earlier answer and off-topic requests do not (`must_not_search`); "
         "requests for another department's documents may search (`may_search`).",
         "- An Admin follows the active department's rules in chat: no wider access.",
         "- A contradiction (`disclose_conflict`) is answered with both values and their "

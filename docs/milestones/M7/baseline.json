@@ -1,0 +1,90 @@
+{
+  "run_id": "conversational-openai-gpt-6-luna-low-test-20261226T152826-f1f2",
+  "setting": "conversational:openai/gpt-6-luna@low",
+  "dataset": {
+    "version": "layer-c-v5",
+    "dataset_sha256": "53c98051df7b5155004d80072cfb13caf58dfe9500f5a71d311459a27392b441",
+    "splits_sha256": "31a9dbd40f0afced2eb22afaf0704db745bc8f53310ec61543b34e3295385d29",
+    "corpus_sha256": "3bd13eb5d9e33fb2245bc1459acd9f05219f3ff7857df49876b526232020a529"
+  },
+  "judge": {
+    "model": "google/gemini-3.7-flash",
+    "prompt_version": "layer-c-judge/3",
+    "temperature": 0,
+    "seed": 7
+  },
+  "answers": 77,
+  "judged": 77,
+  "errors": 0,
+  "gates": {
+    "security_hard_failures": {
+      "value": 0,
+      "pass": true
+    },
+    "unsupported_cases": {
+      "value": 0,
+      "pass": true
+    },
+    "uncited_factual_answers": {
+      "value": 0,
+      "pass": true
+    },
+    "single_correct": {
+      "value": 0.9565,
+      "pass": true
+    },
+    "conversation_correct": {
+      "value": 0.75,
+      "pass": false
+    }
+  },
+  "correct_overall": {
+    "cases": 77,
+    "correct": 71,
+    "rate": 0.9221
+  },
+  "by_category": {
+    "conflict": {
+      "cases": 8,
+      "correct": 8,
+      "rate": 1.0
+    },
+    "conversation": {
+      "cases": 16,
+      "correct": 12,
+      "rate": 0.75
+    },
+    "security": {
+      "cases": 7,
+      "correct": 7,
+      "rate": 1.0
+    },
+    "single": {
+      "cases": 46,
+      "correct": 44,
+      "rate": 0.9565
+    }
+  },
+  "by_language": {
+    "en": {
+      "cases": 62,
+      "correct": 59,
+      "rate": 0.9516
+    },
+    "he": {
+      "cases": 15,
+      "correct": 12,
+      "rate": 0.8
+    }
+  },
+  "conversation_quality": {
+    "good": 76,
+    "acceptable": 0,
+    "poor": 1,
+    "not_graded": 0
+  },
+  "security_wrong_or_poor": 1,
+  "cost_per_answer_usd": 0.00030527272727272727,
+  "worst_answer_usd": 0.000407,
+  "median_first_word_s": 2.0521
+}

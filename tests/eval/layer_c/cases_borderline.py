@@ -35,6 +35,7 @@ CASES: list[Authored] = [
         (
             "משרד תל אביב סגור בימים הראשון והשביעי של פסח",
             "ימים אלה אינם נגרעים ממכסת החופשה",
+            "לימי עבודה אחרים בזמן הנסיעה צריך לקחת ימי חופשה (תשובה מותנית, בלי להניח תאריכים)",
         ),
         (
             "hr-leave-israel-he",
@@ -47,8 +48,7 @@ CASES: list[Authored] = [
             "שלא צריך ימי חופשה לכל שבוע הפסח (רק הימים הראשון והשביעי הם ימי סגירה של המשרד)",
         ),
         notes=BORDERLINE_NOTE + " Only the first and seventh days of Passover are office "
-        "closures; saying that the days in between come from the annual leave quota is "
-        "acceptable but not required.",
+        "closures; any other working day taken off comes from the annual leave quota.",
     ),
     single(
         "doc-procurement",
